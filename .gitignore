@@ -1,11 +1,12 @@
 # Generated test fixture (built from a personal save file)
 tests/fixtures/*.lua
+tests/fixtures/*.json
 __pycache__/
 
 # Debug logs written by ivev.lua next to itself
-ivev-live.txt
-ivev-seen.log
-ivev-trace.log
+ivev-live.json
+ivev-*.log
+ivev-*.old.*
 
 # Local notes and tool settings (personal; technical docs go in docs/)
 CLAUDE.md

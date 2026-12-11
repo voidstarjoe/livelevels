@@ -11,10 +11,10 @@ description = "Build tests/fixtures/ram.lua from a save and the ROM (IVEV_SAV, I
 run = 'python3 -I tools/sav2ram.py "$IVEV_SAV" tests/fixtures/ram.lua "$IVEV_ROM"'
 
 [tasks.test]
-description = "Offline tests (panes + backend) against tests/fixtures/ram.lua"
+description = "All offline tests: Lua backend + script in mGBA mode, GUI (incl. the frozen analysis reference)"
 run = [
-  "lua tests/test.lua tests/fixtures/ram.lua",
   "lua tests/test_backend.lua tests/fixtures/ram.lua",
+  "lua tests/test_script.lua tests/fixtures/ram.lua",
   "cd gui && node --test",
 ]
 
@@ -27,3 +27,7 @@ run = ["npm install --no-fund --no-audit", "npx neu update"]
 description = "Start the GUI (connects to the backend on 127.0.0.1:8642)"
 dir = "gui"
 run = "npx neu run"
+
+[tasks.explain]
+description = "Print the latest snapshot (or --seen N) as text, with the GUI's logic"
+run = "node tools/explain.mjs"

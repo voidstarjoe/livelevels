@@ -137,6 +137,9 @@ local function readBox()
   return { index = box, mons = mons }
 end
 
+-- exposed for tests/tools: catalog of the given species (+ evolution chains)
+dto.catalog = buildCatalog
+
 -- env: { backend = {...}, gameCode = string|nil, state = "ok"|"no-game"|..., message = string|nil }
 -- Returns the snapshot without seq/time (the caller adds them when publishing).
 function dto.build(env)

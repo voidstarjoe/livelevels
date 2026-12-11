@@ -10,15 +10,24 @@ local MAX_REQUEST = 8192          -- bytes of request headers we accept
 local MAX_PENDING = 1024 * 1024   -- outgoing bytes before a slow client is dropped
 local PING_FRAMES = 900           -- ~15 s at 60 fps
 
-local S = { sock = nil, clients = {}, latest = nil, seq = 0, frames = 0, log = function() end }
+local S = { sock = nil, clients = {}, latest = nil, seq = 0, frames = 0, log = function() end,
+  onEvents = function() end } -- onEvents(count): number of /events clients changed
 
 local CORS = "Access-Control-Allow-Origin: *\r\nCache-Control: no-cache\r\n"
 
+local function eventClients()
+  local n = 0
+  for _, c in ipairs(S.clients) do if c.sse then n = n + 1 end end
+  return n
+end
+
 local function drop(c)
+  local found = false
   for i, x in ipairs(S.clients) do
-    if x == c then table.remove(S.clients, i); break end
+    if x == c then table.remove(S.clients, i); found = true; break end
   end
   pcall(function() c.sock:close() end)
+  if found and c.sse then S.onEvents(eventClients()) end
 end
 
 local function flush(c)
@@ -62,6 +71,7 @@ local function route(c)
     flush(c)
   elseif method == "GET" and path == "/events" then
     c.sse = true
+    S.onEvents(eventClients())
     write(c, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n" .. CORS .. "Connection: keep-alive\r\n\r\n")
     if S.latest then write(c, event(S.latest, S.seq)) end
   elseif method == "GET" and path == "/snapshot" then
@@ -94,9 +104,12 @@ local function accept()
 end
 
 -- Returns true, or nil plus an error message.
-function server.start(port, log)
+-- opts: { log = function(msg), onEvents = function(count) }
+function server.start(port, opts)
   server.stop()
-  S.log = log or S.log
+  opts = opts or {}
+  S.log = opts.log or S.log
+  S.onEvents = opts.onEvents or S.onEvents
   if not socket then return nil, "socket API not available" end
   local sock, err = socket.bind("127.0.0.1", port)
   if not sock then return nil, err end
@@ -109,7 +122,10 @@ function server.start(port, log)
 end
 
 function server.stop()
+  local quiet = S.onEvents
+  S.onEvents = function() end -- no "disconnected" messages while shutting down
   for i = #S.clients, 1, -1 do drop(S.clients[i]) end
+  S.onEvents = quiet
   if S.sock then pcall(function() S.sock:close() end) end
   S.sock = nil
 end
@@ -133,6 +149,7 @@ function server.tick()
 end
 
 function server.clientCount() return #S.clients end
+function server.eventClientCount() return eventClients() end
 function server.running() return S.sock ~= nil end
 
 return server

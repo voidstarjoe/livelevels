@@ -1,5 +1,10 @@
 [tools]
 lua = "5.4"
+node = "24"
+
+[env]
+# keep npm's cache inside the project instead of ~/.npm
+npm_config_cache = "{{config_root}}/.cache/npm"
 
 [tasks.fixture]
 description = "Build tests/fixtures/ram.lua from a save and the ROM (IVEV_SAV, IVEV_ROM env vars)"
@@ -10,4 +15,15 @@ description = "Offline tests (panes + backend) against tests/fixtures/ram.lua"
 run = [
   "lua tests/test.lua tests/fixtures/ram.lua",
   "lua tests/test_backend.lua tests/fixtures/ram.lua",
+  "cd gui && node --test",
 ]
+
+[tasks.gui-setup]
+description = "Install the GUI tooling and download the Neutralino binaries (network)"
+dir = "gui"
+run = ["npm install --no-fund --no-audit", "npx neu update"]
+
+[tasks.gui]
+description = "Start the GUI (connects to the backend on 127.0.0.1:8642)"
+dir = "gui"
+run = "npx neu run"

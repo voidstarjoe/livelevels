@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { createI18n, DEFAULT_LANG, LANGUAGES } from "../resources/js/lib/i18n.js";
+
+const load = (lang) => JSON.parse(readFileSync(new URL(`../resources/i18n/${lang}.json`, import.meta.url)));
+const dicts = Object.fromEntries(LANGUAGES.map((l) => [l, load(l)]));
+
+test("placeholders and fallback", () => {
+  const { t } = createI18n({ en: { a: "Box {n}", b: "only en" }, it: { a: "Box {n} it" } }, "it");
+  assert.equal(t("a", { n: 3 }), "Box 3 it");
+  assert.equal(t("b"), "only en");          // missing in it -> en
+  assert.equal(t("nope"), "nope");          // missing everywhere -> key
+  assert.equal(t("a"), "Box {n} it");       // missing param left as is
+});
+
+test("unknown language falls back to the default", () => {
+  assert.equal(createI18n(dicts, "xx").lang, DEFAULT_LANG);
+});
+
+test("every translation key exists in the default language", () => {
+  for (const lang of LANGUAGES) {
+    for (const key of Object.keys(dicts[lang])) {
+      assert.ok(key in dicts[DEFAULT_LANG], `${lang}: unknown key ${key}`);
+    }
+  }
+});
+
+test("every key used by the page exists in the default language", () => {
+  const files = ["../resources/index.html", "../resources/js/main.js"];
+  const used = new Set();
+  for (const f of files) {
+    const src = readFileSync(new URL(f, import.meta.url), "utf8");
+    for (const m of src.matchAll(/data-i18n(?:-title)?="([\w.-]+)"/g)) used.add(m[1]);
+    // t("prefix." + x) prefixes are skipped: those keys are listed below
+    for (const m of src.matchAll(/\bt\("([\w.-]+)"/g)) if (!m[1].endsWith(".")) used.add(m[1]);
+  }
+  // keys built at runtime: "conn." + state, "status." + state, "side." + side, "battle." + kind
+  for (const k of ["conn.connecting", "conn.open", "conn.retrying", "conn.closed", "status.no-game",
+    "status.unsupported", "status.error", "side.player", "side.opponent", "battle.wild", "battle.trainer"]) used.add(k);
+  for (const key of used) assert.ok(key in dicts[DEFAULT_LANG], `missing en key: ${key}`);
+  assert.ok(used.size > 20);
+});

@@ -21,3 +21,16 @@ CLAUDE.md
 
 # Local configuration of the mGBA script
 ivev-config.lua
+
+# Tool caches kept inside the project
+.cache/
+
+# GUI (Neutralino): dependencies, downloaded binaries/client library, local data
+gui/node_modules/
+gui/bin/
+gui/dist/
+gui/resources/js/neutralino.js
+gui/resources/js/neutralino.d.ts
+gui/.storage/
+gui/.tmp/
+gui/neutralinojs.log

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ivev</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <h1 data-i18n="app.title">ivev</h1>
+    <span id="conn" class="pill"></span>
+    <span id="info" class="muted"></span>
+    <details id="settings">
+      <summary data-i18n="settings.title">Settings</summary>
+      <form id="settings-form">
+        <label><span data-i18n="settings.port">Backend port</span>
+          <input id="port" type="number" min="1" max="65535" required></label>
+        <label><span data-i18n="settings.lang">Language</span>
+          <select id="lang"></select></label>
+        <button type="submit" data-i18n="settings.apply">Apply</button>
+      </form>
+    </details>
+  </header>
+
+  <main>
+    <p id="status" class="notice" hidden></p>
+    <p id="hint" class="muted" data-i18n="hint.start"></p>
+    <section id="battle" hidden></section>
+    <section id="party" hidden></section>
+    <section id="opponent" hidden></section>
+    <section id="box" hidden></section>
+    <details id="raw" hidden>
+      <summary data-i18n="section.raw">Raw snapshot (JSON)</summary>
+      <pre id="raw-json"></pre>
+    </details>
+  </main>
+
+  <!-- neutralino.js is downloaded by `neu update` (not in git); the page also
+       works without it in a normal browser, for development -->
+  <script src="/js/neutralino.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+-- Backend tests: JSON encoder, game detection, snapshot DTO vs docs/contract.md,
+-- SSE server on mock sockets that mimic mGBA 0.10.5's socket API.
+-- Usage (from repo root): lua tests/test_backend.lua tests/fixtures/ram.lua
+package.path = "./?.lua;./tests/?.lua;" .. package.path
+local D = require("json_decode")
+local regions = dofile(arg[1])
+
+local function byteAt(a)
+  for _, r in ipairs(regions) do
+    local base, blob = r[1], r[2]
+    if a >= base and a < base + #blob then return blob:byte(a - base + 1) end
+  end
+  return 0
+end
+
+local gameCode = "AGB-BPRE"
+emu = {
+  read8 = function(_, a) return byteAt(a) end,
+  read16 = function(_, a) return byteAt(a) | (byteAt(a + 1) << 8) end,
+  read32 = function(_, a)
+    return byteAt(a) | (byteAt(a + 1) << 8) | (byteAt(a + 2) << 16) | (byteAt(a + 3) << 24)
+  end,
+  getGameCode = function() return gameCode end,
+}
+
+IVEV_TEST = true
+local M = dofile("ivev.lua")
+local json, dto, server = M.json, M.dto, M.server
+local ctx = require("ivev.ctx")
+local detect = require("ivev.detect")
+
+------------------------------------------------------------------------
+-- JSON encoder
+------------------------------------------------------------------------
+do
+  assert(json.encode({ b = 1, a = "x" }) == '{"a":"x","b":1}', "sorted keys")
+  assert(json.encode(json.array()) == "[]" and json.encode({}) == "{}", "empty array/object")
+  assert(json.encode({ 1, 2, 3 }) == "[1,2,3]", "sequence -> array")
+  assert(json.encode({ x = json.null }) == '{"x":null}', "null")
+  assert(json.encode('a"b\\c\n\1') == '"a\\"b\\\\c\\n\\u0001"', "escapes")
+  assert(json.encode("POKéMON") == '"POKéMON"', "UTF-8 kept as is")
+  assert(json.encode(3811264631) == "3811264631", "large integer")
+  assert(json.encode(0.5) == "0.5" and json.encode(0 / 0) == "null", "floats")
+  local back = D.decode(json.encode({ s = "a\"b", n = json.null, l = { 1, { z = true } } }))
+  assert(back.s == 'a"b' and back.n == D.NULL and back.l[2].z == true, "round trip")
+  print("OK: JSON encoder")
+end
+
+------------------------------------------------------------------------
+-- Detection: FRLG+ by game code + ROM fingerprint
+------------------------------------------------------------------------
+do
+  local p = detect.run()
+  assert(p and p.id == "frlgplus", "FRLG+ fixture must be detected")
+  gameCode = "AGB-BPEE"
+  local none, why = detect.run()
+  assert(not none and why:find("unsupported game AGB-BPEE", 1, true), "Emerald code: unsupported")
+  gameCode = "AGB-BPRE"
+  -- same game code, different ROM (vanilla FireRed): fingerprint text not found
+  local real8 = emu.read8
+  local fp = p.fingerprint[1].addr
+  -- "A" (0xBB) instead of the "B" of BULBASAUR
+  emu.read8 = function(s, a) if a == fp then return 0xBB end return real8(s, a) end
+  assert(not detect.run(), "a ROM failing the fingerprint must not match")
+  emu.read8 = real8
+  ctx.use(p)
+  print("OK: game detection")
+end
+
+------------------------------------------------------------------------
+-- Snapshot DTO vs the contract example
+------------------------------------------------------------------------
+local example = D.decode(assert(io.open("docs/examples/snapshot-v1.json")):read("a"))
+local backend = { name = "ivev-mgba", version = "test", emulator = "mGBA" }
+local snap = dto.build({ backend = backend, gameCode = "AGB-BPRE", state = "ok" })
+local enc = json.encode(snap)
+local got = D.decode(enc)
+
+-- every key of `want` must exist in `have`, recursively (arrays: first element)
+local function sameShape(want, have, path, skip)
+  if skip[path] then return end
+  if type(want) ~= "table" or want == D.NULL then return end
+  assert(type(have) == "table", path .. ": expected a table, got " .. tostring(have))
+  if want.__array then
+    assert(have.__array, path .. ": expected an array")
+    if want[1] ~= nil and have[1] ~= nil then sameShape(want[1], have[1], path .. "[]", skip) end
+    return
+  end
+  for k, v in pairs(want) do
+    local p = path .. "." .. k
+    if not skip[p] then
+      assert(have[k] ~= nil, p .. " missing")
+      sameShape(v, have[k], p, skip)
+    end
+  end
+end
+
+do
+  assert(got.type == "snapshot" and got.v == 1 and got.status.state == "ok", "envelope")
+  -- seq/time are added when publishing; catalog entries depend on the save
+  sameShape(example, got, "", { [".seq"] = true, [".time"] = true, [".backend"] = true,
+    [".catalog.species"] = true, [".catalog.abilities"] = true })
+  -- catalog: per-species shape against the example's first species
+  local _, wantSp = next(example.catalog.species)
+  for id, sp in pairs(got.catalog.species) do sameShape(wantSp, sp, ".catalog.species." .. id, {}) end
+  local _, wantAb = next(example.catalog.abilities)
+  for id, ab in pairs(got.catalog.abilities) do sameShape(wantAb, ab, ".catalog.abilities." .. id, {}) end
+  assert(#got.catalog.types == 18 and got.catalog.types[10] == "???", "type names")
+
+  -- facts match what the panes read
+  local first = M.readMon(M.ADDR.playerParty, true)
+  local p1 = got.party[1]
+  assert(p1.speciesId == first.species and p1.nickname == first.name and p1.level == first.level, "party[1]")
+  assert(p1.ivs.hp == first.ivs[1] and p1.ivs.spd == first.ivs[6] and p1.evs.spe == first.evs[4], "ivs/evs")
+  assert(p1.exp.levelStart <= p1.exp.total and p1.exp.total < p1.exp.nextLevel, "exp bounds")
+  assert(got.catalog.species[tostring(p1.speciesId)], "party species in catalog")
+  for _, e in ipairs(got.catalog.species[tostring(p1.speciesId)].evolutions) do
+    assert(got.catalog.species[tostring(e.target)], "evolution chain in catalog")
+  end
+
+  -- the fixture is a single wild battle, party slot 1 vs opponent slot 1,
+  -- player Atk +1, opponent Def -2
+  local b = got.battle
+  assert(b.kind == "wild" and b.double == false and b.pending == false and #b.active == 2, "battle")
+  assert(b.active[1].side == "player" and b.active[1].slot == 1 and b.active[1].stages.atk == 1, "player side")
+  assert(b.active[2].side == "opponent" and b.active[2].stages.def == -2, "opponent side")
+  assert(got.opponent.lastBattle == false and #got.opponent.party >= 1, "opponent")
+  -- box: the fixture copies party slot 1 into box slot 3 (level derived from EXP)
+  local copy
+  for _, m in ipairs(got.box.mons) do if m.slot == 3 then copy = m end end
+  assert(got.box.index >= 0 and copy and copy.pid == p1.pid, "box slot 3 = party slot 1")
+  assert(copy.level == first.level and copy.stats == nil, "box mon: level from EXP, no stats")
+  print("OK: snapshot matches the contract (" .. #enc .. " bytes)")
+
+  -- not a supported game: only envelope + status
+  ctx.use(nil)
+  local u = D.decode(json.encode(dto.build({ backend = backend, gameCode = "AGB-XXXX",
+    state = "unsupported", message = "unsupported game AGB-XXXX" })))
+  assert(u.status.state == "unsupported" and u.game.code == "AGB-XXXX" and u.party == nil, "unsupported snapshot")
+  ctx.use(detect.byId("frlgplus"))
+  print("OK: unsupported-game snapshot")
+end
+
+------------------------------------------------------------------------
+-- SSE server on mock sockets (same API as mGBA 0.10.5's socket wrapper)
+------------------------------------------------------------------------
+do
+  local function newSock()
+    local s = { cbs = {}, sent = "", closed = false, inbox = {}, sendLimit = nil }
+    function s:add(ev, cb) self.cbs[ev] = cb; return 1 end
+    function s:fire(ev) if self.cbs[ev] then self.cbs[ev](self) end end
+    function s:receive() return table.remove(self.inbox, 1), "disconnected" end
+    function s:send(data)
+      local n = self.sendLimit and math.min(self.sendLimit, #data) or #data
+      self.sent = self.sent .. data:sub(1, n)
+      return n
+    end
+    function s:close() self.closed = true end
+    return s
+  end
+  local listener = newSock()
+  local pendingClients = {}
+  function listener:listen() return 1 end
+  function listener:accept() return table.remove(pendingClients, 1) end
+  local bound
+  socket = { bind = function(addr, port) bound = { addr, port }; return listener end }
+
+  local function connect(request)
+    local c = newSock()
+    c.inbox[1] = request
+    pendingClients[#pendingClients + 1] = c
+    listener:fire("received") -- accept
+    c:fire("received")        -- request
+    return c
+  end
+
+  assert(server.start(8642), "server starts")
+  assert(bound[1] == "127.0.0.1" and bound[2] == 8642, "binds to localhost only")
+
+  -- /snapshot before any data: 503
+  local early = connect("GET /snapshot HTTP/1.1\r\nHost: x\r\n\r\n")
+  assert(early.sent:find("^HTTP/1.1 503") and early.closed, "503 before the first snapshot")
+
+  -- an SSE client, connected before the first snapshot
+  local sse = connect("GET /events HTTP/1.1\r\nHost: x\r\nAccept: text/event-stream\r\n\r\n")
+  assert(sse.sent:find("^HTTP/1.1 200 OK\r\nContent%-Type: text/event%-stream\r\n"), "SSE headers")
+  assert(sse.sent:find("Access-Control-Allow-Origin: *", 1, true), "CORS header")
+  assert(not sse.sent:find("event:", 1, true), "no event before the first snapshot")
+
+  server.publish('{"type":"snapshot","n":1}', 1)
+  assert(sse.sent:find('event: snapshot\nid: 1\ndata: {"type":"snapshot","n":1}\n\n', 1, true), "event sent")
+
+  -- a client connecting later gets the latest snapshot right away
+  local late = connect("GET /events?x=1 HTTP/1.1\r\n\r\n")
+  assert(late.sent:find("id: 1\ndata: ", 1, true), "latest snapshot on connect")
+
+  -- request split over two reads
+  local split = newSock()
+  split.inbox = { "GET /snap", "shot HTTP/1.1\r\n\r\n" }
+  pendingClients[1] = split
+  listener:fire("received"); split:fire("received")
+  assert(split.sent == "", "no answer before the request is complete")
+  split:fire("received")
+  assert(split.sent:find("^HTTP/1.1 200 OK") and split.sent:find('{"type":"snapshot","n":1}$')
+    and split.sent:find("Content-Length: 25", 1, true) and split.closed, "/snapshot")
+
+  -- partial sends are completed by tick()
+  sse.sendLimit = 7
+  server.publish('{"type":"snapshot","n":2}', 2)
+  for _ = 1, 20 do server.tick() end
+  assert(sse.sent:find('id: 2\ndata: {"type":"snapshot","n":2}\n\n', 1, true), "partial sends flushed")
+  sse.sendLimit = nil
+
+  -- keep-alive ping every 900 frames
+  local before = #sse.sent
+  for _ = 1, 900 do server.tick() end
+  assert(sse.sent:sub(before + 1):find(": ping\n\n", 1, true), "ping")
+
+  -- unknown path: 404; OPTIONS: 204
+  assert(connect("GET /nope HTTP/1.1\r\n\r\n").sent:find("^HTTP/1.1 404"), "404")
+  assert(connect("OPTIONS /events HTTP/1.1\r\n\r\n").sent:find("^HTTP/1.1 204"), "OPTIONS")
+
+  -- a disconnected client is dropped; the others keep receiving
+  local n = server.clientCount()
+  late.inbox = {}
+  late:fire("received")
+  assert(server.clientCount() == n - 1 and late.closed, "disconnect drops the client")
+  server.publish('{"n":3}', 3)
+  assert(sse.sent:find("id: 3", 1, true), "remaining client still served")
+
+  server.stop()
+  assert(sse.closed and not server.running(), "stop closes everything")
+  socket = nil
+  assert(not server.start(8642), "no socket API -> server not started")
+  print("OK: SSE server")
+end

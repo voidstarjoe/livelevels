@@ -1,0 +1,49 @@
+-- Gen 3 battle state: who is on the field, battle type, BattlePokemon structs.
+local ctx = require("ivev.ctx")
+
+local B = {}
+
+local BATTLE_MON_SIZE = 0x58 -- struct BattlePokemon
+
+function B.inBattle() return (ctx.r8(ctx.addr.gMainInBattle) & 2) ~= 0 end
+
+-- { kind = "wild"|"trainer", double = bool, player = {slot -> battler}, opponent = {...} }
+-- Slots are 1-based party positions; battlers 0/2 are the player's, 1/3 the opponent's.
+function B.state()
+  local a = ctx.addr
+  local flags = ctx.r32(a.battleTypeFlags)
+  local n = ctx.r8(a.battlersCount)
+  if n ~= 2 and n ~= 4 then n = 2 end
+  local s = { kind = (flags & 8) ~= 0 and "trainer" or "wild", double = (flags & 1) ~= 0,
+    player = {}, opponent = {} }
+  for b = 0, n - 1 do
+    local slot = ctx.r16(a.battlerPartyIdx + b * 2) + 1
+    if b % 2 == 0 then s.player[slot] = b else s.opponent[slot] = b end
+  end
+  return s
+end
+
+-- Battle copy of a Pokemon on the field. Stats/stages arrays are in the order
+-- Atk Def Spe SpA SpD (index 1..5); stages are -6..+6. Acc/Eva separately.
+function B.mon(battler)
+  local bm = ctx.addr.battleMons + battler * BATTLE_MON_SIZE
+  local m = { species = ctx.r16(bm), hp = ctx.r16(bm + 40), maxHP = ctx.r16(bm + 44),
+    stats = {}, stages = {} }
+  for i = 1, 5 do
+    m.stats[i] = ctx.r16(bm + 2 * i)
+    m.stages[i] = ctx.r8(bm + 24 + i) - 6 -- s8 statStages[8] at +24, 6 = neutral; [0] is HP (unused)
+  end
+  m.acc, m.eva = ctx.r8(bm + 30) - 6, ctx.r8(bm + 31) - 6
+  return m
+end
+
+-- Gen 3 gStatStageRatios, stage -6..+6
+local STAGE_RATIO = { { 10, 40 }, { 10, 35 }, { 10, 30 }, { 10, 25 }, { 10, 20 }, { 10, 15 },
+  { 10, 10 }, { 15, 10 }, { 20, 10 }, { 25, 10 }, { 30, 10 }, { 35, 10 }, { 40, 10 } }
+
+function B.applyStage(stat, stage)
+  local r = STAGE_RATIO[math.max(-6, math.min(6, stage)) + 7]
+  return stat * r[1] // r[2]
+end
+
+return B

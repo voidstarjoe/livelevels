@@ -1,0 +1,180 @@
+# ivev data contract — v1
+
+The contract between a **backend** (something that reads a running Pokémon game, today the
+mGBA Lua script) and the **GUI**. The GUI knows only this contract: nothing about emulators,
+RAM addresses or ROMs.
+
+Principles:
+
+- **The backend publishes facts, the GUI derives everything else.** Facts are values read from
+  the game (IVs, EVs, level, stats, stat stages…) and data the game needs to interpret them
+  (species base stats, names, abilities, evolutions, EXP thresholds), because ROM hacks can
+  change them. Tiers, analysis, stat projections, EXP percentages, Hidden Power are computed
+  by the GUI.
+- **Game rules are explicit.** Anything that differs between games or hacks (EV cap per stat,
+  physical/special split…) travels in `game.rules`; the GUI never hardcodes it.
+- **Full snapshots.** Every message carries the whole state. It is a few KB, so there is no
+  delta logic to get wrong.
+
+## Transport
+
+The backend runs an HTTP server on `127.0.0.1` (never on other interfaces). The port is
+configurable on both sides; default **8642** (mGBA backend: `ivev-config.lua` next to
+`ivev.lua`, see `ivev-config.example.lua`).
+
+| Endpoint | Response |
+|---|---|
+| `GET /events` | `text/event-stream` ([Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html)). One `snapshot` event right after connecting, then one per state change. A comment line (`: ping`) every 15 s keeps the connection alive. |
+| `GET /snapshot` | The latest snapshot as `application/json` (debugging, `curl`). |
+
+Both responses carry `Access-Control-Allow-Origin: *` and `Cache-Control: no-cache`.
+
+SSE framing of a snapshot:
+
+```
+event: snapshot
+id: 42
+data: {"type":"snapshot","v":1,"seq":42,...}
+
+```
+
+The JSON is on a single `data:` line (no newlines inside). `EventSource` reconnects by
+itself, so the GUI survives emulator restarts.
+
+## Versioning
+
+- `v` is the contract version (an integer).
+- **Same version**: fields may be *added*. Consumers must ignore fields they do not know.
+- **New version**: a field is removed, renamed, or changes meaning or type.
+- A GUI that receives an unknown `v` shows an "incompatible backend" message instead of
+  guessing.
+
+## Conventions
+
+- **Stat keys**: `hp`, `atk`, `def`, `spe`, `spa`, `spd`. Every per-stat value is an object with
+  these keys (never a positional array). Battle-only stats add `acc` and `eva`.
+- **IDs** are the game's internal numbers (species, ability, type, item, nature). Names come
+  from the `catalog` (read from the ROM, so in the game's language) except for natures, whose
+  names are fixed and translated by the GUI.
+- `null` means "unknown / not applicable"; a missing field means "this backend does not
+  provide it" (treat the same way).
+- Party/box `slot` is 1-based, as shown in the game.
+
+## Message: `snapshot`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `type` | `"snapshot"` | |
+| `v` | int | contract version (1) |
+| `seq` | int | increases by 1 per message; resets when the backend restarts |
+| `time` | string | ISO 8601 UTC |
+| `backend` | object | `name`, `version`, `emulator` (free text, for display/debug) |
+| `game` | object | which game and its rules, see below |
+| `status` | object | `state`: `"ok"`, `"no-game"`, `"unsupported"`, `"error"`; `message`: text or null |
+| `party` | Mon[] | the player's party |
+| `opponent` | object | `lastBattle` (bool: data from a finished battle), `party`: Mon[] |
+| `battle` | Battle or null | null when not in battle |
+| `box` | object or null | last PC box opened: `index` (0-based), `mons`: Mon[] (no `stats`/`hp`); null if the PC data is not readable yet |
+| `catalog` | object | data needed to interpret the IDs, see below |
+
+When `status.state` is not `"ok"`, the other state fields may be empty or missing.
+
+### `game`
+
+| Field | Meaning |
+|---|---|
+| `code` | cartridge game code, e.g. `AGB-BPRE` |
+| `profile` | backend profile that recognized the ROM, e.g. `frlgplus`, `firered-us-1.0`, `emerald-us` |
+| `name` | display name |
+| `generation` | 3 |
+| `language` | language of the ROM texts (`en`, …) |
+| `rules.ivMax` | 31 |
+| `rules.evCapStat` | max EVs per stat (252 in FRLG+, 255 in vanilla Gen 3) |
+| `rules.evCapTotal` | 510 |
+| `rules.maxLevel` | 100 |
+| `rules.physicalSpecial` | `"by-type"` (Gen 1–3: the move's type decides) or `"by-move"` (Gen 4+) |
+| `rules.natureBoost` | `[110, 90]`: raised/lowered stat multiplier, in percent |
+| `settings.ivCalc` | FRLG+ Key System "IV Calculation": `"actual"`, `"perfect"`, `"zero"`, or null if unknown |
+| `settings.evCalc` | FRLG+ Key System "EV Calculation": `"actual"`, `"zero"`, or null if unknown |
+
+### Mon
+
+| Field | Type | Meaning |
+|---|---|---|
+| `slot` | int | position in party/box (1-based) |
+| `pid` | int | personality value (identifies the Pokémon; nature = `pid % 25`) |
+| `nickname` | string | |
+| `speciesId` | int | key into `catalog.species` |
+| `level` | int | |
+| `exp` | object | `total`, `levelStart` (EXP needed for the current level), `nextLevel` (for level+1; null at max level) |
+| `natureId` | int | 0–24 |
+| `abilitySlot` | int | 0 or 1: which entry of the species' `abilities` it has (if the second is 0, the first applies) |
+| `ivs`, `evs` | stats | |
+| `stats` | stats | stats stored by the game (they change only at level up, PC withdrawal, vitamins…) |
+| `hp` | object | `current`, `max` |
+| `pokerus` | object | `strain` (0 = never infected), `daysLeft` (0 with strain > 0 = cured) |
+| `isEgg` | bool | |
+| `heldItemId` | int | 0 = none (no item names in the catalog yet) |
+
+Box Pokémon have no `stats` or `hp` (the game does not store them there). Their `level` is
+not stored either: the backend derives it from `exp.total` and the species' growth rate.
+
+A slot whose data fails the game's checksum is sent as `{ "slot": n, "invalid": true }` with
+no other field (corrupted data, or wrong addresses for this ROM).
+
+### Battle
+
+| Field | Meaning |
+|---|---|
+| `kind` | `"wild"` or `"trainer"` |
+| `double` | bool |
+| `pending` | true while the battle is starting and the Pokémon on the field are not decided yet (`active` may be empty) |
+| `active` | array of `{ "side": "player"\|"opponent", "position": 0–3, "slot": int, "hp": {"current","max"}, "stats": stats (atk..spd, before stages), "stages": stats + `acc`, `eva` (−6..+6) }` |
+
+`slot` points into `party` (player side) or `opponent.party`. Stat stages are battle-only and
+reset when a Pokémon leaves the field.
+
+### Catalog
+
+Only the entries referenced by the snapshot are included (plus the species of their evolution
+chains).
+
+| Field | Meaning |
+|---|---|
+| `species[id]` | `name`, `baseStats` (stats), `types` (type IDs, 1 or 2), `growthRate` (0–5), `evYield` (stats, 0–3 each), `abilities` (2 ability IDs, 0 = none), `evolutions` (`{method, param, target}`; method numbers as in the game) |
+| `abilities[id]` | `name`, `description` |
+| `types` | type names by ID (ID 9 is the unused `???` type in Gen 3) |
+
+## Example
+
+[`examples/snapshot-v1.json`](examples/snapshot-v1.json): a real snapshot built from the
+user's save and ROM (party of two, outside a battle).
+
+A battle fragment (illustrative values):
+
+```json
+"battle": {
+  "kind": "wild",
+  "double": false,
+  "pending": false,
+  "active": [
+    { "side": "player", "position": 0, "slot": 1,
+      "hp": { "current": 31, "max": 35 },
+      "stats": { "atk": 24, "def": 23, "spe": 25, "spa": 19, "spd": 17 },
+      "stages": { "atk": 0, "def": -1, "spe": 0, "spa": 0, "spd": 0, "acc": 0, "eva": 0 } },
+    { "side": "opponent", "position": 1, "slot": 1,
+      "hp": { "current": 12, "max": 20 },
+      "stats": { "atk": 11, "def": 9, "spe": 14, "spa": 8, "spd": 9 },
+      "stages": { "atk": -1, "def": 0, "spe": 0, "spa": 0, "spd": 0, "acc": 0, "eva": 0 } }
+  ]
+}
+```
+
+## Open points
+
+- Moves (IDs, PP) and held item names are not in v1; they can be added later without a new
+  version.
+- `settings.ivCalc` / `evCalc` stay null until the backend reads the FRLG+ Key System flags
+  (backlog).
+- GUI → backend commands are not needed yet. If they become needed: a `POST` endpoint, or a
+  move to WebSocket, with the same DTOs.

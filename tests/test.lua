@@ -1,5 +1,6 @@
 -- Offline test: run ivev.lua's parsers against a fake RAM image built from a .sav.
 -- Usage (from repo root, Lua provided by mise.toml): lua tests/test.lua tests/fixtures/ram.lua
+package.path = "./?.lua;" .. package.path -- modules in ./ivev (mGBA does this via its require shim)
 local regions = dofile(arg[1])
 
 local function byteAt(a)
@@ -21,9 +22,12 @@ emu = {
 IVEV_TEST = true
 local M = dofile("ivev.lua")
 
-print(M.buildPartyText())
-print()
-print(M.buildBoxText())
+-- IVEV_SHOW=1 prints the panes as mGBA would show them
+if os.getenv("IVEV_SHOW") then
+  print(M.buildPartyText())
+  print()
+  print(M.buildBoxText())
+end
 
 -- Checks below must not depend on which Pokemon the save holds (it changes as
 -- the user plays): species-specific checks use synthetic data, party checks

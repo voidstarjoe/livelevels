@@ -1,0 +1,46 @@
+-- Profile: Pokemon FRLG+ (Deokishisu), built on FireRed US 1.0.
+-- Data only: addresses and rules. Derived with tools/find_addrs.py and
+-- checked in-game. EWRAM variables are vanilla FireRed - 0x80; the IWRAM
+-- save pointers are vanilla + 4.
+return {
+  id = "frlgplus",
+  name = "Pokemon FRLG+",
+  gameCode = "AGB-BPRE",
+  engine = "gen3",
+  generation = 3,
+  language = "en",
+  -- FRLG+ shares its game code with vanilla FireRed: these ROM texts must be
+  -- found at these addresses (they are elsewhere in the vanilla ROM)
+  fingerprint = {
+    { addr = 0x0826DB8C + 1 * 11, text = "BULBASAUR" }, -- gSpeciesNames[1]
+    { addr = 0x082778EC + 1 * 13, text = "STENCH" },    -- gAbilityNames[1]
+  },
+  rules = {
+    ivMax = 31,
+    evCapStat = 252, -- FRLG+ change; vanilla Gen 3 is 255
+    evCapTotal = 510,
+    maxLevel = 100,
+    physicalSpecial = "by-type",
+    natureBoost = { 110, 90 },
+  },
+  addr = {
+    -- RAM
+    playerPartyCount  = 0x02023FA9, -- u8       (vanilla 0x02024029)
+    enemyParty        = 0x02023FAC, -- 6 x 100B (vanilla 0x0202402C)
+    playerParty       = 0x02024204, -- 6 x 100B (vanilla 0x02024284)
+    pokemonStoragePtr = 0x03005014, -- ptr to PokemonStorage (vanilla 0x03005010; in FRLG+
+                                    -- 0x03005010 is gSaveBlock2Ptr, whose +0 is the player name)
+    gMainInBattle     = 0x03003529, -- gMain+0x439, bit 1 = inBattle (same as vanilla)
+    battleTypeFlags   = 0x02022ACC, -- u32; bit 0 = double, bit 3 = trainer (vanilla 0x02022B4C)
+    battlersCount     = 0x02023B4C, -- u8; 2 = single, 4 = double (vanilla 0x02023BCC)
+    battlerPartyIdx   = 0x02023B4E, -- u16[4] party slot per battler; even = player (vanilla 0x02023BCE)
+    battleMons        = 0x02023B64, -- gBattleMons[4], 0x58B each (vanilla 0x02023BE4)
+    -- ROM
+    baseStats         = 0x0827FC20, -- gBaseStats, 28B per species (vanilla 0x08254784)
+    abilityNames      = 0x082778EC, -- gAbilityNames, 13B per ability
+    abilityDescs      = 0x082777B4, -- gAbilityDescriptionPointers, u32 per ability
+    speciesNames      = 0x0826DB8C, -- gSpeciesNames, 11B per species
+    evolutions        = 0x08284BF0, -- gEvolutionTable, 5 x 8B per species
+    expTables         = 0x0827EF80, -- gExperienceTables, [6 growth rates][101 levels] u32
+  },
+}

@@ -18,3 +18,6 @@ CLAUDE.md
 *.bps
 *.ips
 *.ups
+
+# Local configuration of the mGBA script
+ivev-config.lua

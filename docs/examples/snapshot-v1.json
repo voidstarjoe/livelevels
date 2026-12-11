@@ -1,0 +1,343 @@
+{
+  "type": "snapshot",
+  "v": 1,
+  "seq": 42,
+  "time": "2026-12-11T16:05:12Z",
+  "backend": {
+    "name": "ivev-mgba",
+    "version": "0.1.0",
+    "emulator": "mGBA"
+  },
+  "game": {
+    "code": "AGB-BPRE",
+    "profile": "frlgplus",
+    "name": "Pokemon FRLG+",
+    "generation": 3,
+    "language": "en",
+    "rules": {
+      "ivMax": 31,
+      "evCapStat": 252,
+      "evCapTotal": 510,
+      "maxLevel": 100,
+      "physicalSpecial": "by-type",
+      "natureBoost": [
+        110,
+        90
+      ]
+    },
+    "settings": {
+      "ivCalc": null,
+      "evCalc": null
+    }
+  },
+  "status": {
+    "state": "ok",
+    "message": null
+  },
+  "party": [
+    {
+      "slot": 1,
+      "pid": 3811264631,
+      "nickname": "PIDGEY",
+      "speciesId": 16,
+      "level": 13,
+      "exp": {
+        "total": 1481,
+        "levelStart": 1261,
+        "nextLevel": 1612
+      },
+      "natureId": 6,
+      "abilitySlot": 0,
+      "ivs": {
+        "hp": 16,
+        "atk": 25,
+        "def": 26,
+        "spe": 19,
+        "spa": 19,
+        "spd": 1
+      },
+      "evs": {
+        "hp": 5,
+        "atk": 5,
+        "def": 6,
+        "spe": 12,
+        "spa": 0,
+        "spd": 0
+      },
+      "stats": {
+        "hp": 35,
+        "atk": 20,
+        "def": 18,
+        "spe": 22,
+        "spa": 16,
+        "spd": 14
+      },
+      "hp": {
+        "current": 35,
+        "max": 35
+      },
+      "pokerus": {
+        "strain": 0,
+        "daysLeft": 0
+      },
+      "isEgg": false,
+      "heldItemId": 0
+    },
+    {
+      "slot": 2,
+      "pid": 513597220,
+      "nickname": "RATTATA",
+      "speciesId": 19,
+      "level": 7,
+      "exp": {
+        "total": 361,
+        "levelStart": 343,
+        "nextLevel": 512
+      },
+      "natureId": 20,
+      "abilitySlot": 0,
+      "ivs": {
+        "hp": 23,
+        "atk": 31,
+        "def": 28,
+        "spe": 13,
+        "spa": 7,
+        "spd": 4
+      },
+      "evs": {
+        "hp": 1,
+        "atk": 0,
+        "def": 0,
+        "spe": 8,
+        "spa": 0,
+        "spd": 0
+      },
+      "stats": {
+        "hp": 22,
+        "atk": 13,
+        "def": 11,
+        "spe": 16,
+        "spa": 8,
+        "spd": 11
+      },
+      "hp": {
+        "current": 22,
+        "max": 22
+      },
+      "pokerus": {
+        "strain": 0,
+        "daysLeft": 0
+      },
+      "isEgg": false,
+      "heldItemId": 0
+    }
+  ],
+  "opponent": {
+    "lastBattle": true,
+    "party": []
+  },
+  "battle": null,
+  "box": {
+    "index": 0,
+    "mons": []
+  },
+  "catalog": {
+    "species": {
+      "16": {
+        "name": "PIDGEY",
+        "baseStats": {
+          "hp": 40,
+          "atk": 45,
+          "def": 40,
+          "spe": 56,
+          "spa": 35,
+          "spd": 35
+        },
+        "types": [
+          0,
+          2
+        ],
+        "growthRate": 3,
+        "evYield": {
+          "hp": 0,
+          "atk": 0,
+          "def": 0,
+          "spe": 1,
+          "spa": 0,
+          "spd": 0
+        },
+        "abilities": [
+          51,
+          0
+        ],
+        "evolutions": [
+          {
+            "method": 4,
+            "param": 18,
+            "target": 17
+          }
+        ]
+      },
+      "17": {
+        "name": "PIDGEOTTO",
+        "baseStats": {
+          "hp": 63,
+          "atk": 60,
+          "def": 55,
+          "spe": 71,
+          "spa": 50,
+          "spd": 50
+        },
+        "types": [
+          0,
+          2
+        ],
+        "growthRate": 3,
+        "evYield": {
+          "hp": 0,
+          "atk": 0,
+          "def": 0,
+          "spe": 2,
+          "spa": 0,
+          "spd": 0
+        },
+        "abilities": [
+          51,
+          0
+        ],
+        "evolutions": [
+          {
+            "method": 4,
+            "param": 36,
+            "target": 18
+          }
+        ]
+      },
+      "18": {
+        "name": "PIDGEOT",
+        "baseStats": {
+          "hp": 83,
+          "atk": 80,
+          "def": 75,
+          "spe": 91,
+          "spa": 70,
+          "spd": 70
+        },
+        "types": [
+          0,
+          2
+        ],
+        "growthRate": 3,
+        "evYield": {
+          "hp": 0,
+          "atk": 0,
+          "def": 0,
+          "spe": 3,
+          "spa": 0,
+          "spd": 0
+        },
+        "abilities": [
+          51,
+          0
+        ],
+        "evolutions": []
+      },
+      "19": {
+        "name": "RATTATA",
+        "baseStats": {
+          "hp": 30,
+          "atk": 56,
+          "def": 35,
+          "spe": 72,
+          "spa": 25,
+          "spd": 35
+        },
+        "types": [
+          0
+        ],
+        "growthRate": 0,
+        "evYield": {
+          "hp": 0,
+          "atk": 0,
+          "def": 0,
+          "spe": 1,
+          "spa": 0,
+          "spd": 0
+        },
+        "abilities": [
+          50,
+          62
+        ],
+        "evolutions": [
+          {
+            "method": 4,
+            "param": 20,
+            "target": 20
+          }
+        ]
+      },
+      "20": {
+        "name": "RATICATE",
+        "baseStats": {
+          "hp": 55,
+          "atk": 81,
+          "def": 60,
+          "spe": 97,
+          "spa": 50,
+          "spd": 70
+        },
+        "types": [
+          0
+        ],
+        "growthRate": 0,
+        "evYield": {
+          "hp": 0,
+          "atk": 0,
+          "def": 0,
+          "spe": 2,
+          "spa": 0,
+          "spd": 0
+        },
+        "abilities": [
+          50,
+          62
+        ],
+        "evolutions": []
+      }
+    },
+    "abilities": {
+      "51": {
+        "name": "KEEN EYE",
+        "description": "Prevents loss of accuracy."
+      },
+      "50": {
+        "name": "RUN AWAY",
+        "description": "Makes escaping easier."
+      },
+      "62": {
+        "name": "GUTS",
+        "description": "Ups ATTACK if suffering."
+      }
+    },
+    "types": [
+      "Normal",
+      "Fighting",
+      "Flying",
+      "Poison",
+      "Ground",
+      "Rock",
+      "Bug",
+      "Ghost",
+      "Steel",
+      "???",
+      "Fire",
+      "Water",
+      "Grass",
+      "Electric",
+      "Psychic",
+      "Ice",
+      "Dragon",
+      "Dark"
+    ]
+  }
+}

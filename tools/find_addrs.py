@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Re-derive the EWRAM party addresses from a FireRed-based ROM.
+
+Counts 32-bit literals in the ROM and looks for a pair (gEnemyParty, gPlayerParty)
+with gPlayerParty = gEnemyParty + 0x258 (6 * 100 bytes), both heavily referenced.
+gPlayerPartyCount is gEnemyParty - 3. Also reports refs to vanilla IWRAM addresses.
+Usage: find_addrs.py <rom.gba>
+"""
+import collections
+import struct
+import sys
+
+d = open(sys.argv[1], "rb").read()
+print("header:", d[0xA0:0xB0])
+c = collections.Counter()
+for i in range(0, len(d) - 3, 4):
+    v = struct.unpack_from("<I", d, i)[0]
+    if 0x02000000 <= v < 0x03008000:
+        c[v] += 1
+pairs = sorted(((n + c[a + 0x258], a) for a, n in c.items()
+                if n > 20 and c.get(a + 0x258, 0) > 20 and a < 0x02040000), reverse=True)
+for score, a in pairs[:3]:
+    print(f"gEnemyParty 0x{a:08X} ({c[a]} refs)  gPlayerParty 0x{a + 0x258:08X} "
+          f"({c[a + 0x258]} refs)  gPlayerPartyCount 0x{a - 3:08X} ({c[a - 3]} refs)")
+# IWRAM save pointers: vanilla gSaveBlock1Ptr/gSaveBlock2Ptr/gPokemonStoragePtr =
+# 0x03005008/0C/10. In FRLG+ they are shifted by +4 (0C/10/14): the most
+# referenced one is gSaveBlock1Ptr, the next two follow it. Counts are shown
+# for the neighbourhood so a further shift is visible. (A ref count alone does
+# not say *what* a pointer points to: check in-game, e.g. the PC box pane.)
+for a in range(0x03005004, 0x0300501C, 4):
+    print(f"IWRAM 0x{a:08X}: {c[a]} refs")
+sb1 = max(range(0x03005004, 0x0300501C, 4), key=lambda a: c[a])
+print(f"=> gSaveBlock1Ptr 0x{sb1:08X}, gSaveBlock2Ptr 0x{sb1 + 4:08X}, gPokemonStoragePtr 0x{sb1 + 8:08X}")
+print(f"gMain vanilla 0x030030F0: {c[0x030030F0]} refs")
+
+# gBaseStats (ROM): 28-byte entries indexed by species; find species 1-3
+# (Bulbasaur line) by their base stats. EV yield = u16 at +10 of each entry.
+BULBA = bytes([45, 49, 49, 45, 65, 65, 12, 3])
+i = d.find(BULBA)
+while i != -1:
+    base = i - 28
+    if (list(d[base + 56:base + 62]) == [60, 62, 63, 60, 80, 80]
+            and list(d[base + 84:base + 90]) == [80, 82, 83, 80, 100, 100]):
+        addr = 0x08000000 + base
+        print(f"gBaseStats 0x{addr:08X} ({d.count(struct.pack('<I', addr))} refs)")
+    i = d.find(BULBA, i + 1)
+
+
+def enc(s):
+    """Gen 3 text encoding for A-Z, a-z, space, '.'."""
+    out = []
+    for ch in s:
+        if "A" <= ch <= "Z":
+            out.append(0xBB + ord(ch) - 65)
+        elif "a" <= ch <= "z":
+            out.append(0xD5 + ord(ch) - 97)
+        elif ch == ".":
+            out.append(0xAD)
+        else:
+            out.append(0)
+    return bytes(out)
+
+
+def refs(addr):
+    return d.count(struct.pack("<I", addr))
+
+
+# gSpeciesNames: 11B per species, BULBASAUR (1) followed by IVYSAUR (2)
+i = d.find(enc("BULBASAUR") + b"\xff")
+while i != -1:
+    if d[i + 11:i + 18] == enc("IVYSAUR"):
+        a = 0x08000000 + i - 11
+        print(f"gSpeciesNames 0x{a:08X} ({refs(a)} refs)")
+        break
+    i = d.find(enc("BULBASAUR") + b"\xff", i + 1)
+
+# gEvolutionTable: 5 x {u16 method, u16 param, u16 target, u16 pad} per species
+i = d.find(struct.pack("<HHHH", 4, 16, 2, 0))  # Bulbasaur: level 16 -> Ivysaur
+while i != -1:
+    base = i - 40
+    if d[base + 16 * 40:base + 16 * 40 + 8] == struct.pack("<HHHH", 4, 18, 17, 0):  # Pidgey
+        a = 0x08000000 + base
+        print(f"gEvolutionTable 0x{a:08X} ({refs(a)} refs)")
+        break
+    i = d.find(struct.pack("<HHHH", 4, 16, 2, 0), i + 1)
+
+# gAbilityNames: 13B each, entry 1 = STENCH; descriptions: u32 pointers,
+# entry 67 (TORRENT) -> "Ups WATER moves in a pinch."
+i = d.find(enc("STENCH") + b"\xff")
+if i != -1:
+    a = 0x08000000 + i - 13
+    print(f"gAbilityNames 0x{a:08X} ({refs(a)} refs)")
+t = d.find(enc("Ups WATER moves in a pinch.") + b"\xff")
+if t != -1:
+    p = d.find(struct.pack("<I", 0x08000000 + t))
+    while p != -1:
+        base = p - 67 * 4
+        ptrs = struct.unpack_from("<78I", d, base)
+        if all(0x08000000 <= x < 0x0A000000 for x in ptrs):
+            a = 0x08000000 + base
+            print(f"gAbilityDescriptionPointers 0x{a:08X} ({refs(a)} refs)")
+            break
+        p = d.find(struct.pack("<I", 0x08000000 + t), p + 1)

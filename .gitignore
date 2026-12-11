@@ -1,0 +1,20 @@
+# Generated test fixture (built from a personal save file)
+tests/fixtures/*.lua
+__pycache__/
+
+# Debug logs written by ivev.lua next to itself
+ivev-live.txt
+ivev-seen.log
+ivev-trace.log
+
+# Local notes and tool settings (personal; technical docs go in docs/)
+CLAUDE.md
+.claude/
+
+# Never commit games, saves, save states or ROM patches
+*.gba
+*.sav
+*.ss[0-9]
+*.bps
+*.ips
+*.ups

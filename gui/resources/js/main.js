@@ -1,7 +1,9 @@
-// ivev GUI, first version: connects to the backend and shows the received data
-// in plain tables. Page structure and visuals come later.
+// ivev GUI: connects to the backend and shows every Pokemon with the same
+// information as the mGBA panes (cards from view.js). Page structure and
+// visuals come later.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
-import { isCompatible, monSummary, battleSummary, CONTRACT_VERSION } from "./lib/model.js";
+import { isCompatible, battleSummary, CONTRACT_VERSION } from "./lib/model.js";
+import { el, monCard, boxTable } from "./view.js";
 import { loadSettings, saveSettings } from "./lib/settings.js";
 import { connect } from "./lib/connection.js";
 
@@ -17,15 +19,6 @@ async function loadDicts() {
   return dicts;
 }
 
-function el(tag, attrs = {}, ...children) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") e.className = v; else e.setAttribute(k, v);
-  }
-  for (const c of children) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
-  return e;
-}
-
 function showConn() {
   const { t } = i18n;
   const pill = $("conn");
@@ -39,27 +32,9 @@ function showConn() {
   pill.className = "pill " + (live ? "live" : connState === "open" || connState === "connecting" ? "wait" : "bad");
 }
 
-function monTable(snap, mons, { level = true } = {}) {
-  const { t } = i18n;
-  if (!mons?.length) return el("p", { class: "muted" }, t("empty"));
-  const head = el("tr", {}, el("th", { class: "num" }, t("col.slot")), el("th", {}, t("col.name")),
-    el("th", {}, t("col.species")), ...(level ? [el("th", { class: "num" }, t("col.level"))] : []),
-    el("th", { class: "num" }, t("col.hp")), el("th", { class: "num" }, t("col.ivTotal")),
-    el("th", { class: "num" }, t("col.evTotal")));
-  const rows = mons.map((m) => {
-    const s = monSummary(snap, m);
-    if (s.invalid) return el("tr", {}, el("td", { class: "num" }, s.slot), el("td", { colspan: 6 }, t("mon.invalid")));
-    return el("tr", {}, el("td", { class: "num" }, s.slot), el("td", {}, s.nickname), el("td", {}, s.species),
-      ...(level ? [el("td", { class: "num" }, s.level ?? "")] : []),
-      el("td", { class: "num" }, s.hp ? `${s.hp.current}/${s.hp.max}` : ""),
-      el("td", { class: "num" }, s.ivTotal), el("td", { class: "num" }, s.evTotal));
-  });
-  return el("table", {}, el("thead", {}, head), el("tbody", {}, ...rows));
-}
-
-function section(id, title, content) {
+function section(id, title, ...content) {
   const s = $(id);
-  s.replaceChildren(el("h2", {}, title), content);
+  s.replaceChildren(el("h2", {}, title), ...content);
   s.hidden = false;
 }
 
@@ -85,19 +60,34 @@ function render() {
     $("status").textContent = t("status." + st, { message: snap.status?.message ?? "" });
     for (const id of ["battle", "party", "opponent", "box"]) $(id).hidden = true;
   } else {
+    const party = snap.party ?? [], foes = snap.opponent?.party ?? [];
+    const pokerusNote = party.some((m) => m.pokerus?.daysLeft > 0);
     const b = battleSummary(snap);
-    if (b) {
-      const title = [t("section.battle"), t("battle." + b.kind), b.double ? t("battle.double") : null,
-        b.pending ? t("battle.pending") : null].filter(Boolean).join(" · ");
-      const rows = b.active.map((a) => el("tr", {}, el("td", {}, t("side." + a.side)), el("td", {}, a.nickname),
-        el("td", {}, a.species), el("td", { class: "num" }, `${a.hp.current}/${a.hp.max}`),
-        el("td", {}, Object.entries(a.stages).filter(([, v]) => v !== 0).map(([k, v]) => `${k} ${v > 0 ? "+" : ""}${v}`).join(", ") || "-")));
-      section("battle", title, el("table", {}, el("tbody", {}, ...rows)));
+    const active = b && !b.pending ? snap.battle.active : [];
+    const activeOf = (side, slot) => active.find((a) => a.side === side && a.slot === slot) ?? null;
+
+    if (active.length) {
+      const title = [t("section.battle"), t("battle." + b.kind), b.double ? t("battle.double") : null].filter(Boolean).join(" · ");
+      const cards = ["player", "opponent"].map((side) => el("div", { class: "side" },
+        active.filter((a) => a.side === side).map((a) => {
+          const mon = (side === "player" ? party : foes).find((m) => m.slot === a.slot);
+          return mon ? monCard(mon, `${t(side === "player" ? "side.yours" : "side.foe")} #${a.slot}`,
+            { snap, t, own: side === "player", battle: a, pokerusNote }) : null;
+        })));
+      section("battle", title, el("div", { class: "battle-grid" }, cards));
     } else $("battle").hidden = true;
-    section("party", t("section.party"), monTable(snap, snap.party));
-    section("opponent", t(snap.opponent?.lastBattle ? "section.lastBattle" : "section.opponent"),
-      monTable(snap, snap.opponent?.party));
-    if (snap.box) section("box", t("section.box", { n: snap.box.index + 1 }), monTable(snap, snap.box.mons));
+
+    const bench = party.filter((m) => !activeOf("player", m.slot));
+    section("party", t(active.length ? "section.partyBench" : "section.party"),
+      ...(bench.length ? bench.map((m) => monCard(m, "#" + m.slot, { snap, t, own: true, pokerusNote })) : [el("p", { class: "muted" }, t("empty"))]));
+
+    const foeBench = foes.filter((m) => !activeOf("opponent", m.slot));
+    if (foeBench.length) {
+      const title = active.length ? "section.opponentBench" : snap.opponent?.lastBattle ? "section.lastBattle" : "section.opponent";
+      section("opponent", t(title), ...foeBench.map((m) => monCard(m, "#" + m.slot, { snap, t, own: false, pokerusNote })));
+    } else $("opponent").hidden = true;
+
+    if (snap.box) section("box", t("section.box", { n: snap.box.index + 1 }), boxTable(snap, snap.box.mons, t));
     else $("box").hidden = true;
   }
   $("raw").hidden = false;

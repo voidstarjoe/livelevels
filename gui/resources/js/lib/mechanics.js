@@ -1,0 +1,103 @@
+// Game mechanics over contract data (docs/contract.md): stat formula, natures,
+// Hidden Power, stat stages, IV tiers. Pure functions, testable with Node.
+// Game-dependent values come from `game.rules`; the Gen 3 specifics live here
+// keyed by generation.
+
+export const STAT_KEYS = ["hp", "atk", "def", "spe", "spa", "spd"];
+// display names of the stats (game terms, not translated)
+export const STAT_LABELS = { hp: "HP", atk: "Atk", def: "Def", spe: "Spe", spa: "SpA", spd: "SpD" };
+
+// nature names are the same in every game (and stay in English)
+export const NATURES = ["Hardy", "Lonely", "Brave", "Adamant", "Naughty", "Bold", "Docile",
+  "Relaxed", "Impish", "Lax", "Timid", "Hasty", "Serious", "Jolly",
+  "Naive", "Modest", "Mild", "Quiet", "Bashful", "Rash", "Calm",
+  "Gentle", "Sassy", "Careful", "Quirky"];
+
+// Natures raise/lower one of Atk Def Spe SpA SpD: id // 5 raises, id % 5 lowers.
+const NATURE_STATS = ["atk", "def", "spe", "spa", "spd"];
+
+// { up, down } stat keys, or null for the 5 neutral natures
+export function natureEffect(natureId) {
+  const up = Math.floor(natureId / 5), down = natureId % 5;
+  return up === down ? null : { up: NATURE_STATS[up], down: NATURE_STATS[down] };
+}
+
+// "Modest (+SpA -Atk)"
+export function natureText(natureId) {
+  const e = natureEffect(natureId);
+  const name = NATURES[natureId];
+  return e ? `${name} (+${STAT_LABELS[e.up]} -${STAT_LABELS[e.down]})` : name;
+}
+
+// Stats the game stores at the next recalculation (level up, PC withdrawal,
+// vitamin/berry): Gen 3 CalculateMonStats. A species with base HP 1 (Shedinja)
+// always has 1 HP.
+export function calcStats(baseStats, ivs, evs, level, natureId, rules) {
+  const [boost, drop] = rules?.natureBoost ?? [110, 90];
+  const eff = natureEffect(natureId);
+  const out = {};
+  for (const k of STAT_KEYS) {
+    const core = Math.floor(((2 * baseStats[k] + ivs[k] + Math.floor(evs[k] / 4)) * level) / 100);
+    if (k === "hp") {
+      out.hp = baseStats.hp === 1 ? 1 : core + level + 10;
+    } else {
+      let v = core + 5;
+      if (eff && k === eff.up) v = Math.floor((v * boost) / 100);
+      else if (eff && k === eff.down) v = Math.floor((v * drop) / 100);
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+// Physical/special split. Gen 1-3 ("by-type"): the move's type decides; in
+// Gen 3, type IDs 10-17 (Fire Water Grass Electric Psychic Ice Dragon Dark)
+// are special, 9 is the unused "???" type.
+export function isSpecialType(typeId, rules) {
+  if (rules && rules.physicalSpecial && rules.physicalSpecial !== "by-type") return null; // depends on the move
+  return typeId >= 10 && typeId <= 17;
+}
+
+// Hidden Power type ID and power from the IVs (Gen 3 formula). The 16
+// possible types are all types except Normal (0) and "???" (9).
+export function hiddenPower(ivs) {
+  let t = 0, p = 0;
+  STAT_KEYS.forEach((k, i) => {
+    t |= (ivs[k] & 1) << i;
+    p |= ((ivs[k] >> 1) & 1) << i;
+  });
+  const index = Math.floor((t * 15) / 63); // 0..15
+  return { typeId: index < 8 ? index + 1 : index + 2, power: Math.floor((p * 40) / 63) + 30 };
+}
+
+// Gen 3 gStatStageRatios, stage -6..+6
+const STAGE_RATIO = [[10, 40], [10, 35], [10, 30], [10, 25], [10, 20], [10, 15],
+  [10, 10], [15, 10], [20, 10], [25, 10], [30, 10], [35, 10], [40, 10]];
+
+export function applyStage(stat, stage) {
+  const [num, den] = STAGE_RATIO[Math.max(-6, Math.min(6, stage)) + 6];
+  return Math.floor((stat * num) / den);
+}
+
+// 16 grades; S only for IV 31 (or a weighted score that rounds to 31)
+export const TIERS = ["E-", "E", "E+", "D-", "D", "D+", "C-", "C", "C+",
+  "B-", "B", "B+", "A-", "A", "A+", "S"];
+
+// IV 0-31 -> index into TIERS: 0-2 E-, 3-4 E, ... 29-30 A+, 31 S
+export function ivTierIndex(v) {
+  if (v >= 31) return 15;
+  return Math.floor((Math.max(v, 1) - 1) / 2);
+}
+
+export function ivTier(v) {
+  return TIERS[ivTierIndex(v)];
+}
+
+// Progress inside the current level: { done, need, fraction } or null at max level
+export function expProgress(exp) {
+  if (!exp || exp.nextLevel == null || exp.levelStart == null) return null;
+  const need = exp.nextLevel - exp.levelStart;
+  if (need <= 0) return null;
+  const done = exp.total - exp.levelStart;
+  return { done, need, fraction: Math.max(0, Math.min(1, done / need)) };
+}

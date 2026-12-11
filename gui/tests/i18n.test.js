@@ -27,7 +27,8 @@ test("every translation key exists in the default language", () => {
 });
 
 test("every key used by the page exists in the default language", () => {
-  const files = ["../resources/index.html", "../resources/js/main.js"];
+  const files = ["../resources/index.html", "../resources/js/main.js", "../resources/js/view.js",
+    "../resources/js/lib/format.js"];
   const used = new Set();
   for (const f of files) {
     const src = readFileSync(new URL(f, import.meta.url), "utf8");
@@ -37,7 +38,12 @@ test("every key used by the page exists in the default language", () => {
   }
   // keys built at runtime: "conn." + state, "status." + state, "side." + side, "battle." + kind
   for (const k of ["conn.connecting", "conn.open", "conn.retrying", "conn.closed", "status.no-game",
-    "status.unsupported", "status.error", "side.player", "side.opponent", "battle.wild", "battle.trainer"]) used.add(k);
+    "status.unsupported", "status.error", "side.player", "side.opponent", "battle.wild", "battle.trainer",
+    // format.js / view.js: "verdict." + v, "imp." + n, "role." + r, "cat." + c, "an.hp." + u, "evs." + r
+    "verdict.ideal", "verdict.good", "verdict.neutral", "verdict.poor", "verdict.harmful",
+    "imp.0", "imp.1", "imp.2", "imp.3", "role.physical", "role.special", "role.mixed", "role.defensive",
+    "cat.physical", "cat.special", "an.hp.defensive", "an.hp.strong", "an.hp.decent", "an.hp.weak",
+    "evs.physical", "evs.special", "evs.mixed", "evs.defensive"]) used.add(k);
   for (const key of used) assert.ok(key in dicts[DEFAULT_LANG], `missing en key: ${key}`);
   assert.ok(used.size > 20);
 });

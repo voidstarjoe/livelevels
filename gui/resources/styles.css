@@ -42,3 +42,44 @@ th, td { text-align: left; padding: 0.25rem 0.6rem; border-bottom: 1px solid var
 th { color: var(--muted); font-weight: normal; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 pre { max-height: 50vh; overflow: auto; font-size: 0.8rem; }
+
+/* cards */
+#battle .battle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0.8rem; }
+#battle .side { display: grid; gap: 0.8rem; align-content: start; }
+#party, #opponent { display: grid; gap: 0.8rem; }
+.card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.8rem; }
+.card h3 { margin: 0 0 0.4rem; font-size: 0.95rem; font-weight: normal; }
+.tag { margin-left: 0.4rem; padding: 0 0.4rem; border-radius: 4px; background: var(--border); font-size: 0.75rem; }
+table.stats { width: auto; }
+table.stats th { text-align: left; padding-right: 0.8rem; }
+table.stats td, table.stats th.num { min-width: 3rem; }
+.mark { color: var(--accent); margin-left: 1px; }
+.exp { display: flex; align-items: center; gap: 0.6rem; margin: 0.5rem 0; font-variant-numeric: tabular-nums; }
+.exp .label { color: var(--muted); width: 3rem; }
+.exp .bar { width: 14rem; height: 0.55rem; background: var(--border); border-radius: 999px; overflow: hidden; }
+.exp .bar > div { height: 100%; background: var(--accent); }
+dl.facts, .analysis dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.8rem; margin: 0.4rem 0; }
+dl dt { color: var(--muted); }
+dl dd { margin: 0; }
+.analysis { border-top: 1px solid var(--border); margin-top: 0.4rem; padding-top: 0.4rem; }
+.an-header { color: var(--accent); }
+table.list td, table.list th { padding: 0.2rem 0.4rem; }
+
+/* IV tiers: A+ green -> E- red, S purple (hue steps of 130/14) */
+.tier { font-weight: 600; }
+.tier-S { color: hsl(280 80% 72%); }
+.tier-Ap { color: hsl(130 65% 58%); }
+.tier-A { color: hsl(121 65% 58%); }
+.tier-Am { color: hsl(111 65% 58%); }
+.tier-Bp { color: hsl(102 65% 58%); }
+.tier-B { color: hsl(93 65% 58%); }
+.tier-Bm { color: hsl(84 65% 58%); }
+.tier-Cp { color: hsl(74 65% 58%); }
+.tier-C { color: hsl(65 65% 58%); }
+.tier-Cm { color: hsl(56 65% 58%); }
+.tier-Dp { color: hsl(46 70% 58%); }
+.tier-D { color: hsl(37 75% 58%); }
+.tier-Dm { color: hsl(28 75% 58%); }
+.tier-Ep { color: hsl(19 75% 60%); }
+.tier-E { color: hsl(9 75% 62%); }
+.tier-Em { color: hsl(0 75% 62%); }

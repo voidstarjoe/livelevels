@@ -1,0 +1,37 @@
+// A tiny fake DOM for Node tests: enough for view.js and main.js.
+export class FakeNode {}
+export class FakeText extends FakeNode {
+  constructor(text) { super(); this.text = String(text); }
+  get textContent() { return this.text; }
+}
+export class FakeElement extends FakeNode {
+  constructor(tag, id = null) {
+    super();
+    Object.assign(this, { tag, id, children: [], attrs: {}, style: {}, dataset: {}, listeners: {},
+      hidden: false, className: "", value: "", title: "" });
+  }
+  setAttribute(k, v) { this.attrs[k] = v; }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = [...nodes]; }
+  addEventListener(ev, fn) { (this.listeners[ev] ??= []).push(fn); }
+  get textContent() { return this.children.map((c) => c.textContent).join(""); }
+  set textContent(v) { this.children = [new FakeText(v)]; }
+  findAll(pred, out = []) {
+    for (const c of this.children) if (c instanceof FakeElement) { if (pred(c)) out.push(c); c.findAll(pred, out); }
+    return out;
+  }
+}
+
+// Installs the globals; `ids` are the elements reachable with getElementById.
+export function installFakeDom(ids = []) {
+  const byId = Object.fromEntries(ids.map((id) => [id, new FakeElement("div", id)]));
+  globalThis.Node = FakeNode;
+  globalThis.document = {
+    documentElement: { lang: "" },
+    createElement: (tag) => new FakeElement(tag),
+    createTextNode: (text) => new FakeText(text),
+    getElementById: (id) => byId[id] ?? null,
+    querySelectorAll: () => [],
+  };
+  return byId;
+}

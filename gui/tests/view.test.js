@@ -333,3 +333,19 @@ test("header: National Dex number under the icon (status under it), gender right
   assert.equal(name({ ...mon, isEgg: true }).findAll((e) => e.className.startsWith("gender")).length, 0, "eggs: none");
   assert.equal(card({ ...mon, isEgg: true }).findAll((e) => e.className === "dex").length, 0, "eggs: no number");
 });
+
+test("opponent in a battle: WILD or 'Trainer: CLASS NAME' under the HP bar", () => {
+  const mon = snap.party[1];
+  const line = (foeOf, own = false) => monCard(mon, "#2", { snap, t, own, foeOf, icons: () => null })
+    .findAll((e) => e.className === "nature foe-of")[0];
+  const wild = line({ kind: "wild", trainer: null });
+  assert.equal(wild.textContent, "WILD");
+  assert.equal(wild.children[0].tag, "strong", "styled like a nature's name");
+  const tr = line({ kind: "trainer", trainer: { id: 414, classId: 84, className: "LEADER", name: "BROCK" } });
+  assert.equal(tr.textContent, "Trainer: LEADER BROCK");
+  assert.equal(tr.findAll((e) => e.className === "nature-eff")[0].textContent, "LEADER BROCK", "styled like the nature's effect");
+  const head = monCard(mon, "#2", { snap, t, own: false, foeOf: { kind: "wild" }, icons: () => null }).findAll((e) => e.tag === "header")[0];
+  assert.deepEqual(head.children.slice(-2).map((e) => e.className), ["gbar hp", "nature foe-of"], "right under the HP bar");
+  assert.equal(line({ kind: "wild" }, true), undefined, "not on your own cards");
+  assert.equal(line(null), undefined, "not out of battle");
+});

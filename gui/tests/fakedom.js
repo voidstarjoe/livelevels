@@ -8,9 +8,13 @@ export class FakeElement extends FakeNode {
   constructor(tag, id = null) {
     super();
     Object.assign(this, { tag, id, children: [], attrs: {}, style: {}, dataset: {}, listeners: {},
-      hidden: false, className: "", value: "", title: "" });
+      hidden: false, className: "", value: "", title: "",
+      // a fixed 100x100 viewport for the scrolling code (no layout here)
+      scrollTop: 0, scrollLeft: 0, clientWidth: 100, clientHeight: 100 });
   }
   setAttribute(k, v) { this.attrs[k] = v; }
+  get scrollHeight() { return this.clientHeight * 2; }
+  scrollTo({ top, left } = {}) { if (top != null) this.scrollTop = Math.min(top, this.scrollHeight - this.clientHeight); if (left != null) this.scrollLeft = left; }
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = [...nodes]; }
   addEventListener(ev, fn) { (this.listeners[ev] ??= []).push(fn); }

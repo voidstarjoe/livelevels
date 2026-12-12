@@ -136,6 +136,15 @@ export function stageChart(b, t, rival = null, statusEl = null) {
     el("div", { class: "stage-row status-row" }, el("span"), el("span", { class: "status-slot" }, statusEl), el("span")));
 }
 
+// Opponents in a battle, under the HP bar: "WILD", or "Trainer: CLASS NAME"
+// (the label styled like a nature's name, the trainer like its effect)
+function foeOfLine(foeOf, t) {
+  const tr = foeOf.trainer;
+  return el("div", { class: "nature foe-of" }, foeOf.kind === "wild" ? el("strong", {}, t("foe.wild"))
+    : [el("strong", {}, t("foe.trainer")), tr ? [" ", el("span", { class: "nature-eff" },
+      [tr.className, tr.name].filter(Boolean).join(" "))] : null]);
+}
+
 // ♂ / ♀ after the name, colored as in the game
 const genderMark = (g) => (g ? el("span", { class: "gender " + g, title: g }, g === "male" ? "♂" : "♀") : null);
 
@@ -169,7 +178,8 @@ function cardHeader(mon, ctx) {
       el("div", { class: "nature" }, el("strong", {}, NATURES[mon.natureId]),
         eff ? [" ", el("span", { class: "nature-eff" }, `(+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`)] : null)),
     hp && !mon.isEgg ? hpBlock(hp) : null,
-    ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t) : null);
+    ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t) : null,
+    !ctx.own && ctx.foeOf ? foeOfLine(ctx.foeOf, t) : null);
 }
 
 // Analysis text with its judgement words colored (an-good / an-warn / an-bad).
@@ -181,6 +191,7 @@ const colored = (text) => markedParts(text).map((p) => (p.kind ? el("span", { cl
 // each section at the same height.
 // ctx: { snap, t, own: bool (party), battle: active entry or null (on the field),
 //        rival: the opposing active entry (singles; for the hit chances),
+//        foeOf: { kind: "wild"|"trainer", trainer } for the opponent's cards in a battle,
 //        trainer: bool (opponent of a trainer battle), pokerusNote: bool,
 //        icons: (id) => image URL or null, analysisGroup: "own"|"wild",
 //        analysisOpen: bool (that group's state), onToggleAnalysis() }

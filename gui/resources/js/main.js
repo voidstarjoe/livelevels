@@ -50,10 +50,18 @@ function showConn() {
   pill.className = "pill " + (live ? "live" : connState === "open" || connState === "connecting" ? "wait" : "bad");
 }
 
+const navButton = (name) => [...$("nav").children].find((b) => b.dataset?.screen === name);
 function showScreen(name) {
   screen = name;
   for (const s of SCREENS) $("screen-" + s).hidden = s !== name;
   for (const b of $("nav").children) b.setAttribute?.("aria-current", b.dataset?.screen === name ? "page" : "false");
+  if (name === "party") jumpIfPending();
+}
+// Nav: switch screen; the Party button pressed on the Party screen during a
+// battle goes to the nearest Pokemon on the field in the current row.
+function onNav(name) {
+  if (name === "party" && screen === "party" && wasInBattle) toFieldInCurrentRow();
+  else showScreen(name);
 }
 
 // A section of cards in a carousel (phones: one card per screen, swipe to the
@@ -100,14 +108,60 @@ function slide(card, onField, arrow = null) {
   return s;
 }
 
-// Scrolls the rows to "own"/"foe" and that row's carousel to its Pokemon on the field.
-function goToRow(which) {
-  const rows = $("rows"), row = rowsView[which];
-  if (!row) return;
-  const target = which === "own" ? 0 : rows.scrollHeight;
-  rows.scrollTo?.({ top: target, behavior: "smooth" });
-  const on = [...row.children].findIndex((s) => s.className.split(" ").includes("active"));
-  if (on >= 0) row.scrollTo?.({ left: on * row.clientWidth, behavior: "smooth" });
+// --- battle navigation ----------------------------------------------------
+// Rows: "own" (top) and "foe" (below); in each, slide i is at i * width.
+const slideIndex = (track) => (track?.clientWidth ? Math.round(track.scrollLeft / track.clientWidth) : 0);
+const onFieldIndexes = (track) => [...(track?.children ?? [])]
+  .flatMap((s, i) => (s.className.split(" ").includes("active") ? [i] : []));
+function nearestOf(list, i) {
+  return list.length ? list.reduce((best, x) => (Math.abs(x - i) < Math.abs(best - i) ? x : best)) : -1;
+}
+function showSlide(track, i, smooth) {
+  if (track && i >= 0) track.scrollTo?.({ left: i * track.clientWidth, behavior: smooth ? "smooth" : "auto" });
+}
+function currentRow() {
+  const r = $("rows");
+  return r.clientHeight && r.scrollTop > r.clientHeight / 2 ? "foe" : "own";
+}
+// Goes to a row, landing on its Pokemon on the field (nearest one in doubles).
+// The target row is positioned first, instantly: it is off screen.
+function goToRow(which, smooth = true) {
+  const rows = $("rows"), track = rowsView[which];
+  if (!track) return;
+  showSlide(track, nearestOf(onFieldIndexes(track), slideIndex(track)), false);
+  rows.scrollTo?.({ top: which === "own" ? 0 : rows.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+}
+// A vertical swipe lands on the other row's Pokemon on the field too: when the
+// rows start scrolling, the row being revealed is positioned (off screen).
+let rowsIdle = true, rowsIdleTimer = null;
+function onRowsScroll() {
+  if (rowsIdle) {
+    const other = currentRow() === "own" ? "foe" : "own";
+    const track = rowsView[other];
+    showSlide(track, nearestOf(onFieldIndexes(track), slideIndex(track)), false);
+  }
+  rowsIdle = false;
+  clearTimeout(rowsIdleTimer);
+  rowsIdleTimer = setTimeout(() => { rowsIdle = true; }, 150);
+}
+// The Party nav button in battle: to the nearest Pokemon on the field in the
+// current row (nothing if already there).
+function toFieldInCurrentRow() {
+  const track = rowsView[currentRow()];
+  const i = slideIndex(track), target = nearestOf(onFieldIndexes(track), i);
+  if (target >= 0 && target !== i) showSlide(track, target, true);
+}
+// Automatic moves (the screen itself never changes by itself):
+// - a battle starts: on the Party screen, go to the opponent's Pokemon on the
+//   field; elsewhere, do it on the first visit to the Party screen;
+// - the opponent's Pokemon you were looking at leaves the field: follow the new one;
+// - the battle ends: the party carousel shows the card you were on in your
+//   row, or your Pokemon that was on the field if you were on the opponent's row.
+const battleNav = { pendingJump: false, foeOnField: [], ownOnField: [] };
+function jumpIfPending() {
+  if (!battleNav.pendingJump || screen !== "party" || !onFieldIndexes(rowsView.foe).length) return;
+  battleNav.pendingJump = false;
+  goToRow("foe", false);
 }
 
 function section(id, title, ...content) {
@@ -151,12 +205,18 @@ function render() {
       onToggleAnalysis: () => toggleAnalysis(group) });
     const trainer = snap.battle?.kind === "trainer"; // a trainer's Pokemon: no IV radar, no analysis
     const inBattle = !!snap.battle; // also while the field isn't set yet (pending)
-    if (inBattle && !wasInBattle) analysisOpen.wild = true; // a new battle: the wild one's analysis opens
+    const started = inBattle && !wasInBattle, ended = !inBattle && wasInBattle;
     wasInBattle = inBattle;
+    if (started) analysisOpen.wild = true; // a new battle: the wild one's analysis opens
+    // where you were when the battle ended (read before the rows get hidden)
+    const endIndex = ended ? (currentRow() === "foe" ? battleNav.ownOnField[0] ?? 0 : slideIndex(rowsView.own)) : null;
+    const startIndex = started ? slideIndex(carousels.party?.track) : null; // read before the carousel gets hidden
+    navButton("party").className = inBattle ? "lit" : "";
     const ctxFor = (m, own) => {
       const a = activeOf(own ? "player" : "opponent", m.slot);
       const rival = a && !b.double ? active.find((x) => x.side !== a.side) ?? null : null;
       return { snap, t, own, battle: a, rival, trainer: !own && trainer, pokerusNote, icons: iconFor,
+        foeOf: snap.battle ? { kind: snap.battle.kind, trainer: snap.battle.trainer ?? null } : null,
         ...fold(own ? "own" : "wild") };
     };
 
@@ -168,9 +228,27 @@ function render() {
       $("party").hidden = true;
       battleRows(party.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, true)), !!activeOf("player", m.slot), "down")),
         foes.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, false)), !!activeOf("opponent", m.slot), "up")));
+      if (started) {
+        // your row starts on the card the party carousel was showing; then the opponent's
+        $("rows").scrollTo?.({ top: 0, behavior: "auto" });
+        showSlide(rowsView.own, startIndex, false);
+        battleNav.pendingJump = true;
+        battleNav.foeOnField = []; battleNav.ownOnField = [];
+      }
+      const foeNow = onFieldIndexes(rowsView.foe), ownNow = onFieldIndexes(rowsView.own);
+      if (foeNow.length) {
+        const looking = slideIndex(rowsView.foe);
+        if (currentRow() === "foe" && battleNav.foeOnField.includes(looking) && !foeNow.includes(looking)) {
+          showSlide(rowsView.foe, nearestOf(foeNow, looking), true); // the one you watched left: follow the new one
+        }
+        battleNav.foeOnField = foeNow;
+      }
+      if (ownNow.length) battleNav.ownOnField = ownNow;
+      jumpIfPending();
     } else {
       cardSection("party", t("section.party"),
         party.length ? party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, true))) : [el("p", { class: "muted" }, t("empty"))]);
+      if (ended) { battleNav.pendingJump = false; showSlide(carousels.party?.track, endIndex, false); }
     }
 
     if (snap.box) section("box", t("section.box", { n: snap.box.index + 1 }), boxTable(snap, snap.box.mons, t));
@@ -202,7 +280,8 @@ async function main() {
   $("port").value = settings.port;
   for (const lang of Object.keys(dicts)) $("lang").append(el("option", { value: lang }, lang));
   $("lang").value = i18n.lang;
-  for (const b of $("nav").children) b.addEventListener?.("click", () => showScreen(b.dataset.screen));
+  for (const b of $("nav").children) b.addEventListener?.("click", () => onNav(b.dataset.screen));
+  $("rows").addEventListener?.("scroll", onRowsScroll, { passive: true });
   showScreen("party");
   $("settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();

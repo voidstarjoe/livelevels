@@ -48,6 +48,14 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 }
 #nav button svg { width: 1.8rem; height: 1.8rem; }
 #nav button[aria-current="page"] { color: var(--accent); background: rgb(106 169 255 / 0.12); }
+/* in battle the Party button's ball "lights up": red, with a soft pulsing glow */
+#nav button.lit { color: #ff5a48; }
+#nav button.lit svg { animation: lit-glow 2s ease-in-out infinite; }
+@keyframes lit-glow {
+  0%, 100% { filter: drop-shadow(0 0 1px rgb(255 90 72 / 0.4)); }
+  50% { filter: drop-shadow(0 0 7px rgb(255 90 72 / 0.9)); }
+}
+@media (prefers-reduced-motion: reduce) { #nav button.lit svg { animation: none; filter: drop-shadow(0 0 4px rgb(255 90 72 / 0.7)); } }
 .screen { display: grid; gap: 0.6rem; min-width: 0; }
 #screen-settings form { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: end; }
 #screen-settings label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--muted); }
@@ -217,6 +225,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .level { font-weight: 600; white-space: nowrap; }
 .nature { margin-top: 0.25rem; font-size: 0.8rem; color: var(--muted); }
 .nature strong { color: var(--text); }
+/* opponents: "WILD" / "Trainer: …" under the HP bar, aligned with its start */
+.foe-of { grid-column: 2 / -1; margin-top: 0.35rem; }
 .nature strong, .nature-eff { white-space: nowrap; } /* one line; wraps only on very narrow cards */
 
 /* type badges, like the in-game ones */

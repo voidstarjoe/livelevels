@@ -107,5 +107,7 @@
   "section.opponent": "Opponent",
   "section.lastBattle": "Opponent (last battle)",
   "nav.toOpponent": "Go to the opponent",
-  "nav.toYours": "Go to your Pokémon"
+  "nav.toYours": "Go to your Pokémon",
+  "foe.wild": "WILD",
+  "foe.trainer": "Trainer:"
 }

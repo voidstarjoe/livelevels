@@ -99,9 +99,9 @@ test("IV radar: vertices, labels with tiers, verdict, total", () => {
   const rows = card.findAll((e) => e.tag === "tr");
   const iv = rows[1];
   assert.equal(iv.children[0].textContent, "IV");
-  assert.deepEqual(iv.children.slice(1, 7).map((td) => td.textContent), ["hp", "atk", "def", "spe", "spa", "spd"].map((k) => String(ivs[k])));
+  assert.deepEqual(iv.children.slice(1, 7).map((td) => td.children[0].textContent), ["hp", "atk", "def", "spe", "spa", "spd"].map((k) => String(ivs[k])));
   assert.ok(iv.children.slice(1, 7).every((td) => /^num tier tier-/.test(td.className)), "tier colors");
-  assert.equal(iv.children[7].textContent, `${total} / 186`);
+  assert.equal(iv.children[7].children[0].textContent, `${total} / 186`);
   const ev = rows.find((r) => r.children[0].textContent === "EV");
   const evSum = Object.values(snap.party[0].evs).reduce((a, b) => a + b, 0);
   assert.equal(ev.children[7].textContent, `${evSum} / 510`, "a space on both sides of the slash");
@@ -348,4 +348,21 @@ test("opponent in a battle: WILD or 'Trainer: CLASS NAME' under the HP bar", () 
   assert.deepEqual(head.children.slice(-2).map((e) => e.className), ["gbar hp", "nature foe-of"], "right under the HP bar");
   assert.equal(line({ kind: "wild" }, true), undefined, "not on your own cards");
   assert.equal(line(null), undefined, "not out of battle");
+});
+
+test("no room for the radar: hidden, the IV row shows the tiers and the verdict (always rendered, shown by CSS)", () => {
+  const mon = snap.party[0];
+  const card = monCard(mon, "#1", { snap, t, own: true, icons: () => null, radarHidden: true });
+  assert.ok(card.className.split(" ").includes("no-radar"));
+  const iv = card.findAll((e) => e.tag === "tr").find((r) => r.children[0].textContent === "IV");
+  const tiers = iv.findAll((e) => e.className.startsWith("iv-tier"));
+  assert.equal(tiers.length, 7, "6 stats + the verdict");
+  assert.equal(iv.children[1].children[0].textContent, String(mon.ivs.hp), "the value stays");
+  assert.match(tiers[0].className, /^iv-tier tier tier-/);
+  const verdict = card.findAll((e) => (e.attrs.class ?? "").startsWith("verdict"))[0].textContent;
+  assert.equal(tiers[6].textContent, verdict, "the radar's verdict under the total");
+  assert.ok(!monCard(mon, "#1", { snap, t, own: true, icons: () => null }).className.includes("no-radar"));
+  // a trainer's Pokemon has no radar: never "no-radar"
+  assert.ok(!monCard(snap.party[1], "#2", { snap, t, own: false, trainer: true, radarHidden: true, icons: () => null })
+    .className.includes("no-radar"));
 });

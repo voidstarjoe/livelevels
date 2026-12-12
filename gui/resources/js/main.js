@@ -108,6 +108,33 @@ function slide(card, onField, arrow = null) {
   return s;
 }
 
+// --- radar room ---------------------------------------------------------------
+// In the fitted carousels (out of battle, battle rows) the charts row shrinks
+// with the room; below RADAR_MIN_PX the radar is hidden and the IV row shows
+// the tiers. One decision per track (the cards in it share the row heights),
+// kept across re-renders so new cards don't flash the radar.
+const RADAR_MIN_PX = 170;
+const radarHidden = { party: false, own: false, foe: false };
+const trackKey = (track) => (track === carousels.party?.track ? "party" : track === rowsView.own ? "own"
+  : track === rowsView.foe ? "foe" : null);
+const vizObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
+  for (const e of entries) {
+    const track = e.target.closest(".carousel"), key = trackKey(track);
+    if (!key || !e.target.querySelector(".radar-wrap")) continue;
+    const hide = e.contentRect.height < RADAR_MIN_PX;
+    if (hide === radarHidden[key]) continue;
+    radarHidden[key] = hide;
+    for (const card of track.querySelectorAll(".card")) {
+      if (card.querySelector(".radar-wrap")) card.classList.toggle("no-radar", hide);
+    }
+  }
+});
+function watchRadarRoom() {
+  if (!vizObserver) return;
+  vizObserver.disconnect();
+  for (const v of document.querySelectorAll("#screen-party .carousel .card > .viz")) vizObserver.observe(v);
+}
+
 // --- battle navigation ----------------------------------------------------
 // Rows: "own" (top) and "foe" (below); in each, slide i is at i * width.
 const slideIndex = (track) => (track?.clientWidth ? Math.round(track.scrollLeft / track.clientWidth) : 0);
@@ -217,6 +244,7 @@ function render() {
       const rival = a && !b.double ? active.find((x) => x.side !== a.side) ?? null : null;
       return { snap, t, own, battle: a, rival, trainer: !own && trainer, pokerusNote, icons: iconFor,
         foeOf: snap.battle ? { kind: snap.battle.kind, trainer: snap.battle.trainer ?? null } : null,
+        radarHidden: radarHidden[inBattle ? (own ? "own" : "foe") : "party"],
         ...fold(own ? "own" : "wild") };
     };
 
@@ -250,6 +278,8 @@ function render() {
         party.length ? party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, true))) : [el("p", { class: "muted" }, t("empty"))]);
       if (ended) { battleNav.pendingJump = false; showSlide(carousels.party?.track, endIndex, false); }
     }
+
+    watchRadarRoom();
 
     if (snap.box) section("box", t("section.box", { n: snap.box.index + 1 }), boxTable(snap, snap.box.mons, t));
     else $("box").hidden = true;

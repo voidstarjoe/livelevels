@@ -66,9 +66,6 @@ h2 { margin: 0 0 0.5rem; font-size: 1rem; color: var(--accent); }
 main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column;
   gap: 0.6rem; }
 #screen-party { flex: 1; align-content: center; }
-/* out of battle, phones: the card is as tall as the room between the bars;
-   only the charts row grows (1fr) and the radar sits in its middle, so the
-   extra space goes above and below the radar. */
 @media (max-width: 759px) {
   /* battle: the two rows are full-height pages with a vertical snap; each row
      is a carousel of slides; the card never scrolls (the radar shrinks, then
@@ -80,13 +77,10 @@ main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)
   }
   .rows::-webkit-scrollbar { display: none; }
   .rows > .row { min-height: 0; display: flex; flex-direction: column; scroll-snap-align: start; scroll-snap-stop: always; }
-  /* row heights: the charts row keeps a minimum when a stage chart is in it
-     (--viz-min), the Analysis row gives way first (its text then scrolls) */
-  /* overflow-y hidden: a horizontal scroller is a vertical one too when its
-     content is a pixel taller, and would swallow the vertical swipe that
-     switches rows */
-  .row > .carousel { flex: 1; min-height: 0; gap: 0; overflow-y: hidden;
-    grid-template-rows: auto minmax(var(--viz-min, 0px), 1fr) auto auto minmax(0, max-content); }
+  /* (fitted carousels below) overflow-y hidden: a horizontal scroller is a
+     vertical one too when its content is a pixel taller, and would swallow
+     the vertical swipe that switches rows */
+  .row > .carousel { gap: 0; }
   .row > .carousel:has(.viz.battle, .viz.stages-only) { --viz-min: 10.5rem; }
   /* side padding only: your cards start as high as out of battle and the
      opponent's end as low; the other side leaves room for the arrow */
@@ -94,24 +88,31 @@ main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)
   .row.own .slide { padding-bottom: 2rem; }
   .row.foe .slide { padding-top: 2rem; }
   .slide > .card { min-height: 0; }
-  .rows .card > .viz { align-self: stretch; container-type: size; }
-  .rows .viz .radar-wrap { flex: none; max-width: none; }
-  .rows .viz .radar { width: auto; max-width: 100%; height: min(305px, 100cqh); }
+
+  /* out of battle the party carousel fills the room between the bars too */
+  #screen-party.fill { display: flex; flex-direction: column; }
+  #screen-party.fill > #party { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+
+  /* Fitted carousels (out of battle and both battle rows): the card is as tall
+     as the room and never scrolls. Row heights: the charts row takes what is
+     left (it keeps a minimum when a stage chart is in it, --viz-min); the
+     Analysis row gives way first (its text then scrolls inside the card).
+     The charts row is a size container: the radar takes its height (max
+     305px = full size, 319px wide); below ~170px main.js hides the radar and
+     the IV row shows the tiers instead (.card.no-radar). */
+  #screen-party.fill .carousel, .row > .carousel {
+    flex: 1 1 0; min-height: 0; overflow-y: hidden;
+    grid-template-rows: auto minmax(var(--viz-min, 0px), 1fr) auto auto minmax(0, max-content);
+  }
+  #screen-party.fill .card > .viz, .rows .card > .viz { align-self: stretch; container-type: size; }
+  #screen-party.fill .viz .radar-wrap, .rows .viz .radar-wrap { flex: none; max-width: none; }
+  #screen-party.fill .viz .radar, .rows .viz .radar { width: auto; max-width: 100%; height: min(305px, 100cqh); }
   .rows .viz.battle .radar-wrap { flex: 0 1 50%; max-width: 240px; min-width: 0; }
   .rows .viz.battle .radar { height: min(244px, 100cqh); }
-  .rows .card > .analysis { align-self: stretch; min-height: 0; display: flex; flex-direction: column; }
-  .rows .analysis .an-body { flex: 1 1 auto; min-height: 0; }
-  .rows .analysis.open .an-inner { overflow-y: auto; }
-  #screen-party.fill { display: flex; flex-direction: column; }
-  #screen-party.fill > #party { flex: 1; display: flex; flex-direction: column; }
-  #screen-party.fill .carousel { flex: 1; grid-template-rows: auto 1fr auto auto auto; }
-  /* the charts row is a size container: the radar takes the height left in
-     the card (max 305px = its full size, 319px wide), so opening the
-     Analysis shrinks only the radar. Min 12rem: below that the card grows
-     and the page scrolls. */
-  #screen-party.fill .card > .viz { align-self: stretch; container-type: size; min-height: 12rem; }
-  #screen-party.fill .viz .radar-wrap { flex: none; max-width: none; }
-  #screen-party.fill .viz .radar { width: auto; max-width: none; height: min(305px, 100cqh); }
+  #screen-party.fill .card > .analysis, .rows .card > .analysis {
+    align-self: stretch; min-height: 0; display: flex; flex-direction: column; }
+  #screen-party.fill .analysis .an-body, .rows .analysis .an-body { flex: 1 1 auto; min-height: 0; }
+  #screen-party.fill .analysis.open .an-inner, .rows .analysis.open .an-inner { overflow-y: auto; }
 }
 
 section {
@@ -161,6 +162,11 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
 .card > h3:only-child { grid-row: 1 / -1; }
 .card.fainted { filter: grayscale(1); opacity: 0.55; }
+/* not enough room for the radar: hidden; the IV row shows the tiers under the
+   values and the verdict under the total */
+.iv-tier { display: none; font-size: 0.85em; }
+.card.no-radar .radar-wrap { display: none; }
+.card.no-radar .iv-tier { display: block; }
 
 /* battle: a slide wraps each card (a subgrid too, so the sections still line
    up). Under your cards a discreet arrow bounces down: the opponent's row is

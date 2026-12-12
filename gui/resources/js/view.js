@@ -194,7 +194,8 @@ const colored = (text) => markedParts(text).map((p) => (p.kind ? el("span", { cl
 //        foeOf: { kind: "wild"|"trainer", trainer } for the opponent's cards in a battle,
 //        trainer: bool (opponent of a trainer battle), pokerusNote: bool,
 //        icons: (id) => image URL or null, analysisGroup: "own"|"wild",
-//        analysisOpen: bool (that group's state), onToggleAnalysis() }
+//        analysisOpen: bool (that group's state), onToggleAnalysis(),
+//        radarHidden: bool (no room for the radar: tiers in the IV row instead) }
 // Opponents: only the Stats row in the table; in trainer battles also no IV
 // radar and no analysis (the stage chart stays).
 export const CARD_SECTIONS = 5;
@@ -226,8 +227,13 @@ export function monCard(mon, label, ctx) {
       el("th", { class: "num" }, t("row.total"))),
   ];
   if (radar) {
-    rows.push(statRow(t("row.iv"), mon.ivs, { extra: `${sum(mon.ivs)} / ${6 * ivMax}`,
-      cellClass: (k, v) => "num " + tierClass(ivTier(v)) }));
+    // the tiers (and the verdict under the total) are shown only when the
+    // radar has no room (.card.no-radar, styles.css)
+    const tierUnder = (tier) => el("span", { class: "iv-tier " + tierClass(tier) }, tier);
+    const ivCells = Object.fromEntries(STAT_KEYS.map((k) => [k, [String(mon.ivs[k]), tierUnder(ivTier(mon.ivs[k]))]]));
+    rows.push(statRow(t("row.iv"), ivCells, {
+      extra: [`${sum(mon.ivs)} / ${6 * ivMax}`, result ? tierUnder(result.verdict.tier) : null],
+      cellClass: (k) => "num " + tierClass(ivTier(mon.ivs[k])) }));
   }
   if (ctx.own) {
     rows.push(statRow(t("row.ev"), Object.fromEntries(STAT_KEYS.map((k) => [k, mon.evs[k] > 0 ? mon.evs[k] : ""])),
@@ -281,7 +287,8 @@ export function monCard(mon, label, ctx) {
   // fainted (0 HP; on the field the battle's HP): drawn in grey, with FNT
   const hpNow = ctx.battle?.hp ?? mon.hp;
   const fainted = !mon.isEgg && hpNow?.current === 0 ? " fainted" : "";
-  return el("article", { class: "card" + typeClass + fainted }, cardHeader(mon, ctx), viz, table, facts, analysis);
+  const noRadar = radar && ctx.radarHidden ? " no-radar" : "";
+  return el("article", { class: "card" + typeClass + fainted + noRadar }, cardHeader(mon, ctx), viz, table, facts, analysis);
 }
 
 // compact table (PC box)

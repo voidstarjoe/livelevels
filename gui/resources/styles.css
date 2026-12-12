@@ -58,6 +58,21 @@ h2 { margin: 0 0 0.5rem; font-size: 1rem; color: var(--accent); }
 main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column;
   gap: 0.6rem; }
 #screen-party { flex: 1; align-content: center; }
+/* out of battle, phones: the card is as tall as the room between the bars;
+   only the charts row grows (1fr) and the radar sits in its middle, so the
+   extra space goes above and below the radar. */
+@media (max-width: 759px) {
+  #screen-party.fill { display: flex; flex-direction: column; }
+  #screen-party.fill > #party { flex: 1; display: flex; flex-direction: column; }
+  #screen-party.fill .carousel { flex: 1; grid-template-rows: auto 1fr auto auto auto; }
+  /* the charts row is a size container: the radar takes the height left in
+     the card (max 305px = its full size, 319px wide), so opening the
+     Analysis shrinks only the radar. Min 12rem: below that the card grows
+     and the page scrolls. */
+  #screen-party.fill .card > .viz { align-self: stretch; container-type: size; min-height: 12rem; }
+  #screen-party.fill .viz .radar-wrap { flex: none; max-width: none; }
+  #screen-party.fill .viz .radar { width: auto; max-width: none; height: min(305px, 100cqh); }
+}
 
 section {
   background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.5rem;
@@ -214,11 +229,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .viz.battle .stage-row { grid-template-columns: 2.6em 1fr 2.6em; gap: 0.3rem; }
 .radar.compact .label { font-size: 13px; }
 .radar.compact .verdict { font-size: 34px; }
-.viz.battle .iv-total { font-size: clamp(0.66rem, 3.4cqi, 0.8rem); }
 
 /* IV radar chart */
-.radar-wrap { display: grid; justify-items: center; flex: 1 1 15rem; max-width: 290px; }
-.radar { display: block; width: 100%; max-width: 290px; height: auto; }
+.radar-wrap { display: grid; justify-items: center; flex: 1 1 15rem; max-width: 319px; }
+.radar { display: block; width: 100%; max-width: 319px; height: auto; }
 .radar .grid { fill: none; stroke: #3a404c; stroke-width: 1; }
 .radar .ring { stroke-dasharray: 3 3; }
 .radar .poly { fill: currentColor; fill-opacity: 0.22; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
@@ -226,7 +240,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .radar text { fill: currentColor; text-anchor: middle; dominant-baseline: central; }
 .radar .label { font-size: 11px; }
 .radar .verdict { font-size: 30px; font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
-.iv-total { font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 
 /* stats table: compact on small screens; scrolls sideways only as a last resort */
 .table-wrap { overflow-x: auto; margin-bottom: 0.9rem; }

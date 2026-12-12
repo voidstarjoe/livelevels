@@ -110,6 +110,8 @@ function render() {
     // side + position index: on wide screens CSS puts the i-th card of each side on the same rows
     const sideCard = (side, i, card) => { card.className += " " + side; card.style.setProperty?.("--i", i); return card; };
 
+    // out of battle the party card fills the screen's height (styles.css: .fill)
+    $("screen-party").className = "screen" + (active.length ? "" : " fill");
     if (active.length) {
       const title = [t("section.battle"), t("battle." + b.kind), b.double ? t("battle.double") : null].filter(Boolean).join(" · ");
       // one grid for both sides (titles + cards as direct children), so the

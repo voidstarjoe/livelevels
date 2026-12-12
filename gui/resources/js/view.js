@@ -199,21 +199,26 @@ export function monCard(mon, label, ctx) {
   // radar with the stage chart at its right
   const ivMax = rules?.ivMax ?? 31;
   const radar = foeOfTrainer ? null : el("div", { class: "radar-wrap" },
-    ivRadar(mon.ivs, { ivMax, verdict: result?.verdict.tier ?? null, compact: !!ctx.battle }),
-    el("div", { class: "iv-total" }, `${t("row.iv")} ${sum(mon.ivs)} / ${6 * ivMax}`));
+    ivRadar(mon.ivs, { ivMax, verdict: result?.verdict.tier ?? null, compact: !!ctx.battle }));
   const stages = ctx.battle
     ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
   const viz = radar || stages
     ? el("div", { class: "viz" + (radar && stages ? " battle" : stages ? " stages-only" : "") }, radar, stages) : empty();
 
-  // stats table: own Pokemon EV / Stats / Pending / Lv.N+1, opponents Stats only
+  // stats table: IV (wherever the radar is: own and wild Pokemon; values in
+  // the tier colors, total "sum / max"), then own Pokemon EV / Stats /
+  // Pending / Lv.N+1, opponents Stats only
   const rows = [
     el("tr", {}, el("th", {}), STAT_KEYS.map((k) => el("th", { class: "num" }, STAT_LABELS[k])),
       el("th", { class: "num" }, t("row.total"))),
   ];
+  if (radar) {
+    rows.push(statRow(t("row.iv"), mon.ivs, { extra: `${sum(mon.ivs)} / ${6 * ivMax}`,
+      cellClass: (k, v) => "num " + tierClass(ivTier(v)) }));
+  }
   if (ctx.own) {
     rows.push(statRow(t("row.ev"), Object.fromEntries(STAT_KEYS.map((k) => [k, mon.evs[k] > 0 ? mon.evs[k] : ""])),
-      { extra: `${sum(mon.evs)} /${rules?.evCapTotal ?? 510}` }));
+      { extra: `${sum(mon.evs)} / ${rules?.evCapTotal ?? 510}` }));
   }
   if (mon.stats) rows.push(statRow(t("row.stats"), mon.stats));
   if (ctx.own && mon.stats && sp && !mon.isEgg) {

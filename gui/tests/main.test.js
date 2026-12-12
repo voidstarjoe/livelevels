@@ -67,6 +67,7 @@ test("a snapshot draws the page", () => {
   assert.ok(dom.info.textContent.includes("frlgplus"), "backend/version/updated: in Settings");
   assert.equal(dom.game.textContent, snap.game.name, "ROM name under the connection chip");
   assert.equal(dom.battle.hidden, true, "no battle in the example");
+  assert.equal(dom["screen-party"].className, "screen fill", "out of battle: the card fills the screen");
   assert.ok(iconRequests.includes(`http://127.0.0.1:8642/icon/${snap.party[0].speciesId}`), "icons requested");
 });
 
@@ -81,6 +82,7 @@ test("a battle snapshot draws the battle cards", () => {
   source.handlers.snapshot({ data: JSON.stringify(battle) });
   const text = dom.battle.textContent;
   assert.equal(dom.battle.hidden, false);
+  assert.equal(dom["screen-party"].className, "screen", "in battle: no fill");
   assert.ok(text.includes("Yours") && text.includes("Foe"), text.slice(0, 200));
   const grid = dom.battle.children[1];
   assert.deepEqual(grid.children.map((c) => c.className.replace(/ type-\w+/, "")),

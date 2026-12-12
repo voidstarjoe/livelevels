@@ -94,7 +94,17 @@ test("IV radar: vertices, labels with tiers, verdict, total", () => {
   assert.ok(verdict && /^[SABCDE][+-]?$/.test(verdict.textContent), "verdict in the center");
   assert.ok(verdict.attrs.class.includes("tier-"), "verdict colored");
   const total = Object.values(ivs).reduce((a, b) => a + b, 0);
-  assert.ok(card.textContent.includes(`IV ${total} / 186`), "IV total under the chart");
+  assert.equal(card.findAll((e) => e.className === "iv-total").length, 0, "no IV line under the chart");
+  // the table's first row: IV values in the tier colors, total "sum / max"
+  const rows = card.findAll((e) => e.tag === "tr");
+  const iv = rows[1];
+  assert.equal(iv.children[0].textContent, "IV");
+  assert.deepEqual(iv.children.slice(1, 7).map((td) => td.textContent), ["hp", "atk", "def", "spe", "spa", "spd"].map((k) => String(ivs[k])));
+  assert.ok(iv.children.slice(1, 7).every((td) => /^num tier tier-/.test(td.className)), "tier colors");
+  assert.equal(iv.children[7].textContent, `${total} / 186`);
+  const ev = rows.find((r) => r.children[0].textContent === "EV");
+  const evSum = Object.values(snap.party[0].evs).reduce((a, b) => a + b, 0);
+  assert.equal(ev.children[7].textContent, `${evSum} / 510`, "a space on both sides of the slash");
 });
 
 test("IV radar geometry: 31 on the circle, 0 at the center, HP on top", () => {
@@ -131,11 +141,11 @@ test("every card has the same five sections in the same order", () => {
     "trainer's Pokemon on the bench: no charts, no analysis, but the slots are kept");
 });
 
-test("opponent card, wild battle: radar + stage chart + analysis; table with Stats only", () => {
+test("opponent card, wild battle: radar + stage chart + analysis; table with IV and Stats", () => {
   const mon = snap.party[1];
   const card = monCard(mon, "#2", { snap, t, own: false, battle: foeBattle(mon), pokerusNote: true, icons: () => null });
   const text = card.textContent;
-  assert.deepEqual(rowLabelsOf(card), ["", "Stats"], "no EV / Pending / Lv.N+1");
+  assert.deepEqual(rowLabelsOf(card), ["", "IV", "Stats"], "no EV / Pending / Lv.N+1 (IV: the radar's row)");
   assert.equal(card.findAll((e) => e.className === "viz battle").length, 1, "compact radar next to the stage chart");
   assert.equal(card.findAll((e) => e.className.startsWith("stage-row")).length, 8, "5 stats + Acc + Eva + status");
   assert.ok(text.includes("Analysis"), "analysis");

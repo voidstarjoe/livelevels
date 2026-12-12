@@ -33,6 +33,7 @@ local function monDto(m, slot)
   local d = {
     slot = slot,
     pid = m.pid,
+    otId = m.otid,
     nickname = m.name,
     speciesId = sp,
     level = level or json.null,
@@ -50,6 +51,8 @@ local function monDto(m, slot)
     heldItemId = m.heldItem,
   }
   if m.stats then
+    d.status = m.status or json.null
+    d.sleepTurns = m.sleepTurns
     d.stats = stats6(m.stats)
     d.hp = { current = m.hpCurrent, max = m.stats[1] }
   end
@@ -84,6 +87,8 @@ local function buildCatalog(speciesIds)
       baseStats = stats6(rom.baseStats(sp)),
       types = json.array(rom.types(sp)),
       growthRate = rom.growthRate(sp),
+      genderRatio = rom.genderRatio(sp),
+      nationalDex = rom.nationalDex(sp) or json.null,
       evYield = stats6(rom.evYield(sp)),
       abilities = json.array(ab),
       evolutions = evos,
@@ -114,7 +119,8 @@ local function readBattle(partyRaw, enemyRaw)
         local stages = stats5(bm.stages)
         stages.acc, stages.eva = bm.acc, bm.eva
         active[#active + 1] = { side = side[1], position = b, slot = slot,
-          hp = { current = bm.hp, max = bm.maxHP }, stats = stats5(bm.stats), stages = stages }
+          hp = { current = bm.hp, max = bm.maxHP }, stats = stats5(bm.stats), stages = stages,
+          status = bm.status or json.null, sleepTurns = bm.sleepTurns }
         found = true
       end
     end
@@ -186,6 +192,16 @@ function dto.build(env)
   end
   snap.catalog = buildCatalog(ids)
   return snap
+end
+
+-- Icon of a species (`/icon/<id>`, docs/contract.md); id "egg" = the egg icon.
+-- Returns the JSON body, or nil if there is no such icon.
+function dto.icon(id)
+  local sp = id == "egg" and rom.EGG or tonumber(id)
+  if math.type(sp) ~= "integer" then return nil end
+  local icon = rom.icon(sp)
+  if not icon then return nil end
+  return json.encode({ width = 32, height = 32, palette = icon.palette, pixels = icon.pixels })
 end
 
 return dto

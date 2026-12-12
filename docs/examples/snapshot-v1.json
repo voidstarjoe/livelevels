@@ -81,7 +81,10 @@
         "daysLeft": 0
       },
       "isEgg": false,
-      "heldItemId": 0
+      "heldItemId": 0,
+      "status": null,
+      "sleepTurns": 0,
+      "otId": 0
     },
     {
       "slot": 2,
@@ -129,7 +132,10 @@
         "daysLeft": 0
       },
       "isEgg": false,
-      "heldItemId": 0
+      "heldItemId": 0,
+      "status": null,
+      "sleepTurns": 0,
+      "otId": 0
     }
   ],
   "opponent": {
@@ -176,7 +182,9 @@
             "param": 18,
             "target": 17
           }
-        ]
+        ],
+        "genderRatio": 127,
+        "nationalDex": 16
       },
       "17": {
         "name": "PIDGEOTTO",
@@ -211,7 +219,9 @@
             "param": 36,
             "target": 18
           }
-        ]
+        ],
+        "genderRatio": 127,
+        "nationalDex": 17
       },
       "18": {
         "name": "PIDGEOT",
@@ -240,7 +250,9 @@
           51,
           0
         ],
-        "evolutions": []
+        "evolutions": [],
+        "genderRatio": 127,
+        "nationalDex": 18
       },
       "19": {
         "name": "RATTATA",
@@ -274,7 +286,9 @@
             "param": 20,
             "target": 20
           }
-        ]
+        ],
+        "genderRatio": 127,
+        "nationalDex": 19
       },
       "20": {
         "name": "RATICATE",
@@ -302,7 +316,9 @@
           50,
           62
         ],
-        "evolutions": []
+        "evolutions": [],
+        "genderRatio": 127,
+        "nationalDex": 20
       }
     },
     "abilities": {

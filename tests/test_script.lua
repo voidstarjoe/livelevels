@@ -97,6 +97,23 @@ gui:fire("received") -- EOF
 assert(said("GUI disconnected"), "disconnect message")
 print("OK: GUI connect/disconnect messages")
 
+local function get(path)
+  local c = newSock()
+  c.inbox[1] = "GET " .. path .. " HTTP/1.1\r\n\r\n"
+  pendingClients[1] = c
+  listener:fire("received"); c:fire("received")
+  return c.sent
+end
+local live0 = D.decode(assert(io.open(IVEV_LOG_DIR .. "/ivev-live.json")):read("a"))
+local iconRes = get("/icon/" .. live0.party[1].speciesId)
+assert(iconRes:find("^HTTP/1.1 200 OK") and iconRes:find("Content-Type: application/json", 1, true), "icon served")
+local icon = D.decode(iconRes:match("\r\n\r\n(.*)$"))
+assert(#icon.pixels == 1024 and #icon.palette == 16, "icon body")
+assert(get("/icon/egg"):find("^HTTP/1.1 200"), "egg icon")
+assert(get("/icon/5000"):find("^HTTP/1.1 404"), "unknown species: 404")
+assert(get("/nope"):find("^HTTP/1.1 404"), "unknown path: 404")
+print("OK: /icon/<id>")
+
 ------------------------------------------------------------------------
 -- debug logs: snapshots as JSON
 ------------------------------------------------------------------------

@@ -26,8 +26,9 @@ configurable on both sides; default **8642** (mGBA backend: `ivev-config.lua` ne
 |---|---|
 | `GET /events` | `text/event-stream` ([Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html)). One `snapshot` event right after connecting, then one per state change. A comment line (`: ping`) every 15 s keeps the connection alive. |
 | `GET /snapshot` | The latest snapshot as `application/json` (debugging, `curl`). |
+| `GET /icon/<speciesId>`, `GET /icon/egg` | The species' menu icon as `application/json` (see [Icon](#icon)). 404 for an unknown species, 503 while no supported game is loaded. |
 
-Both responses carry `Access-Control-Allow-Origin: *` and `Cache-Control: no-cache`.
+All responses carry `Access-Control-Allow-Origin: *` and `Cache-Control: no-cache`.
 
 SSE framing of a snapshot:
 
@@ -103,6 +104,7 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 |---|---|---|
 | `slot` | int | position in party/box (1-based) |
 | `pid` | int | personality value (identifies the Pokémon; nature = `pid % 25`) |
+| `otId` | int | original trainer ID as stored by the game (Gen 3: u32, visible TID in the low 16 bits, secret SID in the high 16 bits). With `pid` it decides shininess |
 | `nickname` | string | |
 | `speciesId` | int | key into `catalog.species` |
 | `level` | int | |
@@ -112,11 +114,13 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | `ivs`, `evs` | stats | |
 | `stats` | stats | stats stored by the game (they change only at level up, PC withdrawal, vitamins…) |
 | `hp` | object | `current`, `max` |
+| `status` | string or null | non-volatile status: `"slp"`, `"psn"`, `"tox"` (bad poison), `"brn"`, `"frz"`, `"par"`; null = none. Party Pokémon only |
+| `sleepTurns` | int | sleep turns left (0 unless `"slp"`). Party Pokémon only |
 | `pokerus` | object | `strain` (0 = never infected), `daysLeft` (0 with strain > 0 = cured) |
 | `isEgg` | bool | |
 | `heldItemId` | int | 0 = none (no item names in the catalog yet) |
 
-Box Pokémon have no `stats` or `hp` (the game does not store them there). Their `level` is
+Box Pokémon have no `stats`, `hp` or `status` (the game does not store them there). Their `level` is
 not stored either: the backend derives it from `exp.total` and the species' growth rate.
 
 A slot whose data fails the game's checksum is sent as `{ "slot": n, "invalid": true }` with
@@ -129,7 +133,7 @@ no other field (corrupted data, or wrong addresses for this ROM).
 | `kind` | `"wild"` or `"trainer"` |
 | `double` | bool |
 | `pending` | true while the battle is starting and the Pokémon on the field are not decided yet (`active` may be empty) |
-| `active` | array of `{ "side": "player"\|"opponent", "position": 0–3, "slot": int, "hp": {"current","max"}, "stats": stats (atk..spd, before stages), "stages": stats + `acc`, `eva` (−6..+6) }` |
+| `active` | array of `{ "side": "player"\|"opponent", "position": 0–3, "slot": int, "hp": {"current","max"}, "stats": stats (atk..spd, before stages), "stages": stats + `acc`, `eva` (−6..+6), "status", "sleepTurns" (as in Mon, from the battle copy: more current during a battle) }` |
 
 `slot` points into `party` (player side) or `opponent.party`. Stat stages are battle-only and
 reset when a Pokémon leaves the field.
@@ -141,7 +145,7 @@ chains).
 
 | Field | Meaning |
 |---|---|
-| `species[id]` | `name`, `baseStats` (stats), `types` (type IDs, 1 or 2), `growthRate` (0–5), `evYield` (stats, 0–3 each), `abilities` (2 ability IDs, 0 = none), `evolutions` (`{method, param, target}`; method numbers as in the game) |
+| `species[id]` | `name`, `baseStats` (stats), `types` (type IDs, 1 or 2), `growthRate` (0–5), `genderRatio` (0 = always male, 254 = always female, 255 = genderless; otherwise female when `pid & 0xFF` < ratio), `nationalDex` (National Pokédex number, null if none), `evYield` (stats, 0–3 each), `abilities` (2 ability IDs, 0 = none), `evolutions` (`{method, param, target}`; method numbers as in the game) |
 | `abilities[id]` | `name`, `description` |
 | `types` | type names by ID (ID 9 is the unused `???` type in Gen 3) |
 
@@ -161,14 +165,30 @@ A battle fragment (illustrative values):
     { "side": "player", "position": 0, "slot": 1,
       "hp": { "current": 31, "max": 35 },
       "stats": { "atk": 24, "def": 23, "spe": 25, "spa": 19, "spd": 17 },
-      "stages": { "atk": 0, "def": -1, "spe": 0, "spa": 0, "spd": 0, "acc": 0, "eva": 0 } },
+      "stages": { "atk": 0, "def": -1, "spe": 0, "spa": 0, "spd": 0, "acc": 0, "eva": 0 },
+      "status": null, "sleepTurns": 0 },
     { "side": "opponent", "position": 1, "slot": 1,
       "hp": { "current": 12, "max": 20 },
       "stats": { "atk": 11, "def": 9, "spe": 14, "spa": 8, "spd": 9 },
-      "stages": { "atk": -1, "def": 0, "spe": 0, "spa": 0, "spd": 0, "acc": 0, "eva": 0 } }
+      "stages": { "atk": -1, "def": 0, "spe": 0, "spa": 0, "spd": 0, "acc": 0, "eva": 0 },
+      "status": "par", "sleepTurns": 0 }
   ]
 }
 ```
+
+## Icon
+
+Game graphics are read from the user's ROM by the backend; the GUI never ships them. An icon
+does not change during a session, so it is not part of the snapshot: the GUI asks for it once
+per species and keeps it (keyed by `game.code` + `game.profile`).
+
+```json
+{"width": 32, "height": 32,
+ "palette": ["#rrggbb", ... 16 colors],
+ "pixels": "000...  (width*height hex digits, row by row: palette index per pixel)"}
+```
+
+Palette index 0 is transparent. Gen 3: the first frame of the party-menu icon.
 
 ## Open points
 

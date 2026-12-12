@@ -1,5 +1,6 @@
 -- Gen 3 battle state: who is on the field, battle type, BattlePokemon structs.
 local ctx = require("ivev.ctx")
+local pokemon = require("ivev.gen3.pokemon")
 
 local B = {}
 
@@ -34,6 +35,7 @@ function B.mon(battler)
     m.stages[i] = ctx.r8(bm + 24 + i) - 6 -- s8 statStages[8] at +24, 6 = neutral; [0] is HP (unused)
   end
   m.acc, m.eva = ctx.r8(bm + 30) - 6, ctx.r8(bm + 31) - 6
+  m.status, m.sleepTurns = pokemon.status(ctx.r32(bm + 0x4C)) -- status1
   return m
 end
 

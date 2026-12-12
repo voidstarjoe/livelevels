@@ -8,6 +8,7 @@ local R = {}
 R.MAX_SPECIES = 440 -- internal species IDs go up to 411
 R.NUM_ABILITIES = 78
 R.SHEDINJA = 303 -- internal ID; its HP is always 1
+R.EGG = 412 -- species slot of the egg graphics (icon)
 -- Gen 3 type names by ID (9 = the unused "???" type)
 R.TYPE_NAMES = { [0] = "Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost",
   "Steel", "???", "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark" }
@@ -37,6 +38,21 @@ function R.types(sp)
 end
 
 function R.growthRate(sp) return ctx.r8(entry(sp) + 19) end
+
+-- 0 = always male, 254 = always female, 255 = genderless; otherwise a Pokemon
+-- is female when (pid & 0xFF) < ratio
+function R.genderRatio(sp) return ctx.r8(entry(sp) + 16) end
+
+-- National Pokedex number (nil for the unused "old Unown" slots 252-276 and
+-- anything outside the table, e.g. the egg)
+R.DEX_SPECIES = 411 -- the table covers internal species 1..411
+R.NATIONAL_DEX_MAX = 386
+function R.nationalDex(sp)
+  if sp < 1 or sp > R.DEX_SPECIES then return nil end
+  local n = ctx.r16(ctx.addr.nationalDex + (sp - 1) * 2)
+  if n < 1 or n > R.NATIONAL_DEX_MAX then return nil end
+  return n
+end
 
 -- EVs given when knocked out: u16 bitfield at +10, 2 bits per stat (HP Atk Def Spe SpA SpD)
 function R.evYield(sp)
@@ -115,6 +131,39 @@ function R.levelFromExp(sp, exp)
   local lv = 1
   while lv < 100 and R.expForLevel(g, lv + 1) <= exp do lv = lv + 1 end
   return lv
+end
+
+-- Party-menu icon of a species (first frame): { palette = 16 "#rrggbb" strings
+-- (index 0 is transparent), pixels = 32x32 hex digits, one palette index per
+-- pixel, row by row }. The ROM stores 4bpp 8x8 tiles, 4 tiles per row.
+local HEX = "0123456789abcdef"
+local function rgb(c) -- BGR555 -> "#rrggbb"
+  local function ch(v) return (v << 3) | (v >> 2) end
+  return string.format("#%02x%02x%02x", ch(c & 31), ch((c >> 5) & 31), ch((c >> 10) & 31))
+end
+local function romPtr(p) return p >= 0x08000000 and p < 0x0A000000 end
+
+function R.icon(sp)
+  if sp < 0 or sp >= R.MAX_SPECIES then return nil end
+  local gfx = ctx.r32(ctx.addr.monIcons + sp * 4)
+  local pal = ctx.r32(ctx.addr.monIconPals + ctx.r8(ctx.addr.monIconPalIdx + sp) * 8)
+  if not romPtr(gfx) or not romPtr(pal) then return nil end
+  local palette = {}
+  for i = 0, 15 do palette[i + 1] = rgb(ctx.r16(pal + i * 2)) end
+  local rows = {}
+  for y = 1, 32 do rows[y] = {} end
+  for t = 0, 15 do
+    local tx, ty = t % 4, t // 4
+    for y = 0, 7 do
+      local w, row = ctx.r32(gfx + t * 32 + y * 4), rows[ty * 8 + y + 1]
+      for x = 0, 7 do
+        local n = (w >> (4 * x)) & 15 -- low nibble = left pixel
+        row[tx * 8 + x + 1] = HEX:sub(n + 1, n + 1)
+      end
+    end
+  end
+  for y = 1, 32 do rows[y] = table.concat(rows[y]) end
+  return { palette = palette, pixels = table.concat(rows) }
 end
 
 return R

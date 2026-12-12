@@ -1,6 +1,7 @@
 -- HTTP server for the GUI (docs/contract.md), on mGBA's non-blocking sockets.
 --   GET /events    Server-Sent Events: the latest snapshot on connect, then one per change
 --   GET /snapshot  the latest snapshot as JSON
+--   anything else: asked to opts.handle(path) (e.g. /icon/<id>), else 404
 -- Listens on 127.0.0.1 only. mGBA polls the sockets every frame and fires the
 -- "received"/"error" callbacks; sends may be partial, so each client has an
 -- outgoing buffer flushed by tick().
@@ -11,7 +12,8 @@ local MAX_PENDING = 1024 * 1024   -- outgoing bytes before a slow client is drop
 local PING_FRAMES = 900           -- ~15 s at 60 fps
 
 local S = { sock = nil, clients = {}, latest = nil, seq = 0, frames = 0, log = function() end,
-  onEvents = function() end } -- onEvents(count): number of /events clients changed
+  onEvents = function() end, -- onEvents(count): number of /events clients changed
+  handle = function() end }  -- handle(path) -> status, contentType, body (or nil: 404)
 
 local CORS = "Access-Control-Allow-Origin: *\r\nCache-Control: no-cache\r\n"
 
@@ -78,7 +80,16 @@ local function route(c)
     if S.latest then respond(c, "200 OK", "application/json", S.latest)
     else respond(c, "503 Service Unavailable", "text/plain", "no snapshot yet\n") end
   else
-    respond(c, "404 Not Found", "text/plain", "not found\n")
+    local status, ctype, body
+    if method == "GET" then
+      local ok, err = pcall(function() status, ctype, body = S.handle(path) end)
+      if not ok then
+        S.log("error serving " .. tostring(path) .. ": " .. tostring(err))
+        status, ctype, body = "500 Internal Server Error", "text/plain", "internal error\n"
+      end
+    end
+    if status then respond(c, status, ctype, body)
+    else respond(c, "404 Not Found", "text/plain", "not found\n") end
   end
 end
 
@@ -104,12 +115,13 @@ local function accept()
 end
 
 -- Returns true, or nil plus an error message.
--- opts: { log = function(msg), onEvents = function(count) }
+-- opts: { log = function(msg), onEvents = function(count), handle = function(path) }
 function server.start(port, opts)
   server.stop()
   opts = opts or {}
   S.log = opts.log or S.log
   S.onEvents = opts.onEvents or S.onEvents
+  S.handle = opts.handle or S.handle
   if not socket then return nil, "socket API not available" end
   local sock, err = socket.bind("127.0.0.1", port)
   if not sock then return nil, err end

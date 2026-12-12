@@ -42,5 +42,9 @@ return {
     speciesNames      = 0x0826DB8C, -- gSpeciesNames, 11B per species
     evolutions        = 0x08284BF0, -- gEvolutionTable, 5 x 8B per species
     expTables         = 0x0827EF80, -- gExperienceTables, [6 growth rates][101 levels] u32
+    nationalDex       = 0x08279C9A, -- sSpeciesToNationalPokedexNum, u16 per species 1..411
+    monIcons          = 0x0845CA68, -- gMonIconTable, u32 ptr per species (4bpp, 2 frames of 32x32)
+    monIconPalIdx     = 0x0845D148, -- gMonIconPaletteIndices, u8 per species
+    monIconPals       = 0x0845D300, -- gMonIconPaletteTable, 8B SpritePalette {u32 ptr, u16 tag, u16}
   },
 }

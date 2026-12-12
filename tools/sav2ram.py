@@ -3,7 +3,8 @@
 placing party/PC data at the addresses ivev.lua reads. Used by tests/test.lua.
 
 Usage: sav2ram.py <file.sav> <out.lua> [<rom.gba>]
-With the ROM, the base stats table (EV yields, abilities) and ability names/descriptions are included too.
+With the ROM, the ROM tables the script reads are included too (base stats, names,
+abilities, evolutions, EXP, icons of the party species and of the egg).
 The party is also copied into the enemy party, and party slot 1 into box slot 3,
 to exercise those code paths.
 """
@@ -29,6 +30,11 @@ ABILITY_DESCS = 0x082777B4  # ROM gAbilityDescriptionPointers
 SPECIES_NAMES = 0x0826DB8C  # ROM gSpeciesNames (11B each)
 EVOLUTIONS = 0x08284BF0  # ROM gEvolutionTable (5 x 8B per species)
 EXP_TABLES = 0x0827EF80  # ROM gExperienceTables [6][101] u32
+MON_ICONS = 0x0845CA68  # ROM gMonIconTable (u32 ptr per species)
+MON_ICON_PAL_IDX = 0x0845D148  # ROM gMonIconPaletteIndices (u8 per species)
+MON_ICON_PALS = 0x0845D300  # ROM gMonIconPaletteTable (8B per palette)
+NATIONAL_DEX = 0x08279C9A  # ROM sSpeciesToNationalPokedexNum (u16 per species 1..411)
+EGG = 412
 FAKE_STORAGE = 0x02029000  # arbitrary EWRAM spot for the PokemonStorage struct
 
 
@@ -47,17 +53,20 @@ def main():
     storage = bytes(storage)
     # gBattleMons for battler 0 (player) and 1 (opponent), both = party slot 1:
     # stats from the party struct, player Atk +1, opponent Def -2 (two Leers)
+    # and paralyzed
     mon = parse_mon(party[:100], party=True)
     hp = struct.unpack_from("<H", party, 86)[0]
 
-    def battle_mon(stages):
+    def battle_mon(stages, status1=0):
         b = bytearray(0x58)
         struct.pack_into("<6H", b, 0, mon["species"], *mon["stats"][1:])
         b[24:32] = bytes(stages)
         struct.pack_into("<H", b, 40, hp)
         struct.pack_into("<H", b, 44, mon["stats"][0])
+        struct.pack_into("<I", b, 0x4C, status1)
         return bytes(b)
-    battle_mons = battle_mon([6, 7, 6, 6, 6, 6, 6, 6]) + battle_mon([6, 6, 4, 6, 6, 6, 6, 6])
+    # opponent: paralyzed (status1 bit 6)
+    battle_mons = battle_mon([6, 7, 6, 6, 6, 6, 6, 6]) + battle_mon([6, 6, 4, 6, 6, 6, 6, 6], 0x40)
     regions = {
         PLAYER_PARTY_COUNT: bytes([count]),
         PLAYER_PARTY: party,
@@ -80,6 +89,17 @@ def main():
                            (SPECIES_NAMES, 440 * 11), (EVOLUTIONS, 440 * 40),
                            (EXP_TABLES, 6 * 101 * 4)):
             regions[addr] = rom[addr - 0x08000000:addr - 0x08000000 + size]
+        # icons: the tables, the 3 palettes, the graphics of the party species + egg
+        for addr, size in ((NATIONAL_DEX, 411 * 2), (MON_ICONS, 440 * 4), (MON_ICON_PAL_IDX, 440), (MON_ICON_PALS, 3 * 8)):
+            regions[addr] = rom[addr - 0x08000000:addr - 0x08000000 + size]
+        for k in range(3):
+            ptr = struct.unpack_from("<I", rom, MON_ICON_PALS - 0x08000000 + 8 * k)[0]
+            regions.setdefault(ptr, rom[ptr - 0x08000000:ptr - 0x08000000 + 32])
+        party_species = {m["species"] for i in range(count)
+                         if (m := parse_mon(party[i * 100:(i + 1) * 100], party=True))}
+        for sp in sorted(party_species | {EGG}):
+            ptr = struct.unpack_from("<I", rom, MON_ICONS - 0x08000000 + 4 * sp)[0]
+            regions.setdefault(ptr, rom[ptr - 0x08000000:ptr - 0x08000000 + 0x400])
         for k in range(78):
             ptr = struct.unpack_from("<I", rom, ABILITY_DESCS - 0x08000000 + 4 * k)[0]
             regions.setdefault(ptr, rom[ptr - 0x08000000:ptr - 0x08000000 + 60])

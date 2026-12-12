@@ -15,6 +15,20 @@ local ORDERS = { "GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA", "AGEM", "AGME",
 
 -- Returns a table, nil for an empty slot, or {invalid=true} on bad checksum.
 -- Per-stat arrays are in memory order HP Atk Def Spe SpA SpD.
+-- Non-volatile status (STATUS1 u32: bits 0-2 sleep turns, 3 poison, 4 burn,
+-- 5 freeze, 6 paralysis, 7 bad poison) -> "slp"|"psn"|"brn"|"frz"|"par"|"tox"
+-- or nil, plus the sleep turns left.
+function P.status(v)
+  local sleep = v & 7
+  if sleep > 0 then return "slp", sleep end
+  if v & 0x80 ~= 0 then return "tox", 0 end
+  if v & 0x08 ~= 0 then return "psn", 0 end
+  if v & 0x10 ~= 0 then return "brn", 0 end
+  if v & 0x20 ~= 0 then return "frz", 0 end
+  if v & 0x40 ~= 0 then return "par", 0 end
+  return nil, 0
+end
+
 function P.read(addr, isParty)
   local r8, r16, r32 = ctx.r8, ctx.r16, ctx.r32
   local pid, otid = r32(addr), r32(addr + 4)
@@ -48,6 +62,7 @@ function P.read(addr, isParty)
 
   local mon = {
     pid = pid,
+    otid = otid,
     name = text.decode(addr + 8, 10),
     nature = pid % 25,
     ivs = ivs,
@@ -64,6 +79,7 @@ function P.read(addr, isParty)
     pokerusCured = (pkrs & 0xF0) ~= 0 and (pkrs & 0x0F) == 0,
   }
   if isParty then
+    mon.status, mon.sleepTurns = P.status(r32(addr + 80))
     mon.level = r8(addr + 84)
     mon.hpCurrent = r16(addr + 86)
     mon.stats = {}

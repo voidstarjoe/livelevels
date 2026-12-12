@@ -119,17 +119,25 @@ do
   end
 
   -- the fixture is a single wild battle, party slot 1 vs opponent slot 1,
-  -- player Atk +1, opponent Def -2
+  -- player Atk +1, opponent Def -2 and paralyzed
   local b = got.battle
   assert(b.kind == "wild" and b.double == false and b.pending == false and #b.active == 2, "battle")
   assert(b.active[1].side == "player" and b.active[1].slot == 1 and b.active[1].stages.atk == 1, "player side")
   assert(b.active[2].side == "opponent" and b.active[2].stages.def == -2, "opponent side")
+  assert(b.active[1].status == D.NULL and b.active[1].sleepTurns == 0, "player: no status")
+  assert(b.active[2].status == "par" and b.active[2].sleepTurns == 0, "opponent: paralyzed (gBattleMons status1)")
+  for _, m in ipairs(got.party) do
+    assert(m.status == D.NULL or ({ slp = 1, psn = 1, tox = 1, brn = 1, frz = 1, par = 1 })[m.status], "party status")
+    assert(math.type(m.sleepTurns) == "integer", "sleepTurns")
+    assert(math.type(m.otId) == "integer" and m.otId >= 0, "otId (u32)")
+  end
   assert(got.opponent.lastBattle == false and #got.opponent.party >= 1, "opponent")
   -- box: the fixture copies party slot 1 into box slot 3 (level derived from EXP)
   local copy
   for _, m in ipairs(got.box.mons) do if m.slot == 3 then copy = m end end
   assert(got.box.index >= 0 and copy and copy.pid == p1.pid, "box slot 3 = party slot 1")
   assert(copy.level == first.level and copy.stats == nil, "box mon: level from EXP, no stats")
+  assert(copy.status == nil, "box mons: no status")
   print("OK: snapshot matches the contract (" .. #enc .. " bytes)")
 
   -- not a supported game: only envelope + status
@@ -139,6 +147,56 @@ do
   assert(u.status.state == "unsupported" and u.game.code == "AGB-XXXX" and u.party == nil, "unsupported snapshot")
   ctx.use(detect.byId("frlgplus"))
   print("OK: unsupported-game snapshot")
+end
+
+------------------------------------------------------------------------
+-- National Pokedex numbers and gender ratios (ROM tables)
+------------------------------------------------------------------------
+do
+  local rom = require("ivev.gen3.rom")
+  assert(rom.nationalDex(1) == 1 and rom.nationalDex(251) == 251, "Kanto/Johto: same numbers")
+  assert(rom.nationalDex(303) == 292, "Shedinja: internal 303 -> #292")
+  assert(rom.nationalDex(277) == 252 and rom.nationalDex(411) == 358, "Treecko #252, Chimecho #358")
+  assert(rom.nationalDex(252) == nil and rom.nationalDex(276) == nil, "unused old-Unown slots")
+  assert(rom.nationalDex(412) == nil and rom.nationalDex(0) == nil, "egg / none")
+  local snap = D.decode(json.encode(dto.build({ backend = {}, gameCode = "AGB-BPRE", state = "ok" })))
+  for id, sp in pairs(snap.catalog.species) do
+    assert(math.type(sp.genderRatio) == "integer" and sp.genderRatio >= 0 and sp.genderRatio <= 255, "genderRatio")
+    if tonumber(id) <= 251 then assert(sp.nationalDex == tonumber(id), "nationalDex of " .. id) end
+  end
+  print("OK: national dex, gender ratio")
+end
+
+------------------------------------------------------------------------
+-- Status decoding (STATUS1)
+------------------------------------------------------------------------
+do
+  local P = require("ivev.gen3.pokemon")
+  local function st(v) return table.concat({ tostring((P.status(v))), tostring(select(2, P.status(v))) }, ",") end
+  assert(st(0) == "nil,0" and st(3) == "slp,3" and st(0x08) == "psn,0" and st(0x80) == "tox,0"
+    and st(0x88) == "tox,0" and st(0x10) == "brn,0" and st(0x20) == "frz,0" and st(0x40) == "par,0", "status bits")
+  print("OK: status decoding")
+end
+
+------------------------------------------------------------------------
+-- Icons (/icon/<id>): party species and egg, read from the ROM tables
+------------------------------------------------------------------------
+do
+  local first = M.readMon(ctx.addr.playerParty, true)
+  for _, id in ipairs({ tostring(first.species), "egg" }) do
+    local body = dto.icon(id)
+    assert(body, "icon " .. id)
+    local icon = D.decode(body)
+    assert(icon.width == 32 and icon.height == 32, "icon size")
+    assert(#icon.palette == 16, "16 colors")
+    for _, c in ipairs(icon.palette) do assert(c:match("^#%x%x%x%x%x%x$"), "color " .. c) end
+    assert(#icon.pixels == 32 * 32 and icon.pixels:match("^%x+$"), "one hex digit per pixel")
+    local opaque = select(2, icon.pixels:gsub("[^0]", ""))
+    assert(opaque > 100 and opaque < 900, "a drawing, not an empty/garbage image: " .. opaque)
+  end
+  assert(dto.icon("9999") == nil and dto.icon("abc") == nil and dto.icon("1e2") == nil
+    and dto.icon("-1") == nil, "invalid ids")
+  print("OK: icons")
 end
 
 ------------------------------------------------------------------------
@@ -216,8 +274,18 @@ do
   for _ = 1, 900 do server.tick() end
   assert(sse.sent:sub(before + 1):find(": ping\n\n", 1, true), "ping")
 
-  -- unknown path: 404; OPTIONS: 204
+  -- other paths go to opts.handle (here: none) -> 404; see test_script.lua for /icon
   assert(connect("GET /nope HTTP/1.1\r\n\r\n").sent:find("^HTTP/1.1 404"), "404")
+  server.stop()
+  assert(server.start(8642, { handle = function(path)
+    if path == "/x" then return "200 OK", "text/plain", "x" end
+    if path == "/boom" then error("boom") end
+  end }))
+  sse = connect("GET /events HTTP/1.1\r\n\r\n")
+  late = connect("GET /events HTTP/1.1\r\n\r\n")
+  assert(connect("GET /x HTTP/1.1\r\n\r\n").sent:find("^HTTP/1.1 200 OK.*\r\n\r\nx$"), "handled path")
+  assert(connect("GET /y HTTP/1.1\r\n\r\n").sent:find("^HTTP/1.1 404"), "unhandled path: 404")
+  assert(connect("GET /boom HTTP/1.1\r\n\r\n").sent:find("^HTTP/1.1 500"), "handler error: 500")
   assert(connect("OPTIONS /events HTTP/1.1\r\n\r\n").sent:find("^HTTP/1.1 204"), "OPTIONS")
 
   -- a disconnected client is dropped; the others keep receiving

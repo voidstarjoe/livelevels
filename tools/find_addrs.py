@@ -101,3 +101,25 @@ if t != -1:
             print(f"gAbilityDescriptionPointers 0x{a:08X} ({refs(a)} refs)")
             break
         p = d.find(struct.pack("<I", 0x08000000 + t), p + 1)
+
+# Pokemon icons: gMonIconPaletteTable = SpritePalette {u32 ptr, u16 tag, u16} with
+# tags 0xDAC0, 0xDAC1, ...; right before it gMonIconPaletteIndices (u8 per
+# species, 440) and before that gMonIconTable (u32 ptr per species, 440).
+for i in range(0, len(d) - 24, 4):
+    tags = [struct.unpack_from("<H", d, i + 4 + 8 * k)[0] for k in range(2)]
+    if tags == [0xDAC0, 0xDAC1] and 0x08000000 <= struct.unpack_from("<I", d, i)[0] < 0x0A000000:
+        pal = 0x08000000 + i
+        idx = pal - 440
+        table = idx - 440 * 4
+        ok = all(x <= 5 for x in d[idx - 0x08000000:pal - 0x08000000])
+        print(f"gMonIconPaletteTable 0x{pal:08X} ({refs(pal)} refs)  gMonIconPaletteIndices 0x{idx:08X} "
+              f"({'ok' if ok else 'CHECK'})  gMonIconTable 0x{table:08X} ({refs(table)} refs)")
+        break
+
+# sSpeciesToNationalPokedexNum: u16 per internal species 1..411; starts 1, 2, ..., 251
+seq = b"".join(struct.pack("<H", n) for n in range(1, 252))
+i = d.find(seq)
+if i != -1:
+    a = 0x08000000 + i
+    shedinja = struct.unpack_from("<H", d, i + (303 - 1) * 2)[0]
+    print(f"sSpeciesToNationalPokedexNum 0x{a:08X} ({refs(a)} refs; Shedinja 303 -> #{shedinja}, expected 292)")

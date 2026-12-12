@@ -144,6 +144,14 @@ else
   local ok, err = server.start(port, {
     log = warn,
     onEvents = function(n) log(n > 0 and ("GUI connected (" .. n .. " open)") or "GUI disconnected") end,
+    handle = function(path)
+      local id = path:match("^/icon/(%w+)$")
+      if not id then return nil end
+      if not ctx.profile then return "503 Service Unavailable", "text/plain", "no supported game\n" end
+      local body = dto.icon(id)
+      if body then return "200 OK", "application/json", body end
+      return "404 Not Found", "text/plain", "no such icon\n"
+    end,
   })
   if ok then serverMsg = "GUI server on http://127.0.0.1:" .. port
   else

@@ -5,9 +5,12 @@
 const KEY = "settings";
 export const DEFAULTS = { port: 8642, lang: "en" };
 
-function hasNeutralino() {
-  return typeof Neutralino !== "undefined" && Neutralino.storage;
+// True inside the Neutralino app. neutralino.js also loads in a normal browser
+// (`mise run gui-web`), but only the app injects the NL_* globals.
+export function inNeutralino() {
+  return typeof Neutralino !== "undefined" && typeof NL_PORT !== "undefined";
 }
+const hasNeutralino = () => inNeutralino() && Neutralino.storage;
 
 export async function loadSettings() {
   try {

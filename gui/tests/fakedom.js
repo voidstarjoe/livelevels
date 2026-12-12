@@ -29,6 +29,7 @@ export function installFakeDom(ids = []) {
   globalThis.document = {
     documentElement: { lang: "" },
     createElement: (tag) => new FakeElement(tag),
+    createElementNS: (ns, tag) => Object.assign(new FakeElement(tag), { ns }),
     createTextNode: (text) => new FakeText(text),
     getElementById: (id) => byId[id] ?? null,
     querySelectorAll: () => [],

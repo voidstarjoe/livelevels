@@ -10,7 +10,7 @@ import { createI18n } from "../gui/resources/js/lib/i18n.js";
 import { STAT_KEYS, STAT_LABELS, natureText, calcStats, hiddenPower, ivTier, applyStage, expProgress }
   from "../gui/resources/js/lib/mechanics.js";
 import { analyze } from "../gui/resources/js/lib/analysis.js";
-import { analysisLines, evYieldText } from "../gui/resources/js/lib/format.js";
+import { analysisLines, evYieldText, plain } from "../gui/resources/js/lib/format.js";
 import { abilityOf } from "../gui/resources/js/lib/model.js";
 
 const root = new URL("..", import.meta.url);
@@ -48,8 +48,11 @@ function card(mon, label, { catalog, rules, own, battle = null }) {
   }
   if (own && mon.stats && sp) {
     const next = calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level, mon.natureId, rules);
-    const changed = STAT_KEYS.some((k) => next[k] !== mon.stats[k]);
-    out.push(row(t("row.next"), next, `   ${changed ? t("note.changes") : t("note.upToDate")}`));
+    const delta = Object.fromEntries(STAT_KEYS.map((k) => {
+      const d = next[k] - mon.stats[k];
+      return [k, d > 0 ? `+${d}` : d < 0 ? `${d}` : ""];
+    }));
+    out.push(row(t("row.pending"), delta));
     if (mon.level < rules.maxLevel) {
       out.push(row(t("row.nextLevel", { level: mon.level + 1 }),
         calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level + 1, mon.natureId, rules)));
@@ -63,7 +66,7 @@ function card(mon, label, { catalog, rules, own, battle = null }) {
   const ab = abilityOf(catalog, mon);
   if (ab) out.push(`  ${t("fact.ability")}: ${ab.name}${ab.description ? " - " + ab.description : ""}`);
   const lines = analysisLines(analyze(mon, catalog, rules), t, catalog.types);
-  for (const l of lines ?? []) out.push(l.header ? "  " + l.text : `    ${l.label.padEnd(9)}${l.text}`);
+  for (const l of lines ?? []) out.push(l.header ? "  " + plain(l.text) : `    ${l.label.padEnd(9)}${plain(l.text)}`);
   if (!own && sp) out.push(`  ${t("fact.yield")}: ${evYieldText(sp.evYield, t)}`);
   return out.join("\n");
 }

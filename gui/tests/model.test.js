@@ -41,3 +41,60 @@ test("battle summary resolves the Pokemon on the field", () => {
   assert.equal(b.active[1].species, "RATTATA");
   assert.equal(b.active[1].stages.def, -2);
 });
+
+test("HP bar like the game: 48 pixels, colors at 1/2 and 1/5", async () => {
+  const { hpBar, stageMultiplier } = await import("../resources/js/lib/mechanics.js");
+  assert.deepEqual(hpBar(35, 35), { pixels: 48, level: "green" });
+  assert.deepEqual(hpBar(18, 35), { pixels: 24, level: "yellow" }, "24 pixels is not above half");
+  assert.deepEqual(hpBar(19, 35), { pixels: 26, level: "green" });
+  assert.deepEqual(hpBar(7, 35), { pixels: 9, level: "red" });
+  assert.deepEqual(hpBar(8, 35), { pixels: 10, level: "yellow" });
+  assert.deepEqual(hpBar(1, 300), { pixels: 1, level: "red" }, "at least one pixel while alive");
+  assert.deepEqual(hpBar(0, 35), { pixels: 0, level: "empty" });
+  assert.equal(stageMultiplier(-6), 0.25);
+  assert.equal(stageMultiplier(6), 4);
+  assert.equal(stageMultiplier(-1, "acc"), 0.75);
+  assert.equal(stageMultiplier(6, "acc"), 3);
+});
+
+test("hit chance: attacker accuracy stage minus target evasion stage", async () => {
+  const { hitChance } = await import("../resources/js/lib/mechanics.js");
+  assert.equal(hitChance(0, 0), 100);
+  assert.equal(hitChance(-1, 0), 75);
+  assert.equal(hitChance(0, 1), 75);
+  assert.equal(hitChance(1, 1), 100);
+  assert.equal(hitChance(-6, 6), 33, "clamped to -6");
+  assert.equal(hitChance(1, 0), 100, "never above 100");
+  assert.equal(hitChance(1, 0, 60), 79, "Hypnosis 60% with Acc +1");
+  assert.equal(hitChance(-1, 0, 90), 67, "Rock Slide 90% with Acc -1");
+});
+
+test("isShiny: Gen 3 formula", async () => {
+  const { isShiny } = await import("../resources/js/lib/mechanics.js");
+  assert.equal(isShiny(0x00010001, 0), true, "1 ^ 1 = 0");
+  assert.equal(isShiny(0x00010008, 0), false, "1 ^ 8 = 9");
+  assert.equal(isShiny(0xFFFF0007, 0), false, "0xFFFF ^ 7");
+  assert.equal(isShiny(0xFFFFFFF8, 0x00000000), true, "0xFFFF ^ 0xFFF8 = 7 (high bit set, unsigned)");
+  assert.equal(isShiny(1, undefined), false, "unknown otId");
+});
+
+test("inNeutralino: neutralino.js alone (normal browser) is not the app", async () => {
+  const { inNeutralino } = await import("../resources/js/lib/settings.js");
+  assert.equal(inNeutralino(), false);
+  globalThis.Neutralino = { init() {} };
+  assert.equal(inNeutralino(), false, "script loaded, no NL_* globals: browser");
+  globalThis.NL_PORT = 1234;
+  assert.equal(inNeutralino(), true, "the app injects NL_PORT");
+  delete globalThis.Neutralino; delete globalThis.NL_PORT;
+});
+
+test("genderOf: Gen 3 ratio rules", async () => {
+  const { genderOf } = await import("../resources/js/lib/mechanics.js");
+  assert.equal(genderOf(0x00, 0), "male", "always male");
+  assert.equal(genderOf(0xff, 254), "female", "always female");
+  assert.equal(genderOf(0x10, 255), null, "genderless");
+  assert.equal(genderOf(0x1e, 31), "female", "7:1 species: 30 < 31");
+  assert.equal(genderOf(0x1f, 31), "male", "31 is not < 31");
+  assert.equal(genderOf(0xffffff7e, 127), "female", "only the low byte counts (126)");
+  assert.equal(genderOf(1, undefined), null, "unknown ratio");
+});

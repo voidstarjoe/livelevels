@@ -9,7 +9,7 @@ import { installFakeDom } from "./fakedom.js";
 
 installFakeDom();
 
-const { monCard, boxTable } = await import("../resources/js/view.js");
+const { monCard, boxTable, ivRadar, RADAR_AXES } = await import("../resources/js/view.js");
 const snap = JSON.parse(readFileSync(new URL("../../docs/examples/snapshot-v1.json", import.meta.url)));
 const en = JSON.parse(readFileSync(new URL("../resources/i18n/en.json", import.meta.url)));
 const { t } = createI18n({ en }, "en");
@@ -17,29 +17,307 @@ const { t } = createI18n({ en }, "en");
 test("party card: stats rows, EXP bar, facts, analysis", () => {
   const card = monCard(snap.party[0], "#1", { snap, t, own: true, battle: null, pokerusNote: false });
   const text = card.textContent;
-  for (const want of ["PIDGEY", "Lv.13", "Docile", "Next", "Lv.14", "EXP", "220/351 to Lv.14", "62%", "Hidden Power",
-    "KEEN EYE", "Analysis (as PIDGEOT, physical attacker):", "Verdict"]) {
+  for (const want of ["PIDGEY", "Lv.13", "Docile", "Pending", "Lv.14", "EXP", "220/351", "Hidden Power",
+    "KEEN EYE", "Analysis (as PIDGEOT, physical attacker)", "Verdict"]) {
     assert.ok(text.includes(want), `missing "${want}" in: ${text.slice(0, 300)}`);
   }
   assert.ok(!text.includes("EV yield on KO"), "own Pokemon: no EV yield line");
+  assert.ok(!text.includes("to Lv.14"), "no 'to Lv.N' in the EXP bar");
   assert.ok(!text.includes("[object"), "no unrendered objects");
-  // the IV tier cells carry their color class
-  assert.ok(card.findAll((e) => (e.className ?? "").includes("tier-A")).length > 0, "tier classes");
+  // the radar labels carry their tier color class
+  assert.ok(card.findAll((e) => (e.attrs.class ?? "").includes("tier-A")).length > 0, "tier classes");
 });
 
-test("opponent card in battle: stage and battle rows, EV yield", () => {
+test("Pending row: only the pending units, +N green / -N red, empty when none", () => {
+  const mon = snap.party[0];
+  const pendingRow = (m) => monCard(m, "#1", { snap, t, own: true, icons: () => null })
+    .findAll((e) => e.tag === "tr").find((r) => r.children[0].textContent === "Pending");
+  const cells = (r) => r.children.slice(1, 7).map((td) => [td.textContent, td.className]);
+  assert.deepEqual(cells(pendingRow(mon)), Array(6).fill(["", "num"]), "up to date: empty cells");
+  // 100 more Atk EVs move Atk up; a stored Spe 5 above the formula goes down by 5
+  const r = cells(pendingRow({ ...mon, evs: { ...mon.evs, atk: mon.evs.atk + 100 }, stats: { ...mon.stats, spe: mon.stats.spe + 5 } }));
+  assert.match(r[1][0], /^\+\d+$/);
+  assert.equal(r[1][1], "num up");
+  assert.deepEqual(r[3], ["-5", "num down"]);
+  assert.deepEqual(r[0], ["", "num"]);
+});
+
+test("card header: icon, type badges, species, nickname, nature, level", () => {
+  const asked = [];
+  const icons = (id) => { asked.push(id); return "data:image/png;base64,AAAA"; };
+  const mon = { ...snap.party[0], nickname: "BIRDY" };
+  const card = monCard(mon, "#1", { snap, t, own: true, battle: null, pokerusNote: false, icons });
+  const head = card.findAll((e) => e.tag === "header")[0];
+  assert.ok(head, "header");
+  const names = head.findAll((e) => e.className === "names")[0];
+  const typeRow = names.findAll((e) => e.className === "types")[0];
+  assert.ok(typeRow, "types under the name");
+  const lvl = head.findAll((e) => e.className === "lvl-col")[0];
+  assert.equal(lvl.textContent, "Lv.13Docile", "level with the nature under it");
+  const adamant = monCard({ ...mon, natureId: 3 }, "#1", { snap, t, own: true, icons: () => null })
+    .findAll((e) => e.className === "nature")[0];
+  assert.equal(adamant.textContent, "Adamant (+Atk -SpA)", "nature on one line");
+  assert.equal(adamant.children[0].tag, "strong", "name in bold, effect not");
+  assert.deepEqual(asked, [mon.speciesId]);
+  const img = head.findAll((e) => e.tag === "img")[0];
+  assert.equal(img.attrs.src, "data:image/png;base64,AAAA");
+  const types = typeRow.findAll((e) => e.className.startsWith("type "));
+  assert.deepEqual(types.map((e) => e.className), ["type type-normal", "type type-flying"]);
+  const text = head.textContent;
+  for (const want of ["PIDGEY", "BIRDY", "Docile", "Lv.13"]) assert.ok(text.includes(want), `header: ${want} in ${text}`);
+  assert.ok(!text.includes("#1"), "no slot number");
+  // nickname equal to the species name: not repeated
+  const plain = monCard(snap.party[0], "#1", { snap, t, own: true, icons }).findAll((e) => e.tag === "header")[0];
+  assert.equal(plain.findAll((e) => e.className === "nick").length, 0);
+  // eggs: egg icon, no types
+  asked.length = 0;
+  const egg = monCard({ ...snap.party[0], isEgg: true }, "#1", { snap, t, own: true, icons });
+  assert.deepEqual(asked, ["egg"]);
+  assert.equal(egg.findAll((e) => e.className.startsWith("type ")).length, 0);
+  // no icon yet: a placeholder keeps the layout
+  const loading = monCard(snap.party[0], "#1", { snap, t, own: true, icons: () => null });
+  assert.equal(loading.findAll((e) => e.tag === "img").length, 0);
+  assert.equal(loading.findAll((e) => e.className === "icon").length, 1);
+});
+
+test("IV radar: vertices, labels with tiers, verdict, total", () => {
+  const card = monCard(snap.party[0], "#1", { snap, t, own: true, icons: () => null });
+  const radar = card.findAll((e) => e.tag === "svg")[0];
+  assert.ok(radar && radar.ns === "http://www.w3.org/2000/svg", "an SVG");
+  const labels = radar.findAll((e) => e.tag === "text" && e.attrs.class.startsWith("label"));
+  const ivs = snap.party[0].ivs;
+  assert.deepEqual(labels.map((l) => l.children.map((c) => c.textContent)),
+    RADAR_AXES.map((k) => [{ hp: "HP", atk: "Atk", def: "Def", spe: "Spe", spd: "SpD", spa: "SpA" }[k], String(ivs[k]),
+      labels[RADAR_AXES.indexOf(k)].children[2].textContent]));
+  for (const l of labels) assert.match(l.attrs.class, /^label tier tier-/);
+  const verdict = radar.findAll((e) => e.tag === "text" && e.attrs.class.startsWith("verdict"))[0];
+  assert.ok(verdict && /^[SABCDE][+-]?$/.test(verdict.textContent), "verdict in the center");
+  assert.ok(verdict.attrs.class.includes("tier-"), "verdict colored");
+  const total = Object.values(ivs).reduce((a, b) => a + b, 0);
+  assert.ok(card.textContent.includes(`IV ${total} / 186`), "IV total under the chart");
+});
+
+test("IV radar geometry: 31 on the circle, 0 at the center, HP on top", () => {
+  const r = ivRadar({ hp: 31, atk: 0, def: 31, spe: 0, spd: 31, spa: 0 }, { ivMax: 31, verdict: null });
+  const poly = r.findAll((e) => e.tag === "polygon")[0];
+  const pts = poly.attrs.points.split(" ").map((p) => p.split(",").map(Number));
+  assert.deepEqual(pts[0], [0, -80], "HP at the top, on the circle");
+  assert.deepEqual(pts[1].map(Math.abs), [0, 0], "Atk 0 at the center");
+  assert.ok(Math.abs(Math.hypot(...pts[2]) - 80) < 0.2, "Def 31 on the circle");
+  assert.ok(pts[2][0] > 0 && pts[2][1] > 0, "Def lower right");
+  assert.ok(poly.attrs.class.includes("none"), "no verdict: neutral color");
+  assert.equal(r.findAll((e) => e.attrs.class?.startsWith("verdict")).length, 0);
+});
+
+const foeBattle = (mon) => ({ side: "opponent", slot: mon.slot, hp: { current: 9, max: 22 },
+  stats: { atk: 12, def: 10, spe: 15, spa: 8, spd: 9 }, stages: { atk: 0, def: -2, spe: 0, spa: 0, spd: 0, acc: 0, eva: 1 } });
+const rowLabelsOf = (card) => card.findAll((e) => e.tag === "tr").map((r) => r.children[0].textContent);
+const sectionsOf = (card) => card.children.map((c) => c.className || c.tag);
+
+test("every card has the same five sections in the same order", () => {
   const mon = snap.party[1];
-  const battle = { side: "opponent", slot: mon.slot, hp: { current: 9, max: 22 },
-    stats: { atk: 12, def: 10, spe: 15, spa: 8, spd: 9 }, stages: { atk: 0, def: -2, spe: 0, spa: 0, spd: 0, acc: 0, eva: 1 } };
-  const text = monCard(mon, "Foe #2", { snap, t, own: false, battle, pokerusNote: true }).textContent;
-  for (const want of ["Stage", "-2", "Battle", "HP = current", "Eva +1", "EV yield on KO", "+1 Spe",
-    "x2 if your Pokemon has Pokerus"]) {
+  const cards = [
+    monCard(snap.party[0], "#1", { snap, t, own: true, icons: () => null }),
+    monCard(mon, "#2", { snap, t, own: false, battle: foeBattle(mon), icons: () => null }),
+    monCard(mon, "#2", { snap, t, own: false, battle: foeBattle(mon), trainer: true, icons: () => null }),
+    monCard(mon, "#2", { snap, t, own: false, trainer: true, icons: () => null }),
+  ];
+  for (const c of cards) {
+    assert.equal(c.children.length, 5);
+    assert.equal(c.children[0].tag, "header");
+    assert.equal(c.children[3].className, "facts");
+  }
+  assert.deepEqual(sectionsOf(cards[3]), ["card-head", "slot-empty", "table-wrap", "facts", "slot-empty"],
+    "trainer's Pokemon on the bench: no charts, no analysis, but the slots are kept");
+});
+
+test("opponent card, wild battle: radar + stage chart + analysis; table with Stats only", () => {
+  const mon = snap.party[1];
+  const card = monCard(mon, "#2", { snap, t, own: false, battle: foeBattle(mon), pokerusNote: true, icons: () => null });
+  const text = card.textContent;
+  assert.deepEqual(rowLabelsOf(card), ["", "Stats"], "no EV / Pending / Lv.N+1");
+  assert.equal(card.findAll((e) => e.className === "viz battle").length, 1, "compact radar next to the stage chart");
+  assert.equal(card.findAll((e) => e.className.startsWith("stage-row")).length, 8, "5 stats + Acc + Eva + status");
+  assert.ok(text.includes("Analysis"), "analysis");
+  for (const want of ["EV yield on KO", "+1 Spe", "x2 if your Pokemon has Pokerus"]) {
     assert.ok(text.includes(want), `missing "${want}"`);
   }
-  assert.ok(!text.includes("Next"), "opponent: no projections");
+  assert.equal(card.findAll((e) => e.className === "gbar hp").length, 1, "HP bar");
+  assert.equal(card.findAll((e) => e.className === "gbar exp").length, 0, "no EXP bar");
+});
+
+test("opponent card, trainer battle: stage chart only, no radar, no analysis", () => {
+  const mon = snap.party[1];
+  const card = monCard(mon, "#2", { snap, t, own: false, battle: foeBattle(mon), trainer: true, icons: () => null });
+  assert.equal(card.findAll((e) => e.tag === "svg").length, 0, "no IV radar");
+  assert.equal(card.findAll((e) => e.className === "viz stages-only").length, 1, "centered in its row");
+  assert.equal(card.findAll((e) => e.className.startsWith("stage-row")).length, 8);
+  assert.ok(!card.textContent.includes("Analysis"), "no analysis");
+  assert.deepEqual(rowLabelsOf(card), ["", "Stats"]);
+  // own Pokemon in a trainer battle keep everything
+  const own = monCard(snap.party[0], "#1", { snap, t, own: true, trainer: true, icons: () => null });
+  assert.ok(own.findAll((e) => e.tag === "svg").length === 1 && own.textContent.includes("Analysis"));
 });
 
 test("box table", () => {
   const text = boxTable(snap, snap.party, t).textContent;
   assert.ok(text.includes("PIDGEY") && text.includes("RATTATA"));
+});
+
+test("HP bar: in the header of every card with HP; on the field the battle's HP", () => {
+  const mon = snap.party[0];
+  const hpOf = (card) => card.findAll((e) => e.className === "gbar hp")[0];
+  const party = hpOf(monCard(mon, "#1", { snap, t, own: true, icons: () => null }));
+  assert.ok(party, "party card has the HP bar");
+  assert.equal(party.className, "gbar hp");
+  assert.equal(party.findAll((e) => e.className === "gbar-text")[0].textContent, `${mon.hp.current}/${mon.hp.max}`,
+    "numbers inside the bar");
+  const foe = hpOf(monCard(snap.party[1], "#2", { snap, t, own: false, icons: () => null }));
+  assert.ok(foe && foe.textContent.includes("/"), "opponent cards show the numbers too");
+  const battle = { side: "player", slot: 1, hp: { current: 5, max: mon.hp.max },
+    stats: { atk: 20, def: 18, spe: 22, spa: 16, spd: 14 }, stages: { atk: 2, def: -1, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 } };
+  const live = hpOf(monCard(mon, "#1", { snap, t, own: true, battle, icons: () => null }));
+  assert.equal(live.findAll((e) => e.className === "gbar-text")[0].textContent, `5/${mon.hp.max}`, "battle HP");
+  const egg = monCard({ ...mon, isEgg: true }, "#1", { snap, t, own: true, icons: () => null });
+  assert.equal(hpOf(egg), undefined, "no HP bar for eggs");
+  // EXP bar right under it, own Pokemon only
+  const head = monCard(mon, "#1", { snap, t, own: true, icons: () => null }).findAll((e) => e.tag === "header")[0];
+  assert.deepEqual(head.children.slice(-2).map((e) => e.className), ["gbar hp", "gbar exp"]);
+  assert.equal(head.children.at(-1).findAll((e) => e.className === "gbar-text")[0].textContent, "220/351");
+  const foeHead = monCard(snap.party[1], "#2", { snap, t, own: false, icons: () => null }).findAll((e) => e.tag === "header")[0];
+  assert.equal(foeHead.findAll((e) => e.className === "gbar exp").length, 0, "no EXP bar for opponents");
+});
+
+test("stage chart on the field replaces the Stage/Battle rows", () => {
+  const mon = snap.party[0];
+  const battle = { side: "player", slot: 1, hp: { current: 30, max: 35 },
+    stats: { atk: 20, def: 18, spe: 22, spa: 16, spd: 14 }, stages: { atk: 2, def: -1, spe: 0, spa: 0, spd: 0, acc: -1, eva: 0 } };
+  const card = monCard(mon, "#1", { snap, t, own: true, battle, icons: () => null });
+  const labels = card.findAll((e) => e.tag === "tr").map((r) => r.children[0].textContent);
+  assert.ok(!labels.includes("Stage") && !labels.includes("Battle"), "no Stage/Battle rows");
+  const rows = card.findAll((e) => e.className.startsWith("stage-row") && !e.className.includes("status-row"));
+  const text = (r, cls) => r.findAll((e) => e.className === cls)[0].textContent;
+  assert.deepEqual(rows.map((r) => text(r, "stage-label")), ["Atk", "Def", "Spe", "SpA", "SpD", "Acc", "Eva"],
+    "Acc/Eva always shown");
+  assert.equal(rows[0].className, "stage-row up");
+  assert.equal(text(rows[0], "stage-value"), "40");
+  assert.equal(rows[0].findAll((e) => e.className === "stage-mult").length, 0, "no multiplier");
+  assert.equal(rows[0].findAll((e) => e.className === "pip up").length, 2);
+  assert.deepEqual([rows[1].className, text(rows[1], "stage-value")], ["stage-row down", "12"]);
+  assert.equal(rows[1].findAll((e) => e.className === "pip down").length, 1);
+  assert.equal(text(rows[2], "stage-value"), "22");
+  assert.equal(text(rows[5], "stage-value"), "75%", "Acc -1 vs no rival: 75% hit chance");
+  assert.equal(text(rows[6], "stage-value"), "100%");
+  assert.equal(rows[5].className, "stage-row down");
+  // with a rival on the field: Acc = my acc - its eva; Eva = its acc - my eva
+  const rival = { stages: { acc: 1, eva: 1 } };
+  const vs = monCard(mon, "#1", { snap, t, own: true, battle, rival, icons: () => null })
+    .findAll((e) => e.className.startsWith("stage-row") && !e.className.includes("status-row"));
+  assert.equal(text(vs[5], "stage-value"), "60%", "acc -1 vs eva +1 = stage -2");
+  assert.equal(text(vs[6], "stage-value"), "100%", "rival acc +1 vs my eva 0: capped at 100");
+  // the chart sits in the same block as the radar (next to it, or under it)
+  const viz = card.findAll((e) => e.className === "viz battle")[0];
+  assert.ok(viz.findAll((e) => e.tag === "svg")[0].attrs.class.includes("compact"), "compact radar in battle");
+  assert.deepEqual(viz.children.map((e) => e.className), ["radar-wrap", "stages"]);
+  assert.equal(monCard(mon, "#1", { snap, t, own: true, icons: () => null })
+    .findAll((e) => e.className.startsWith("stage-row")).length, 0, "not in battle: no chart");
+});
+
+test("analysis: judgement words colored (ideal = S color, good/strong green, poor/weak yellow, wasted/harmful/not useful red)", () => {
+  const kinds = (card) => card.findAll((e) => e.className.startsWith("an-") && e.className !== "an-header")
+    .map((e) => [e.className, e.textContent]);
+  const card = monCard(snap.party[0], "#1", { snap, t, own: true, icons: () => null });
+  const k = kinds(card);
+  assert.ok(k.some(([c, x]) => c === "an-good" && x === "good"), JSON.stringify(k));
+  assert.ok(k.some(([c, x]) => c === "an-warn" && x === "poor"));
+  assert.ok(k.some(([c, x]) => c === "an-bad" && x === "wasted"));
+  assert.ok(!card.textContent.includes("[["), "no raw marks on screen");
+  // Adamant on a physical attacker: ideal (the color of tier S); Modest: harmful (red)
+  const nat = (id) => kinds(monCard({ ...snap.party[0], natureId: id }, "#1", { snap, t, own: true, icons: () => null }));
+  assert.ok(nat(3).some(([c, x]) => c === "an-best" && x === "ideal"));
+  assert.ok(nat(15).some(([c, x]) => c === "an-bad" && x === "harmful"));
+  // the same colors with another language
+  const it = JSON.parse(readFileSync(new URL("../resources/i18n/it.json", import.meta.url)));
+  const ti = createI18n({ en, it }, "it").t;
+  const ki = kinds(monCard(snap.party[0], "#1", { snap, t: ti, own: true, icons: () => null }));
+  assert.ok(ki.some(([c, x]) => c === "an-good" && x === "buoni") && ki.some(([c, x]) => c === "an-bad" && x === "sprecati"));
+});
+
+test("status badge: under the icon and under the stage chart", () => {
+  const mon = { ...snap.party[0], status: "psn" };
+  const badges = (card) => card.findAll((e) => e.className.startsWith("status ")).map((e) => [e.className, e.textContent]);
+  const head = (card) => card.findAll((e) => e.className === "icon-col")[0];
+  const plainCard = monCard(mon, "#1", { snap, t, own: true, icons: () => null });
+  assert.deepEqual(badges(head(plainCard)), [["status status-psn", "PSN"]], "under the icon");
+  assert.deepEqual(badges(monCard({ ...mon, status: "tox" }, "#1", { snap, t, own: true, icons: () => null })), [["status status-psn", "PSN"]],
+    "bad poison shows as PSN");
+  assert.deepEqual(badges(monCard({ ...mon, status: null }, "#1", { snap, t, own: true, icons: () => null })), [], "healthy: none");
+  assert.deepEqual(badges(monCard({ ...mon, status: null, hp: { current: 0, max: 35 } }, "#1", { snap, t, own: true, icons: () => null })),
+    [["status status-fnt", "FNT"]], "fainted");
+  // on the field the battle copy wins, and the badge is also under the chart
+  const battle = { side: "player", slot: 1, hp: { current: 30, max: 35 }, status: "par", sleepTurns: 0,
+    stats: { atk: 20, def: 18, spe: 22, spa: 16, spd: 14 }, stages: { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 } };
+  const card = monCard(mon, "#1", { snap, t, own: true, battle, icons: () => null });
+  assert.deepEqual(badges(head(card)), [["status status-par", "PAR"]]);
+  const slot = card.findAll((e) => e.className === "status-slot")[0];
+  assert.deepEqual(badges(slot), [["status status-par", "PAR"]], "under the chart, centered on the zero line");
+  const healthy = monCard({ ...mon, status: null }, "#1", { snap, t, own: true, battle: { ...battle, status: null }, icons: () => null });
+  assert.equal(healthy.findAll((e) => e.className === "status-slot").length, 1, "the status row is kept (same chart height)");
+});
+
+test("shiny: a blinking star right after the name", () => {
+  const star = (m) => monCard(m, "#1", { snap, t, own: true, icons: () => null }).findAll((e) => e.className === "shiny");
+  const mon = snap.party[0];
+  // TID 12345 / SID 54321; PID halves chosen so the XOR is 3 (< 8)
+  const otId = (54321 << 16 | 12345) >>> 0;
+  const hi = 0x1234, lo = (12345 ^ 54321 ^ hi ^ 3);
+  const pid = ((hi << 16) | lo) >>> 0;
+  const s = star({ ...mon, pid, otId });
+  assert.equal(s.length, 1);
+  assert.equal(s[0].textContent, "★");
+  const names = monCard({ ...mon, pid, otId }, "#1", { snap, t, own: true, icons: () => null }).findAll((e) => e.className === "name")[0];
+  assert.deepEqual(names.children.slice(1, 3).map((e) => e.className.split(" ")[0]), ["gender", "shiny"],
+    "after the name and its gender sign");
+  assert.equal(star({ ...mon, pid: (pid ^ 8) >>> 0, otId }).length, 0, "XOR 11: not shiny");
+  assert.equal(star({ ...mon, pid, otId, isEgg: true }).length, 0, "eggs: no star");
+});
+
+test("analysis: collapsible, closed unless the shared state is open; the header toggles it", () => {
+  let toggled = 0;
+  const mk = (open) => monCard(snap.party[0], "#1", { snap, t, own: true, icons: () => null,
+    analysisOpen: open, onToggleAnalysis: () => toggled++ }).findAll((e) => e.className.startsWith("analysis"))[0];
+  const closed = mk(false);
+  assert.equal(closed.className, "analysis");
+  const btn = closed.children[0];
+  assert.equal(btn.tag, "button");
+  assert.equal(btn.attrs["aria-expanded"], "false");
+  assert.ok(btn.textContent.startsWith("Analysis (as PIDGEOT") && !btn.textContent.includes("):"), btn.textContent);
+  assert.ok(closed.children[1].textContent.includes("Verdict"), "the body is there (height animated by CSS)");
+  btn.listeners.click[0]();
+  assert.equal(toggled, 1);
+  const open = mk(true);
+  assert.equal(open.className, "analysis open");
+  assert.equal(open.children[0].attrs["aria-expanded"], "true");
+});
+
+test("card tinted with its first type; eggs and unknown species untinted", () => {
+  const card = monCard(snap.party[0], "#1", { snap, t, own: true, icons: () => null });
+  assert.equal(card.className, "card type-normal", "Pidgey: Normal/Flying -> Normal");
+  assert.equal(monCard({ ...snap.party[0], isEgg: true }, "#1", { snap, t, own: true, icons: () => null }).className, "card");
+});
+
+test("header: National Dex number under the icon (status under it), gender right after the name", () => {
+  const card = (m) => monCard(m, "#1", { snap, t, own: true, icons: () => null });
+  const mon = { ...snap.party[0], status: "par" };
+  const col = card(mon).findAll((e) => e.className === "icon-col")[0];
+  assert.deepEqual(col.children.map((e) => e.className.split(" ")[0]), ["icon", "dex", "status"]);
+  assert.equal(col.children[1].textContent, "#016", "Pidgey, as in the game");
+  const name = (m) => card(m).findAll((e) => e.className === "name")[0];
+  // Pidgey's ratio is 127: low byte < 127 = female
+  const female = name({ ...mon, pid: 0x12345600 }).children[1];
+  assert.deepEqual([female.className, female.textContent], ["gender female", "♀"]);
+  const male = name({ ...mon, pid: 0x123456ff }).children[1];
+  assert.deepEqual([male.className, male.textContent], ["gender male", "♂"]);
+  assert.equal(name({ ...mon, isEgg: true }).findAll((e) => e.className.startsWith("gender")).length, 0, "eggs: none");
+  assert.equal(card({ ...mon, isEgg: true }).findAll((e) => e.className === "dex").length, 0, "eggs: no number");
 });

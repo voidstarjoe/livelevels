@@ -32,7 +32,7 @@ test("every key used by the page exists in the default language", () => {
   const used = new Set();
   for (const f of files) {
     const src = readFileSync(new URL(f, import.meta.url), "utf8");
-    for (const m of src.matchAll(/data-i18n(?:-title)?="([\w.-]+)"/g)) used.add(m[1]);
+    for (const m of src.matchAll(/data-i18n(?:-title|-label)?="([\w.-]+)"/g)) used.add(m[1]);
     // t("prefix." + x) prefixes are skipped: those keys are listed below
     for (const m of src.matchAll(/\bt\("([\w.-]+)"/g)) if (!m[1].endsWith(".")) used.add(m[1]);
   }
@@ -46,4 +46,14 @@ test("every key used by the page exists in the default language", () => {
     "evs.physical", "evs.special", "evs.mixed", "evs.defensive"]) used.add(k);
   for (const key of used) assert.ok(key in dicts[DEFAULT_LANG], `missing en key: ${key}`);
   assert.ok(used.size > 20);
+});
+
+test("color marks [[kind:text]] are well formed in every language", () => {
+  for (const lang of LANGUAGES) {
+    for (const [key, text] of Object.entries(dicts[lang])) {
+      const opened = (text.match(/\[\[/g) ?? []).length;
+      const valid = (text.match(/\[\[(best|good|warn|bad):[^\]]*\]\]/g) ?? []).length;
+      assert.equal(opened, valid, `${lang} ${key}: malformed mark in "${text}"`);
+    }
+  }
 });

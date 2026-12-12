@@ -1,5 +1,13 @@
+/* Embedded font (gui/resources/fonts, license in LICENSE-DejaVu.txt): the same
+   on every platform, no dependency on the system's fonts. */
+@font-face { font-family: "ivev mono"; src: url("/fonts/DejaVuSansMono.ttf") format("truetype");
+  font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "ivev mono"; src: url("/fonts/DejaVuSansMono-Bold.ttf") format("truetype");
+  font-weight: 700; font-style: normal; font-display: block; }
+
 :root {
   --bg: #16181d;
+  --card: var(--bg); /* the card has the page color: its type tint sets it apart */
   --panel: #1f232b;
   --text: #e6e8ec;
   --muted: #8a93a3;
@@ -8,20 +16,52 @@
   --warn: #e0a84a;
   --bad: #e5604d;
   --border: #2d323c;
-  font-family: system-ui, sans-serif;
+  font-family: "ivev mono", monospace;
   font-size: 14px;
+  -webkit-text-size-adjust: 100%;
+  color-scheme: dark; /* dark scrollbars and form controls */
+  scrollbar-color: #3a404c transparent;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); }
-header {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem;
-  padding: 0.6rem 1rem; background: var(--panel); border-bottom: 1px solid var(--border);
+[hidden] { display: none !important; }
+/* body = column: top bar, then main filling the rest, so the Party screen can
+   center its card vertically (when it is shorter than the screen) */
+body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; min-height: 100dvh;
+  display: flex; flex-direction: column; }
+/* top bar: app name | connection chip with the ROM name under it */
+#topbar {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
+  gap: 0.8rem; padding: 0.5rem 0.7rem; background: var(--panel); border-bottom: 1px solid var(--border);
 }
+.topbar-right { display: grid; justify-items: end; gap: 0.2rem; min-width: 0; }
+#game { font-size: 0.75rem; text-align: right; }
+
+/* bottom nav bar (phones): Box | Party | Settings, icons only */
+#nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; justify-content: space-around;
+  padding: 0.3rem 0.5rem calc(0.3rem + env(safe-area-inset-bottom)); background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+#nav button {
+  display: grid; place-items: center; flex: 1; max-width: 6rem; min-height: 3rem; padding: 0;
+  border: 0; border-radius: 10px; background: none; color: var(--muted);
+}
+#nav button svg { width: 1.8rem; height: 1.8rem; }
+#nav button[aria-current="page"] { color: var(--accent); background: rgb(106 169 255 / 0.12); }
+.screen { display: grid; gap: 0.6rem; min-width: 0; }
+#screen-settings form { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: end; }
+#screen-settings label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--muted); }
+#info { margin: 0; font-size: 0.85rem; }
 h1 { margin: 0; font-size: 1.2rem; }
 h2 { margin: 0 0 0.5rem; font-size: 1rem; color: var(--accent); }
-main { padding: 1rem; display: grid; gap: 1rem; }
-section, details#raw {
-  background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem 1rem;
+/* bottom padding: room for the nav bar */
+main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column;
+  gap: 0.6rem; }
+#screen-party { flex: 1; align-content: center; }
+
+section {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.5rem;
+  min-width: 0;
 }
 .muted { color: var(--muted); }
 .notice { margin: 0; padding: 0.6rem 1rem; border-radius: 6px; background: #3a2d18; color: var(--warn); }
@@ -29,41 +69,224 @@ section, details#raw {
 .pill.live { background: #173a2a; color: var(--ok); }
 .pill.wait { background: #3a2d18; color: var(--warn); }
 .pill.bad { background: #3d1d19; color: var(--bad); }
-#settings { margin-left: auto; }
-#settings form { display: flex; gap: 0.6rem; align-items: end; margin-top: 0.5rem; }
-#settings label { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
 input, select, button {
-  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 0.3rem 0.5rem;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px;
+  padding: 0.45rem 0.6rem; font: inherit; min-height: 2.2rem;
 }
 #port { width: 6rem; }
 button { cursor: pointer; }
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: 0.25rem 0.6rem; border-bottom: 1px solid var(--border); }
+th, td { text-align: left; padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--border); }
 th { color: var(--muted); font-weight: normal; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-pre { max-height: 50vh; overflow: auto; font-size: 0.8rem; }
 
-/* cards */
-#battle .battle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0.8rem; }
-#battle .side { display: grid; gap: 0.8rem; align-content: start; }
-#party, #opponent { display: grid; gap: 0.8rem; }
-.card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.8rem; }
+/* cards: one column on small screens, a grid on wider ones */
+#opponent { display: grid; gap: 0.6rem; align-content: start; }
+/* the party has no box around it: the cards sit on the page background */
+#party { background: none; border: 0; padding: 0; }
+/* cards in a carousel: phones show one card at a time, swipe left/right
+   (scroll snapping); the cards stay subgrids of the track (aligned sections) */
+.carousel { display: grid; gap: 0.6rem; }
+@media (max-width: 759px) {
+  .carousel {
+    grid-auto-flow: column; grid-auto-columns: 100%; grid-template-rows: repeat(5, auto);
+    overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .carousel::-webkit-scrollbar { display: none; }
+  .carousel > * { scroll-snap-align: center; scroll-snap-stop: always; }
+}
+#battle .battle-grid { display: grid; gap: 0.6rem 0.8rem; }
+.side-title { margin: 0; font-size: 0.85rem; font-weight: normal; color: var(--muted); }
+/* every card has the same 5 sections (header, charts, table, facts, analysis):
+   with subgrid, cards on the same grid row share the row heights, so their
+   sections line up */
+/* a touch of the Pokemon's first type (class type-<name> on the card sets
+   --type): a colored top edge and a light tint fading out under the header */
+.card { background: linear-gradient(180deg, color-mix(in srgb, var(--type, transparent) 16%, transparent) 0,
+    transparent 8rem), var(--card);
+  border: 1px solid var(--border); border-top: 3px solid var(--type, var(--border)); border-radius: 8px; padding: 0.6rem; min-width: 0;
+  display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+.card > h3:only-child { grid-row: 1 / -1; }
+.card > * { align-self: start; } /* a section taller in the next card leaves space below, not inside */
+/* a stage chart without radar (trainer's Pokemon) is centered in the row, like
+   the one next to the radar in the card beside it */
+.card > .viz.stages-only { align-self: stretch; }
 .card h3 { margin: 0 0 0.4rem; font-size: 0.95rem; font-weight: normal; }
-.tag { margin-left: 0.4rem; padding: 0 0.4rem; border-radius: 4px; background: var(--border); font-size: 0.75rem; }
-table.stats { width: auto; }
-table.stats th { text-align: left; padding-right: 0.8rem; }
-table.stats td, table.stats th.num { min-width: 3rem; }
+.tag { margin-left: 0.4rem; padding: 0 0.4rem; border-radius: 4px; background: var(--border); font-size: 0.75rem;
+  font-weight: normal; white-space: nowrap; }
+
+/* card header: icon | names + nature | level; type badges centered under it */
+.card-head { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto auto 1fr;
+  gap: 0 0.7rem; align-items: start;
+  margin-bottom: 1.4rem; }
+/* the icon column spans every header row; a last 1fr row takes its extra
+   height, so the HP and EXP bars stay together */
+.icon-col { grid-row: 1 / span 4; display: grid; justify-items: center; align-content: start; gap: 2px; }
+.icon { display: block; width: 64px; height: 64px; image-rendering: pixelated; }
+.dex { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gender { margin-left: 0.3rem; font-size: 1.15rem; font-weight: 700; line-height: 1; }
+.gender.male { color: #58a8f8; }
+.gender.female { color: #f87890; }
+
+/* status badges, like the in-game ones */
+.status {
+  display: inline-block; min-width: 2.6rem; padding: 0 0.25rem; border-radius: 3px; border: 1px solid rgb(0 0 0 / 0.4);
+  color: #fff; text-align: center; font-size: 0.62rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1.35;
+  text-shadow: 1px 1px 0 rgb(0 0 0 / 0.45);
+}
+.status-psn { background: #a040a0; } .status-par { background: #c8a818; } .status-slp { background: #8c8c8c; }
+.status-brn { background: #e06030; } .status-frz { background: #58a8d8; } .status-fnt { background: #b03030; }
+
+/* card header (cont.) */
+.types { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
+.types .type { width: 4.6rem; }
+.names { padding-top: 0.5rem; min-width: 0; }
+.lvl-col { padding-top: 0.5rem; text-align: right; }
+.name strong { font-size: 1.15rem; letter-spacing: 0.02em; }
+.name { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0; }
+.shiny { display: inline-flex; align-items: center; margin-left: 0.3rem; color: #f8d030; font-size: 1.35rem; line-height: 1; position: relative; top: -0.08em;
+  animation: shiny-blink 1s steps(2, jump-none) infinite; }
+@keyframes shiny-blink { from { opacity: 1; } to { opacity: 0.15; } }
+.nick { margin-left: 0.45rem; font-size: 0.8rem; color: var(--muted); }
+.level { font-weight: 600; white-space: nowrap; }
+.nature { margin-top: 0.25rem; font-size: 0.8rem; color: var(--muted); }
+.nature strong { color: var(--text); }
+.nature strong, .nature-eff { white-space: nowrap; } /* one line; wraps only on very narrow cards */
+
+/* type badges, like the in-game ones */
+.type {
+  display: block; padding: 1px 0; border-radius: 3px; border: 1px solid rgb(0 0 0 / 0.35);
+  background: var(--type, #68a090); color: #fff; text-align: center; text-transform: uppercase;
+  font-size: 0.62rem; font-weight: 700; letter-spacing: 0.04em; line-height: 1.3;
+  text-shadow: 1px 1px 0 rgb(0 0 0 / 0.45);
+}
+.type-normal { --type: #a8a878; } .type-fighting { --type: #c03028; } .type-flying { --type: #a890f0; }
+.type-poison { --type: #a040a0; } .type-ground { --type: #e0c068; } .type-rock { --type: #b8a038; }
+.type-bug { --type: #a8b820; } .type-ghost { --type: #705898; } .type-steel { --type: #b8b8d0; }
+.type-unknown { --type: #68a090; } .type-fire { --type: #f08030; } .type-water { --type: #6890f0; }
+.type-grass { --type: #78c850; } .type-electric { --type: #f8d030; } .type-psychic { --type: #f85888; }
+.type-ice { --type: #98d8d8; } .type-dragon { --type: #7038f8; } .type-dark { --type: #705848; }
+
+/* HP and EXP bars, like the game's: HP green > 1/2, yellow > 1/5, red below */
+.gbar { grid-column: 2 / -1; display: flex; align-items: center; height: 1.15rem; margin-top: 0.3rem;
+  padding: 2px; border-radius: 4px; background: #303840; }
+.gbar.hp { margin-top: 0.4rem; }
+.gbar-label { display: flex; align-items: center; align-self: stretch; width: 1.9rem; padding-left: 0.15rem;
+  font-size: 0.6rem; font-weight: 800; line-height: 1; }
+.gbar.hp .gbar-label { color: #f8b830; }
+.gbar.exp .gbar-label { color: #58b8f8; }
+.gbar-track { position: relative; flex: 1; height: 100%; border-radius: 2px; background: #505860; overflow: hidden; }
+.gbar-fill { height: 100%; }
+.gbar-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end;
+  padding: 0 0.35rem; color: #fff; font-size: 0.72rem; font-weight: 700; line-height: 1; white-space: pre;
+  font-variant-numeric: tabular-nums; text-shadow: 1px 1px 0 rgb(0 0 0 / 0.7); }
+.hp-green { background: #58d080; } .hp-yellow { background: #e8c830; } .hp-red { background: #f85838; }
+.exp-fill { background: #3890e8; }
+
+/* stat stages on the field: label | pips -6..+6 | stat after the stage.
+   Label and value columns have the same width: the zero line is the center. */
+.stages { display: grid; gap: 0.25rem; align-content: center; flex: 1 1 14rem; max-width: 20rem;
+  font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.stage-row { display: grid; grid-template-columns: 2.3rem 1fr 2.3rem; gap: 0.4rem; align-items: center; }
+.stage-label { color: var(--muted); text-align: right; }
+.pips { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.pip { flex: 1; max-width: 0.8rem; height: 0.55rem; border-radius: 2px; background: var(--border); }
+.pip.up { background: var(--ok); } .pip.down { background: var(--bad); }
+.zero { width: 2px; height: 0.9rem; margin: 0 1px; background: var(--muted); }
+.stage-value { font-weight: 600; }
+.stage-row.up .stage-value { color: var(--ok); }
+.stage-row.down .stage-value { color: var(--bad); }
+.status-row { min-height: 1.1rem; margin-top: 0.15rem; }
+.status-slot { display: flex; justify-content: center; }
+
+/* radar + stage chart: side by side when they fit, else stacked */
+.viz { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4rem 1rem;
+  margin-bottom: 1.6rem; }
+/* battle card: compact radar + stage chart always side by side */
+.viz.battle { flex-wrap: nowrap; gap: 0.5rem; }
+/* the text shrinks with the space, down to a lower bound: the radar's text
+   scales with the chart (min width = min text size), the stage chart's with
+   the block's width (container units) */
+.viz.battle { container-type: inline-size; }
+.viz.battle .radar-wrap { flex: 0 1 50%; min-width: 160px; max-width: 240px; }
+.viz.battle .stages { flex: 1 1 0; min-width: 0; font-size: clamp(0.66rem, 3.4cqi, 0.8rem); }
+.viz.battle .stage-row { grid-template-columns: 2.6em 1fr 2.6em; gap: 0.3rem; }
+.radar.compact .label { font-size: 13px; }
+.radar.compact .verdict { font-size: 34px; }
+.viz.battle .iv-total { font-size: clamp(0.66rem, 3.4cqi, 0.8rem); }
+
+/* IV radar chart */
+.radar-wrap { display: grid; justify-items: center; flex: 1 1 15rem; max-width: 290px; }
+.radar { display: block; width: 100%; max-width: 290px; height: auto; }
+.radar .grid { fill: none; stroke: #3a404c; stroke-width: 1; }
+.radar .ring { stroke-dasharray: 3 3; }
+.radar .poly { fill: currentColor; fill-opacity: 0.22; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.radar .poly.none { color: var(--muted); }
+.radar text { fill: currentColor; text-anchor: middle; dominant-baseline: central; }
+.radar .label { font-size: 11px; }
+.radar .verdict { font-size: 30px; font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
+.iv-total { font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+
+/* stats table: compact on small screens; scrolls sideways only as a last resort */
+.table-wrap { overflow-x: auto; margin-bottom: 0.9rem; }
+table.stats { font-size: 0.8rem; }
+table.stats th, table.stats td { padding: 0.2rem 0.25rem; }
+table.stats td:last-child { white-space: nowrap; }
 .mark { color: var(--accent); margin-left: 1px; }
-.exp { display: flex; align-items: center; gap: 0.6rem; margin: 0.5rem 0; font-variant-numeric: tabular-nums; }
-.exp .label { color: var(--muted); width: 3rem; }
-.exp .bar { width: 14rem; height: 0.55rem; background: var(--border); border-radius: 999px; overflow: hidden; }
-.exp .bar > div { height: 100%; background: var(--accent); }
-dl.facts, .analysis dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.8rem; margin: 0.4rem 0; }
+table.stats td.up { color: var(--ok); font-weight: 600; }
+table.stats td.down { color: var(--bad); font-weight: 600; }
+dl.facts, .analysis dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.6rem; margin: 0.4rem 0;
+  font-size: 0.85rem; }
 dl dt { color: var(--muted); }
-dl dd { margin: 0; }
-.analysis { border-top: 1px solid var(--border); margin-top: 0.4rem; padding-top: 0.4rem; }
-.an-header { color: var(--accent); }
-table.list td, table.list th { padding: 0.2rem 0.4rem; }
+dl dd { margin: 0; min-width: 0; }
+.analysis { margin-top: 0.6rem; }
+/* collapsible: the header is the toggle; the body animates its height
+   (grid rows 0fr -> 1fr) */
+.an-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%;
+  min-height: 2.2rem; padding: 0.3rem 0; border: 0; background: none; color: var(--accent);
+  font-size: 0.85rem; text-align: left; cursor: pointer;
+}
+.an-header .chev { flex: none; transition: transform 0.25s ease; }
+.analysis.open .an-header .chev { transform: rotate(90deg); }
+.an-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.25s ease; }
+.analysis.open .an-body { grid-template-rows: 1fr; }
+.an-inner { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .an-body, .an-header .chev { transition: none; } }
+.an-best { color: hsl(280 80% 72%); font-weight: 600; } /* = tier S */
+.an-good { color: var(--ok); font-weight: 600; }
+.an-warn { color: #e8c830; font-weight: 600; }
+.an-bad { color: var(--bad); font-weight: 600; }
+table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
+
+/* wider screens */
+@media (min-width: 600px) {
+  :root { font-size: 15px; }
+  #topbar { padding: 0.6rem 1rem; }
+  main { padding: 1rem 1rem calc(4.5rem + env(safe-area-inset-bottom)); gap: 1rem; }
+  .screen { gap: 1rem; }
+  section { padding: 0.8rem 1rem; }
+  .card { padding: 0.7rem 0.9rem; }
+  table.stats { font-size: 0.85rem; }
+  table.stats th, table.stats td { padding: 0.25rem 0.5rem; }
+}
+@media (min-width: 760px) {
+  /* no bottom bar on desktop: for now the nav sits in the middle of the top
+     bar (the desktop layout is designed later) */
+  #nav { top: 0; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); padding: 0.35rem;
+    background: none; border: 0; gap: 0.3rem; }
+  #nav button { width: 3.4rem; min-height: 2.6rem; }
+  #nav button svg { width: 1.5rem; height: 1.5rem; }
+  main { padding-bottom: 1rem; }
+  #opponent, .carousel { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
+  #opponent > h2, #opponent > p { grid-column: 1 / -1; }
+  #battle .battle-grid { grid-template-columns: 1fr 1fr; }
+  .battle-grid .side-title.player { grid-area: 1 / 1; }
+  .battle-grid .side-title.opponent { grid-area: 1 / 2; }
+  .battle-grid .card.player { grid-column: 1; grid-row: calc(2 + var(--i, 0) * 5) / span 5; }
+  .battle-grid .card.opponent { grid-column: 2; grid-row: calc(2 + var(--i, 0) * 5) / span 5; }
+}
 
 /* IV tiers: A+ green -> E- red, S purple (hue steps of 130/14) */
 .tier { font-weight: 600; }

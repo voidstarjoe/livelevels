@@ -28,6 +28,10 @@ description = "Start the GUI (connects to the backend on 127.0.0.1:8642)"
 dir = "gui"
 run = "npx neu run"
 
+[tasks.gui-web]
+description = "Serve the GUI to a normal browser on http://127.0.0.1:8650 (dev: responsive/mobile view)"
+run = "node tools/serve-gui.mjs"
+
 [tasks.explain]
 description = "Print the latest snapshot (or --seen N) as text, with the GUI's logic"
 run = "node tools/explain.mjs"

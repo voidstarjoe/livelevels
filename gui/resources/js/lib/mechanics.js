@@ -79,6 +79,50 @@ export function applyStage(stat, stage) {
   return Math.floor((stat * num) / den);
 }
 
+// Gen 3 gAccuracyStageRatios, stage -6..+6 (accuracy and evasion)
+const ACC_RATIO = [[33, 100], [36, 100], [43, 100], [50, 100], [60, 100], [75, 100],
+  [1, 1], [133, 100], [166, 100], [2, 1], [233, 100], [133, 50], [3, 1]];
+
+// Multiplier of a stage: kind "stat" (Atk..SpD) or "acc" (accuracy/evasion)
+export function stageMultiplier(stage, kind = "stat") {
+  const [num, den] = (kind === "acc" ? ACC_RATIO : STAGE_RATIO)[Math.max(-6, Math.min(6, stage)) + 6];
+  return num / den;
+}
+
+// Hit chance (%) of a move with the given accuracy: Gen 3 uses the attacker's
+// accuracy stage minus the target's evasion stage (clamped to -6..+6), then
+// rolls 1..100, so the chance never exceeds 100.
+export function hitChance(accStage, evaStage, moveAccuracy = 100) {
+  const [num, den] = ACC_RATIO[Math.max(-6, Math.min(6, accStage - evaStage)) + 6];
+  return Math.min(100, Math.floor((moveAccuracy * num) / den));
+}
+
+// Gen 3 gender from the PID's low byte and the species' ratio: "male" |
+// "female" | null (genderless or unknown)
+export function genderOf(pid, ratio) {
+  if (ratio == null || pid == null || ratio === 255) return null;
+  if (ratio === 0) return "male";
+  if (ratio === 254) return "female";
+  return (pid & 0xff) < ratio ? "female" : "male";
+}
+
+// Gen 3 shiny: (TID ^ SID ^ PID high ^ PID low) < 8, i.e. 1/8192
+export function isShiny(pid, otId) {
+  if (pid == null || otId == null) return false;
+  return ((otId >>> 16) ^ (otId & 0xffff) ^ (pid >>> 16) ^ (pid & 0xffff)) < 8;
+}
+
+// HP bar as the game draws it: 48 pixels; at least 1 pixel while HP > 0;
+// green above half, yellow above 1/5, red below (GetHPBarLevel).
+export const HP_BAR_PIXELS = 48;
+export function hpBar(current, max) {
+  const hp = Math.max(0, Math.min(current, max));
+  let pixels = max > 0 ? Math.floor(hp * HP_BAR_PIXELS / max) : 0;
+  if (pixels === 0 && hp > 0) pixels = 1;
+  const level = hp === max ? "green" : pixels > 24 ? "green" : pixels > 9 ? "yellow" : pixels > 0 ? "red" : "empty";
+  return { pixels, level };
+}
+
 // 16 grades; S only for IV 31 (or a weighted score that rounds to 31)
 export const TIERS = ["E-", "E", "E+", "D-", "D", "D+", "C-", "C", "C+",
   "B-", "B", "B+", "A-", "A", "A+", "S"];

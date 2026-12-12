@@ -1,10 +1,10 @@
-// DOM rendering of the data: one card per Pokemon (stats table, EXP bar,
-// Hidden Power, ability, analysis, EV yield). Simple on purpose: page
-// structure and visuals come later.
-import { STAT_KEYS, STAT_LABELS, natureText, calcStats, hiddenPower, ivTier, applyStage,
-  expProgress } from "./lib/mechanics.js";
+// DOM rendering of the data: one card per Pokemon (header with icon, types,
+// names and nature; IV radar chart; stats table, EXP bar, Hidden Power,
+// ability, analysis, EV yield). Mobile first: see styles.css.
+import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, applyStage,
+  expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
-import { analysisLines, evYieldText } from "./lib/format.js";
+import { analysisLines, evYieldText, markedParts } from "./lib/format.js";
 import { abilityOf, speciesName } from "./lib/model.js";
 
 export function el(tag, attrs = {}, ...children) {
@@ -13,6 +13,17 @@ export function el(tag, attrs = {}, ...children) {
     if (v == null || v === false) continue;
     if (k === "class") e.className = v; else if (k === "style") e.style.cssText = v; else e.setAttribute(k, v);
   }
+  for (const c of children.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+function svg(tag, attrs = {}, ...children) {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
   for (const c of children.flat(Infinity)) {
     if (c == null || c === false) continue;
     e.append(c instanceof Node ? c : document.createTextNode(String(c)));
@@ -30,62 +41,199 @@ function statRow(label, values, { extra = null, marks = null, cellClass = null }
     el("td", { class: "num muted" }, extra ?? ""));
 }
 
-// ctx: { snap, t, own: bool (party), battle: active entry or null, pokerusNote: bool }
+// Type badge, styled like the in-game ones (class type-<name>, see styles.css).
+const typeSlug = (name) => String(name ?? "").toLowerCase().replace(/[^a-z]/g, "") || "unknown";
+export function typeBadge(name) {
+  return el("span", { class: `type type-${typeSlug(name)}` }, name ?? "?");
+}
+
+// Radar axes, clockwise from the top (the order of the later games' training charts).
+export const RADAR_AXES = ["hp", "atk", "def", "spe", "spd", "spa"];
+
+// IV radar chart: 0 at the center, ivMax on the circle, guide rings at the
+// "poor" (10) and "good" (21) thresholds of the analysis. Each vertex has a
+// label (stat, IV, tier) in the tier color; the overall verdict sits in the middle.
+// compact: smaller chart (battle card, next to the stage chart) with bigger
+// text relative to it, so it stays readable when scaled down.
+export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false } = {}) {
+  const [R, LABEL, LINE, box] = compact ? [72, 101, 15, "-124 -126 248 252"] : [80, 110, 12, "-140 -134 280 268"];
+  const at = (i, r) => {
+    const a = (i * 60 - 90) * Math.PI / 180;
+    return [Math.round(r * Math.cos(a) * 10) / 10, Math.round(r * Math.sin(a) * 10) / 10];
+  };
+  const ring = (iv, cls) => svg("circle", { class: cls, cx: 0, cy: 0, r: Math.round(iv / ivMax * R * 10) / 10 });
+  const points = RADAR_AXES.map((k, i) => at(i, Math.max(0, Math.min(ivMax, ivs[k])) / ivMax * R).join(",")).join(" ");
+  return svg("svg", { class: "radar" + (compact ? " compact" : ""), viewBox: box, role: "img" },
+    ring(ivMax, "grid"), ring(21, "grid ring"), ring(10, "grid ring"),
+    RADAR_AXES.map((_, i) => { const [x, y] = at(i, R); return svg("line", { class: "grid", x1: 0, y1: 0, x2: x, y2: y }); }),
+    svg("polygon", { class: "poly " + (verdict ? tierClass(verdict) : "none"), points }),
+    RADAR_AXES.map((k, i) => {
+      const [x, y] = at(i, LABEL);
+      const tier = ivTier(ivs[k]);
+      return svg("text", { class: "label " + tierClass(tier), x, y: y - LINE },
+        [STAT_LABELS[k], ivs[k], tier].map((line, j) => svg("tspan", { x, dy: j ? LINE : 0 }, line)));
+    }),
+    verdict ? svg("text", { class: "verdict " + tierClass(verdict), x: 0, y: 0 }, verdict) : null);
+}
+
+// A bar styled like the game's HP/EXP bars: colored label, track, fill, and
+// the numbers written inside the bar (white).
+function gameBar(kind, label, fraction, fillClass, text) {
+  return el("div", { class: `gbar ${kind}` }, el("span", { class: "gbar-label" }, label),
+    el("div", { class: "gbar-track" },
+      el("div", { class: `gbar-fill ${fillClass}`, style: `width:${(fraction * 100).toFixed(2)}%` }),
+      el("span", { class: "gbar-text" }, text)));
+}
+
+// HP bar like the game's: 48 pixels, green/yellow/red; "cur/max" inside.
+export function hpBlock(hp) {
+  const bar = hpBar(hp.current, hp.max);
+  return gameBar("hp", "HP", bar.pixels / HP_BAR_PIXELS, `hp-${bar.level}`, `${hp.current}/${hp.max}`);
+}
+
+// EXP bar: progress within the level; "done/need" inside ("MAX" at the cap).
+export function expBlock(exp, t) {
+  const p = expProgress(exp);
+  return gameBar("exp", t("fact.exp"), p ? p.fraction : 1, "exp-fill",
+    p ? `${p.done}/${p.need}` : t("fact.expMax"));
+}
+
+// Status badge like the game's (PSN, PAR, SLP, BRN, FRZ; FNT at 0 HP). Bad
+// poison shows as PSN, as in Gen 3. null when healthy.
+const STATUS_LABEL = { slp: "SLP", psn: "PSN", tox: "PSN", brn: "BRN", frz: "FRZ", par: "PAR" };
+export function statusBadge(status, hp) {
+  const label = hp?.current === 0 ? "FNT" : STATUS_LABEL[status];
+  return label ? el("span", { class: `status status-${label.toLowerCase()}` }, label) : null;
+}
+
+// Stat stages of a Pokemon on the field: per stat 6 pips each side of zero
+// (red = down, green = up) and the stat after the stage multiplier. Acc/Eva:
+// the pips are this Pokemon's stages, the value is a hit chance against the
+// rival on the field (100%-accuracy move, at most 100%): Acc = this Pokemon hitting the
+// rival, Eva = the rival hitting this Pokemon (rival stages 0 if unknown, e.g.
+// doubles). Last row: the status badge, centered on the zero line. Every chart
+// has the same rows, so two charts centered in the same grid row line up.
+export function stageChart(b, t, rival = null, statusEl = null) {
+  const row = (label, stage, value, good = stage > 0) => {
+    const pips = [];
+    for (let i = -6; i <= 6; i++) {
+      if (i === 0) { pips.push(el("span", { class: "zero" })); continue; }
+      const on = i < 0 ? stage <= i : stage >= i;
+      pips.push(el("span", { class: "pip" + (on ? (i < 0 ? " down" : " up") : "") }));
+    }
+    const dir = stage === 0 ? "" : good ? " up" : " down";
+    return el("div", { class: "stage-row" + dir },
+      el("span", { class: "stage-label" }, label),
+      el("span", { class: "pips" }, pips),
+      el("span", { class: "stage-value" }, value ?? ""));
+  };
+  const acc = b.stages.acc ?? 0, eva = b.stages.eva ?? 0;
+  const rAcc = rival?.stages.acc ?? 0, rEva = rival?.stages.eva ?? 0;
+  return el("div", { class: "stages" },
+    STAT_KEYS.slice(1).map((k) => row(STAT_LABELS[k], b.stages[k] ?? 0, applyStage(b.stats[k], b.stages[k] ?? 0))),
+    row(t("acc"), acc, `${hitChance(acc, rEva)}%`),
+    row(t("eva"), eva, `${hitChance(rAcc, eva)}%`),
+    el("div", { class: "stage-row status-row" }, el("span"), el("span", { class: "status-slot" }, statusEl), el("span")));
+}
+
+// ♂ / ♀ after the name, colored as in the game
+const genderMark = (g) => (g ? el("span", { class: "gender " + g, title: g }, g === "male" ? "♂" : "♀") : null);
+
+// Card header: icon with the National Dex number and the status under it | species name (nickname small, if different) with the
+// type badges under it | level with the nature under it ("Name (+X -Y)"); then the HP bar and
+// (own Pokemon) the EXP bar.
+function cardHeader(mon, ctx) {
+  const { snap, t } = ctx;
+  const sp = snap.catalog.species[String(mon.speciesId)];
+  const name = speciesName(snap, mon.speciesId);
+  const url = ctx.icons?.(mon.isEgg ? "egg" : mon.speciesId) ?? null;
+  const hp = ctx.battle?.hp ?? mon.hp ?? null; // on the field: the battle's live HP
+  const tags = [mon.isEgg && t("tag.egg"), mon.pokerus?.daysLeft > 0 && t("tag.pokerus"),
+    mon.pokerus?.strain > 0 && mon.pokerus?.daysLeft === 0 && t("tag.pokerusCured")].filter(Boolean);
+  const eff = natureEffect(mon.natureId);
+  return el("header", { class: "card-head" },
+    el("div", { class: "icon-col" },
+      url ? el("img", { class: "icon", src: url, alt: "" }) : el("span", { class: "icon" }),
+      !mon.isEgg && sp?.nationalDex ? el("span", { class: "dex" }, "#" + String(sp.nationalDex).padStart(3, "0")) : null,
+      mon.isEgg ? null : statusBadge(ctx.battle?.status ?? mon.status, hp)),
+    el("div", { class: "names" },
+      el("div", { class: "name" }, el("strong", {}, name),
+        genderMark(mon.isEgg ? null : genderOf(mon.pid, sp?.genderRatio)),
+        !mon.isEgg && isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null,
+        mon.nickname && mon.nickname !== name ? el("span", { class: "nick" }, mon.nickname) : null,
+        tags.map((x) => el("span", { class: "tag" }, x))),
+      !mon.isEgg && sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(snap.catalog.types[id]))) : null),
+    el("div", { class: "lvl-col" },
+      mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : null,
+      el("div", { class: "nature" }, el("strong", {}, NATURES[mon.natureId]),
+        eff ? [" ", el("span", { class: "nature-eff" }, `(+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`)] : null)),
+    hp && !mon.isEgg ? hpBlock(hp) : null,
+    ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t) : null);
+}
+
+// Analysis text with its judgement words colored (an-good / an-warn / an-bad).
+const colored = (text) => markedParts(text).map((p) => (p.kind ? el("span", { class: "an-" + p.kind }, p.text) : p.text));
+
+// One card per Pokemon. Always the same five sections in the same order
+// (header, charts, table, facts, analysis; an empty slot when a section is
+// missing), so that cards side by side (CSS subgrid, see styles.css) show
+// each section at the same height.
+// ctx: { snap, t, own: bool (party), battle: active entry or null (on the field),
+//        rival: the opposing active entry (singles; for the hit chances),
+//        trainer: bool (opponent of a trainer battle), pokerusNote: bool,
+//        icons: (id) => image URL or null, analysisOpen: bool, onToggleAnalysis() }
+// Opponents: only the Stats row in the table; in trainer battles also no IV
+// radar and no analysis (the stage chart stays).
+export const CARD_SECTIONS = 5;
 export function monCard(mon, label, ctx) {
   const { snap, t } = ctx;
   const catalog = snap.catalog;
   if (mon.invalid) return el("article", { class: "card" }, el("h3", {}, `${label}: ${t("mon.invalid")}`));
   const sp = catalog.species[String(mon.speciesId)];
   const rules = snap.game?.rules;
+  const foeOfTrainer = !ctx.own && ctx.trainer;
+  const result = foeOfTrainer ? null : analyze(mon, catalog, rules);
+  const empty = () => el("div", { class: "slot-empty" });
 
-  const tags = [mon.isEgg && t("tag.egg"), mon.pokerus?.daysLeft > 0 && t("tag.pokerus"),
-    mon.pokerus?.strain > 0 && mon.pokerus?.daysLeft === 0 && t("tag.pokerusCured")].filter(Boolean);
-  const title = el("h3", {}, `${label}: `, el("strong", {}, mon.nickname),
-    mon.level != null ? ` Lv.${mon.level}` : "", " — ", natureText(mon.natureId),
-    mon.nickname !== speciesName(snap, mon.speciesId) ? el("span", { class: "muted" }, ` (${speciesName(snap, mon.speciesId)})`) : null,
-    tags.map((x) => el("span", { class: "tag" }, x)));
+  // charts: IV radar (not for a trainer's Pokemon); on the field a compact
+  // radar with the stage chart at its right
+  const ivMax = rules?.ivMax ?? 31;
+  const radar = foeOfTrainer ? null : el("div", { class: "radar-wrap" },
+    ivRadar(mon.ivs, { ivMax, verdict: result?.verdict.tier ?? null, compact: !!ctx.battle }),
+    el("div", { class: "iv-total" }, `${t("row.iv")} ${sum(mon.ivs)} / ${6 * ivMax}`));
+  const stages = ctx.battle
+    ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
+  const viz = radar || stages
+    ? el("div", { class: "viz" + (radar && stages ? " battle" : stages ? " stages-only" : "") }, radar, stages) : empty();
 
-  // stats table
+  // stats table: own Pokemon EV / Stats / Pending / Lv.N+1, opponents Stats only
   const rows = [
     el("tr", {}, el("th", {}), STAT_KEYS.map((k) => el("th", { class: "num" }, STAT_LABELS[k])),
       el("th", { class: "num" }, t("row.total"))),
-    statRow(t("row.iv"), mon.ivs, { extra: sum(mon.ivs) }),
-    statRow(t("row.tier"), Object.fromEntries(STAT_KEYS.map((k) => [k, ivTier(mon.ivs[k])])),
-      { cellClass: (k, v) => "num " + tierClass(v) }),
-    statRow(t("row.ev"), mon.evs, { extra: `${sum(mon.evs)} /${rules?.evCapTotal ?? 510}` }),
   ];
-  if (mon.stats) rows.push(statRow(t("row.stats"), mon.stats));
-  const b = ctx.battle;
-  if (b && sp) {
-    const stage = { hp: "" }, eff = { hp: b.hp.current }, marks = {};
-    for (const k of STAT_KEYS.slice(1)) {
-      const st = b.stages[k] ?? 0;
-      stage[k] = st === 0 ? "0" : (st > 0 ? "+" : "") + st;
-      eff[k] = applyStage(b.stats[k], st);
-      marks[k] = st > 0 ? "+" : st < 0 ? "-" : "";
-    }
-    const accEva = (b.stages.acc || b.stages.eva)
-      ? `${t("acc")} ${b.stages.acc > 0 ? "+" : ""}${b.stages.acc}  ${t("eva")} ${b.stages.eva > 0 ? "+" : ""}${b.stages.eva}` : "";
-    rows.push(statRow(t("row.stage"), stage, { extra: accEva }));
-    rows.push(statRow(t("row.battle"), eff, { extra: t("note.battle"), marks }));
+  if (ctx.own) {
+    rows.push(statRow(t("row.ev"), Object.fromEntries(STAT_KEYS.map((k) => [k, mon.evs[k] > 0 ? mon.evs[k] : ""])),
+      { extra: `${sum(mon.evs)} /${rules?.evCapTotal ?? 510}` }));
   }
-  let expBlock = null;
+  if (mon.stats) rows.push(statRow(t("row.stats"), mon.stats));
   if (ctx.own && mon.stats && sp && !mon.isEgg) {
     const next = calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level, mon.natureId, rules);
-    const marks = Object.fromEntries(STAT_KEYS.map((k) => [k, next[k] > mon.stats[k] ? "+" : next[k] < mon.stats[k] ? "-" : ""]));
-    const changed = STAT_KEYS.some((k) => marks[k]);
-    rows.push(statRow(t("row.next"), next, { marks, extra: changed ? t("note.changes") : t("note.upToDate") }));
+    // only what the next recalculation adds: "+N" in green ("-N" in red: EV-lowering
+    // berries), nothing where the stat doesn't change
+    const delta = Object.fromEntries(STAT_KEYS.map((k) => {
+      const d = next[k] - mon.stats[k];
+      return [k, d > 0 ? `+${d}` : d < 0 ? `${d}` : ""];
+    }));
+    rows.push(statRow(t("row.pending"), delta, { cellClass: (k, v) =>
+      "num" + (v.startsWith("+") ? " up" : v.startsWith("-") ? " down" : "") }));
     const maxLevel = rules?.maxLevel ?? 100;
     if (mon.level < maxLevel) {
       rows.push(statRow(t("row.nextLevel", { level: mon.level + 1 }),
         calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level + 1, mon.natureId, rules)));
     }
-    const p = expProgress(mon.exp);
-    expBlock = el("div", { class: "exp" }, el("span", { class: "label" }, t("fact.exp")),
-      el("div", { class: "bar" }, el("div", { style: `width:${p ? (p.fraction * 100).toFixed(1) : 100}%` })),
-      p ? `${Math.floor(p.fraction * 100)}%  ${t("fact.expCounter", { done: p.done, need: p.need, level: mon.level + 1 })}`
-        : t("fact.expMax"));
   }
+  const table = rows.length > 1
+    ? el("div", { class: "table-wrap" }, el("table", { class: "stats" }, el("tbody", {}, rows))) : empty();
 
   const hp = hiddenPower(mon.ivs);
   const ability = abilityOf(catalog, mon);
@@ -95,14 +243,24 @@ export function monCard(mon, label, ctx) {
     !ctx.own && sp ? [el("dt", {}, t("fact.yield")), el("dd", {}, evYieldText(sp.evYield, t),
       ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted" }, ` (${t("fact.yieldPokerus")})`) : null)] : null);
 
-  const lines = analysisLines(analyze(mon, catalog, rules), t, catalog.types);
-  const analysis = lines ? el("div", { class: "analysis" },
-    el("div", { class: "an-header" }, lines[0].text),
-    el("dl", {}, lines.slice(1).map((l) => [el("dt", {}, l.label),
-      el("dd", {}, l.tier ? [el("span", { class: tierClass(l.tier) }, l.tier), l.text.slice(l.tier.length)] : l.text)]))) : null;
+  const lines = analysisLines(result, t, catalog.types);
+  // collapsible: the header line is the toggle (closed by default; one shared
+  // state for every card, see main.js), the body opens with an animation
+  const open = !!ctx.analysisOpen;
+  const analysis = lines ? el("div", { class: "analysis" + (open ? " open" : "") },
+    el("button", { type: "button", class: "an-header", "aria-expanded": String(open) },
+      el("span", {}, lines[0].text.replace(/:$/, "")), el("span", { class: "chev", "aria-hidden": "true" }, "▸")),
+    el("div", { class: "an-body" }, el("div", { class: "an-inner" },
+      el("dl", {}, lines.slice(1).map((l) => [el("dt", {}, l.label),
+        el("dd", {}, l.tier ? [el("span", { class: tierClass(l.tier) }, l.tier), colored(l.text.slice(l.tier.length))]
+          : colored(l.text))])))))
+    : empty();
+  if (lines) analysis.children[0].addEventListener("click", () => ctx.onToggleAnalysis?.());
 
-  return el("article", { class: "card" }, title, el("table", { class: "stats" }, el("tbody", {}, rows)),
-    expBlock, facts, analysis);
+  // first type as a class: the card's tint (styles.css)
+  const firstType = !mon.isEgg && sp ? catalog.types[sp.types[0]] : null;
+  const typeClass = firstType ? ` type-${typeSlug(firstType)}` : "";
+  return el("article", { class: "card" + typeClass }, cardHeader(mon, ctx), viz, table, facts, analysis);
 }
 
 // compact table (PC box)
@@ -121,5 +279,5 @@ export function boxTable(snap, mons, t) {
       el("td", { class: "num" }, sum(m.ivs)), el("td", { class: "num" }, sum(m.evs)),
       el("td", {}, `${snap.catalog.types[hp.typeId]} ${hp.power}`));
   });
-  return el("table", { class: "list" }, el("thead", {}, head), el("tbody", {}, rows));
+  return el("table", { class: "list" }, el("thead", {}, head), el("tbody", {}, rows.filter(Boolean)));
 }

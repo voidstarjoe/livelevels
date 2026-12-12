@@ -105,5 +105,7 @@
   "nav.settings": "Settings",
   "settings.about": "Connection",
   "section.opponent": "Opponent",
-  "section.lastBattle": "Opponent (last battle)"
+  "section.lastBattle": "Opponent (last battle)",
+  "nav.toOpponent": "Go to the opponent",
+  "nav.toYours": "Go to your Pokémon"
 }

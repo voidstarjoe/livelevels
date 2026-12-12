@@ -155,7 +155,8 @@ function cardHeader(mon, ctx) {
     el("div", { class: "icon-col" },
       url ? el("img", { class: "icon", src: url, alt: "" }) : el("span", { class: "icon" }),
       !mon.isEgg && sp?.nationalDex ? el("span", { class: "dex" }, "#" + String(sp.nationalDex).padStart(3, "0")) : null,
-      mon.isEgg ? null : statusBadge(ctx.battle?.status ?? mon.status, hp)),
+      // on the field the battle copy is the truth (null there = healthy)
+      mon.isEgg ? null : statusBadge(ctx.battle ? ctx.battle.status : mon.status, hp)),
     el("div", { class: "names" },
       el("div", { class: "name" }, el("strong", {}, name),
         genderMark(mon.isEgg ? null : genderOf(mon.pid, sp?.genderRatio)),
@@ -181,7 +182,8 @@ const colored = (text) => markedParts(text).map((p) => (p.kind ? el("span", { cl
 // ctx: { snap, t, own: bool (party), battle: active entry or null (on the field),
 //        rival: the opposing active entry (singles; for the hit chances),
 //        trainer: bool (opponent of a trainer battle), pokerusNote: bool,
-//        icons: (id) => image URL or null, analysisOpen: bool, onToggleAnalysis() }
+//        icons: (id) => image URL or null, analysisGroup: "own"|"wild",
+//        analysisOpen: bool (that group's state), onToggleAnalysis() }
 // Opponents: only the Stats row in the table; in trainer battles also no IV
 // radar and no analysis (the stage chart stays).
 export const CARD_SECTIONS = 5;
@@ -252,7 +254,7 @@ export function monCard(mon, label, ctx) {
   // collapsible: the header line is the toggle (closed by default; one shared
   // state for every card, see main.js), the body opens with an animation
   const open = !!ctx.analysisOpen;
-  const analysis = lines ? el("div", { class: "analysis" + (open ? " open" : "") },
+  const analysis = lines ? el("div", { class: "analysis" + (open ? " open" : ""), "data-group": ctx.analysisGroup ?? null },
     el("button", { type: "button", class: "an-header", "aria-expanded": String(open) },
       el("span", {}, lines[0].text.replace(/:$/, "")), el("span", { class: "chev", "aria-hidden": "true" }, "▸")),
     el("div", { class: "an-body" }, el("div", { class: "an-inner" },
@@ -265,7 +267,10 @@ export function monCard(mon, label, ctx) {
   // first type as a class: the card's tint (styles.css)
   const firstType = !mon.isEgg && sp ? catalog.types[sp.types[0]] : null;
   const typeClass = firstType ? ` type-${typeSlug(firstType)}` : "";
-  return el("article", { class: "card" + typeClass }, cardHeader(mon, ctx), viz, table, facts, analysis);
+  // fainted (0 HP; on the field the battle's HP): drawn in grey, with FNT
+  const hpNow = ctx.battle?.hp ?? mon.hp;
+  const fainted = !mon.isEgg && hpNow?.current === 0 ? " fainted" : "";
+  return el("article", { class: "card" + typeClass + fainted }, cardHeader(mon, ctx), viz, table, facts, analysis);
 }
 
 // compact table (PC box)

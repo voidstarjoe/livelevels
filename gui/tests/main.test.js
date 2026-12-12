@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { installFakeDom, FakeElement } from "./fakedom.js";
 
-const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "battle", "party",
-  "opponent", "box", "nav", "screen-box", "screen-party", "screen-settings"];
+const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
+  "box", "nav", "screen-box", "screen-party", "screen-settings"];
 const dom = installFakeDom(IDS);
 // the nav buttons (index.html): one per screen
 for (const name of ["box", "party", "settings"]) {
@@ -66,7 +66,7 @@ test("a snapshot draws the page", () => {
   assert.ok(dom.party.textContent.includes("PIDGEY") && dom.party.textContent.includes("Verdict"));
   assert.ok(dom.info.textContent.includes("frlgplus"), "backend/version/updated: in Settings");
   assert.equal(dom.game.textContent, snap.game.name, "ROM name under the connection chip");
-  assert.equal(dom.battle.hidden, true, "no battle in the example");
+  assert.equal(dom.rows.hidden, true, "no battle in the example");
   assert.equal(dom["screen-party"].className, "screen fill", "out of battle: the card fills the screen");
   assert.ok(iconRequests.includes(`http://127.0.0.1:8642/icon/${snap.party[0].speciesId}`), "icons requested");
 });
@@ -80,15 +80,41 @@ test("a battle snapshot draws the battle cards", () => {
         stats: { atk: 13, def: 11, spe: 16, spa: 8, spd: 11 }, stages: { atk: 0, def: -2, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 } },
     ] } };
   source.handlers.snapshot({ data: JSON.stringify(battle) });
-  const text = dom.battle.textContent;
-  assert.equal(dom.battle.hidden, false);
-  assert.equal(dom["screen-party"].className, "screen", "in battle: no fill");
-  assert.ok(text.includes("Yours") && text.includes("Foe"), text.slice(0, 200));
-  const grid = dom.battle.children[1];
-  assert.deepEqual(grid.children.map((c) => c.className.replace(/ type-\w+/, "")),
-    ["side-title player", "card player", "side-title opponent", "card opponent"],
-    "titles and cards are direct children of one grid (aligned sections)");
-  assert.equal(grid.children[3].findAll((e) => e.className.startsWith("stage-row")).length > 0, true, "foe stage chart");
+  assert.equal(dom.rows.hidden, false);
+  assert.equal(dom.party.hidden, true, "in battle the two rows replace the party carousel");
+  assert.equal(dom["screen-party"].className, "screen battle");
+  const [own, foe] = dom.rows.children;
+  assert.deepEqual([own.className, foe.className], ["row own", "row foe"]);
+  const ownSlides = own.children[0].children, foeSlides = foe.children[0].children;
+  assert.equal(ownSlides.length, snap.party.length, "the whole party, in party order");
+  assert.deepEqual(ownSlides.map((s) => s.className), snap.party.map((m) => (m.slot === 1 ? "slide active" : "slide")),
+    "the Pokemon on the field are marked");
+  assert.ok(ownSlides.every((s) => s.children[1]?.className === "row-hint down"), "an arrow down under every own card");
+  assert.ok(foeSlides.every((s) => s.children[1]?.className === "row-hint up"), "an arrow up on every opponent card");
+  // analysis: the wild opponent's is open, yours closed; separate states
+  const an = (slides) => slides[0].findAll((e) => (e.className ?? "").startsWith("analysis"))[0];
+  assert.equal(an(foeSlides).className, "analysis open");
+  assert.equal(an(foeSlides).attrs["data-group"], "wild");
+  assert.equal(an(ownSlides).className, "analysis");
+  assert.equal(an(ownSlides).attrs["data-group"], "own");
+  // closing the wild one's doesn't touch yours (and vice versa)
+  an(foeSlides).children[0].listeners.click[0]();
+  source.handlers.snapshot({ data: JSON.stringify({ ...battle, seq: 45 }) });
+  const rowsNow = dom.rows.children;
+  assert.equal(an(rowsNow[1].children[0].children).className, "analysis", "wild: closed now");
+  assert.equal(an(rowsNow[0].children[0].children).className, "analysis", "yours: still closed");
+  an(rowsNow[0].children[0].children).children[0].listeners.click[0]();
+  source.handlers.snapshot({ data: JSON.stringify({ ...battle, seq: 46 }) });
+  assert.equal(an(dom.rows.children[0].children[0].children).className, "analysis open", "yours: open");
+  assert.equal(an(dom.rows.children[1].children[0].children).className, "analysis", "wild: still closed");
+  an(dom.rows.children[0].children[0].children).children[0].listeners.click[0](); // back to closed
+  assert.deepEqual(foeSlides.map((s) => s.className), ["slide active"]);
+  assert.ok(foeSlides[0].findAll((e) => e.className.startsWith("stage-row")).length > 0, "foe stage chart");
+  // a fainted opponent is greyed out
+  const ko = { ...battle, seq: 44, opponent: { lastBattle: false, party: [snap.party[1], { ...snap.party[0], slot: 1, hp: { current: 0, max: 35 } }] } };
+  source.handlers.snapshot({ data: JSON.stringify(ko) });
+  assert.ok(dom.rows.children[1].children[0].children[1].children[0].className.includes("fainted"));
+  assert.equal(dom.rows.children[0], own, "rows kept across snapshots");
 });
 
 test("party carousel: the scrolling track is kept across snapshots (scroll position survives)", () => {
@@ -112,10 +138,10 @@ test("nav: switches screens; a new snapshot doesn't move away", () => {
   assert.equal(dom["screen-party"].hidden, false);
 });
 
-test("no 'last battle' box: the opponent section shows only during a battle", () => {
+test("no 'last battle' box: the opponent's row shows only during a battle", () => {
   source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 100, battle: null,
     opponent: { lastBattle: true, party: [snap.party[1]] } }) });
-  assert.equal(dom.opponent.hidden, true);
+  assert.equal(dom.rows.hidden, true);
 });
 
 test("backend gone: retrying state", () => {

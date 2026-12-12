@@ -271,6 +271,8 @@ test("status badge: under the icon and under the stage chart", () => {
   assert.deepEqual(badges(head(card)), [["status status-par", "PAR"]]);
   const slot = card.findAll((e) => e.className === "status-slot")[0];
   assert.deepEqual(badges(slot), [["status status-par", "PAR"]], "under the chart, centered on the zero line");
+  const cured = monCard(mon, "#1", { snap, t, own: true, battle: { ...battle, status: null }, icons: () => null });
+  assert.deepEqual(badges(cured), [], "on the field the battle copy wins, also when it says healthy");
   const healthy = monCard({ ...mon, status: null }, "#1", { snap, t, own: true, battle: { ...battle, status: null }, icons: () => null });
   assert.equal(healthy.findAll((e) => e.className === "status-slot").length, 1, "the status row is kept (same chart height)");
 });

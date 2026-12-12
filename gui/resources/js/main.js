@@ -12,16 +12,20 @@ const $ = (id) => document.getElementById(id);
 let i18n, settings, connection, lastSnap = null, connState = "connecting";
 const SCREENS = ["box", "party", "settings"];
 let screen = "party";
-// Analysis sections: closed at start; opening/closing one does it on every card
-// (also the ones swiped to later). Toggled in place so the CSS animation runs.
-let analysisOpen = false;
-function toggleAnalysis() {
-  analysisOpen = !analysisOpen;
-  for (const a of document.querySelectorAll(".analysis")) {
-    a.classList.toggle("open", analysisOpen);
-    a.querySelector(".an-header")?.setAttribute("aria-expanded", String(analysisOpen));
+// Analysis sections, one open/closed state per group: "own" (your Pokemon,
+// closed at start) and "wild" (the wild Pokemon you are fighting: open at the
+// start of every battle). Opening/closing one card does it on every card of
+// its group (also the ones swiped to later). Toggled in place so the CSS
+// animation runs.
+const analysisOpen = { own: false, wild: true };
+function toggleAnalysis(group) {
+  analysisOpen[group] = !analysisOpen[group];
+  for (const a of document.querySelectorAll(`.analysis[data-group="${group}"]`)) {
+    a.classList.toggle("open", analysisOpen[group]);
+    a.querySelector(".an-header")?.setAttribute("aria-expanded", String(analysisOpen[group]));
   }
 }
+let wasInBattle = false;
 const icons = createIconStore({ base: () => `http://127.0.0.1:${settings.port}`, onLoad: () => render() });
 
 async function loadDicts() {
@@ -68,6 +72,44 @@ function cardSection(id, title, cards) {
   s.hidden = false;
 }
 
+// In battle: two rows of slides (yours, the opponent's), each a carousel. The
+// rows and their tracks are created once (scroll positions survive snapshots);
+// a slide wraps a card, and the Pokemon on the field get a pulsing background.
+const rowsView = {};
+function battleRows(ownSlides, foeSlides) {
+  if (!rowsView.own) {
+    rowsView.own = el("div", { class: "carousel" });
+    rowsView.foe = el("div", { class: "carousel" });
+    $("rows").replaceChildren(el("div", { class: "row own" }, rowsView.own), el("div", { class: "row foe" }, rowsView.foe));
+  }
+  rowsView.own.replaceChildren(...ownSlides);
+  rowsView.foe.replaceChildren(...foeSlides);
+}
+// Under every card of your row a discreet arrow bounces down (the opponent's
+// row is below), above every card of the opponent's row one bounces up;
+// tapping it goes to the other row's Pokemon on the field.
+function slide(card, onField, arrow = null) {
+  const s = el("div", { class: "slide" + (onField ? " active" : "") }, card);
+  if (arrow) {
+    const down = arrow === "down";
+    const b = el("button", { type: "button", class: "row-hint " + arrow,
+      "aria-label": i18n.t(down ? "nav.toOpponent" : "nav.toYours") }, el("span", { class: "chev-line" }));
+    b.addEventListener("click", () => goToRow(down ? "foe" : "own"));
+    s.append(b);
+  }
+  return s;
+}
+
+// Scrolls the rows to "own"/"foe" and that row's carousel to its Pokemon on the field.
+function goToRow(which) {
+  const rows = $("rows"), row = rowsView[which];
+  if (!row) return;
+  const target = which === "own" ? 0 : rows.scrollHeight;
+  rows.scrollTo?.({ top: target, behavior: "smooth" });
+  const on = [...row.children].findIndex((s) => s.className.split(" ").includes("active"));
+  if (on >= 0) row.scrollTo?.({ left: on * row.clientWidth, behavior: "smooth" });
+}
+
 function section(id, title, ...content) {
   const s = $(id);
   s.replaceChildren(el("h2", {}, title), ...content);
@@ -78,7 +120,7 @@ function render() {
   const { t } = i18n;
   showConn();
   const snap = lastSnap;
-  const ids = ["battle", "party", "opponent", "box"];
+  const ids = ["party", "rows", "box"];
   if (!snap || !isCompatible(snap)) {
     for (const id of ids) $(id).hidden = true;
     $("status").hidden = true;
@@ -96,7 +138,7 @@ function render() {
   $("status").hidden = st === "ok";
   if (st !== "ok") {
     $("status").textContent = t("status." + st, { message: snap.status?.message ?? "" });
-    for (const id of ["battle", "party", "opponent", "box"]) $(id).hidden = true;
+    for (const id of ["party", "rows", "box"]) $(id).hidden = true;
   } else {
     const party = snap.party ?? [], foes = snap.opponent?.party ?? [];
     const pokerusNote = party.some((m) => m.pokerus?.daysLeft > 0);
@@ -105,37 +147,31 @@ function render() {
     const activeOf = (side, slot) => active.find((a) => a.side === side && a.slot === slot) ?? null;
     const game = `${snap.game?.code}/${snap.game?.profile}`;
     const iconFor = (id) => icons.get(game, id);
-    const fold = { analysisOpen, onToggleAnalysis: toggleAnalysis };
+    const fold = (group) => ({ analysisGroup: group, analysisOpen: analysisOpen[group],
+      onToggleAnalysis: () => toggleAnalysis(group) });
     const trainer = snap.battle?.kind === "trainer"; // a trainer's Pokemon: no IV radar, no analysis
-    // side + position index: on wide screens CSS puts the i-th card of each side on the same rows
-    const sideCard = (side, i, card) => { card.className += " " + side; card.style.setProperty?.("--i", i); return card; };
+    const inBattle = !!snap.battle; // also while the field isn't set yet (pending)
+    if (inBattle && !wasInBattle) analysisOpen.wild = true; // a new battle: the wild one's analysis opens
+    wasInBattle = inBattle;
+    const ctxFor = (m, own) => {
+      const a = activeOf(own ? "player" : "opponent", m.slot);
+      const rival = a && !b.double ? active.find((x) => x.side !== a.side) ?? null : null;
+      return { snap, t, own, battle: a, rival, trainer: !own && trainer, pokerusNote, icons: iconFor,
+        ...fold(own ? "own" : "wild") };
+    };
 
-    // out of battle the party card fills the screen's height (styles.css: .fill)
-    $("screen-party").className = "screen" + (active.length ? "" : " fill");
-    if (active.length) {
-      const title = [t("section.battle"), t("battle." + b.kind), b.double ? t("battle.double") : null].filter(Boolean).join(" · ");
-      // one grid for both sides (titles + cards as direct children), so the
-      // cards' sections line up across the two columns (subgrid)
-      const items = ["player", "opponent"].flatMap((side) => [
-        el("h3", { class: `side-title ${side}` }, t(side === "player" ? "side.yours" : "side.foe")),
-        ...active.filter((a) => a.side === side).map((a, i) => {
-          const mon = (side === "player" ? party : foes).find((m) => m.slot === a.slot);
-          const rival = b.double ? null : active.find((x) => x.side !== side) ?? null;
-          return mon ? sideCard(side, i, monCard(mon, `#${a.slot}`, { snap, t, own: side === "player", battle: a,
-            rival, trainer, pokerusNote, icons: iconFor, ...fold })) : null;
-        })]);
-      section("battle", title, el("div", { class: "battle-grid" }, items));
-    } else $("battle").hidden = true;
-
-    const bench = party.filter((m) => !activeOf("player", m.slot));
-    cardSection("party", t(active.length ? "section.partyBench" : "section.party"),
-      (bench.length ? bench.map((m) => monCard(m, "#" + m.slot, { snap, t, own: true, pokerusNote, icons: iconFor, ...fold })) : [el("p", { class: "muted" }, t("empty"))]));
-
-    // the opponent's other Pokemon, only during a battle (no "last battle" box)
-    const foeBench = active.length ? foes.filter((m) => !activeOf("opponent", m.slot)) : [];
-    if (foeBench.length) {
-      section("opponent", t("section.opponentBench"), ...foeBench.map((m) => monCard(m, "#" + m.slot, { snap, t, own: false, trainer, pokerusNote, icons: iconFor, ...fold })));
-    } else $("opponent").hidden = true;
+    // out of battle the party card fills the screen's height (styles.css: .fill);
+    // in battle the screen shows the two rows
+    $("screen-party").className = "screen " + (inBattle ? "battle" : "fill");
+    $("rows").hidden = !inBattle;
+    if (inBattle) {
+      $("party").hidden = true;
+      battleRows(party.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, true)), !!activeOf("player", m.slot), "down")),
+        foes.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, false)), !!activeOf("opponent", m.slot), "up")));
+    } else {
+      cardSection("party", t("section.party"),
+        party.length ? party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, true))) : [el("p", { class: "muted" }, t("empty"))]);
+    }
 
     if (snap.box) section("box", t("section.box", { n: snap.box.index + 1 }), boxTable(snap, snap.box.mons, t));
     else $("box").hidden = true;

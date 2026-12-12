@@ -21,9 +21,10 @@
 
     <!-- screens: one visible at a time, chosen with the nav bar -->
     <div id="screen-party" class="screen">
-      <section id="battle" hidden></section>
+      <!-- out of battle: the party carousel; in battle: two rows (yours on top,
+           the opponent's below), switched with a vertical swipe -->
       <section id="party" hidden></section>
-      <section id="opponent" hidden></section>
+      <div id="rows" class="rows" hidden></div>
     </div>
     <div id="screen-box" class="screen" hidden>
       <section id="box" hidden></section>

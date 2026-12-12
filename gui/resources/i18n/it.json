@@ -80,5 +80,7 @@
   "nav.settings": "Impostazioni",
   "settings.about": "Connessione",
   "section.opponent": "Avversario",
-  "section.lastBattle": "Avversario (ultima lotta)"
+  "section.lastBattle": "Avversario (ultima lotta)",
+  "nav.toOpponent": "Vai all'avversario",
+  "nav.toYours": "Vai ai tuoi Pokémon"
 }

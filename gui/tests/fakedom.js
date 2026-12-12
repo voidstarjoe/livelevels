@@ -13,6 +13,8 @@ export class FakeElement extends FakeNode {
       scrollTop: 0, scrollLeft: 0, clientWidth: 100, clientHeight: 100 });
   }
   setAttribute(k, v) { this.attrs[k] = v; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  getAttribute(k) { return this.attrs[k] ?? null; }
   get scrollHeight() { return this.clientHeight * 2; }
   scrollTo({ top, left } = {}) { if (top != null) this.scrollTop = Math.min(top, this.scrollHeight - this.clientHeight); if (left != null) this.scrollLeft = left; }
   append(...nodes) { this.children.push(...nodes); }

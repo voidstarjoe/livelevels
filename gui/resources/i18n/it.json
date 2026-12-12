@@ -82,5 +82,10 @@
   "section.opponent": "Avversario",
   "section.lastBattle": "Avversario (ultima lotta)",
   "nav.toOpponent": "Vai all'avversario",
-  "nav.toYours": "Vai ai tuoi Pokémon"
+  "nav.toYours": "Vai ai tuoi Pokémon",
+  "nav.battle": "Lotta",
+  "battle.waiting": "La lotta sta iniziando…",
+  "battle.yield": "EV yield",
+  "battle.yours": "Tuoi",
+  "battle.opponent": "Avversario"
 }

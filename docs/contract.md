@@ -18,9 +18,12 @@ Principles:
 
 ## Transport
 
-The backend runs an HTTP server on `127.0.0.1` (never on other interfaces). The port is
-configurable on both sides; default **8642** (mGBA backend: `ivev-config.lua` next to
-`ivev.lua`, see `ivev-config.example.lua`).
+The backend runs an HTTP server on `127.0.0.1`; only if the user opts in (`lan = true` in
+`ivev-config.lua`) it listens on every interface, so a GUI page opened on another device
+(a phone) can reach it. The port is configurable on both sides; default **8642**
+(mGBA backend: `ivev-config.lua` next to `ivev.lua`, see `ivev-config.example.lua`).
+The GUI finds the backend on `127.0.0.1`, or, when the page was served over the network,
+on the host the page came from.
 
 | Endpoint | Response |
 |---|---|

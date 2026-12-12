@@ -47,3 +47,22 @@ export function abilityOf(catalog, mon) {
   const a = catalog.abilities?.[String(id)];
   return a ? { id, ...a } : null;
 }
+
+// Testing aid (page URL with ?double): shows a single battle as a double one,
+// each Pokemon on the field twice (positions +2: the partners). Doubles can't
+// be reached at every point of the game. Returns a new snapshot.
+export function forceDouble(snap) {
+  const b = snap?.battle;
+  if (!b || b.double) return snap;
+  const active = b.active ?? [];
+  return { ...snap, battle: { ...b, double: true,
+    active: [...active, ...active.map((a) => ({ ...a, position: a.position + 2 }))] } };
+}
+
+// The Pokemon on the field of one side, in the order they appear in the game
+// (left to right as seen by the player): yours by position (0 = left, 2 =
+// right), the opponent's mirrored (its right, position 3, is on your left).
+export function fieldOrder(active, side) {
+  const list = (active ?? []).filter((a) => a.side === side);
+  return list.sort((x, y) => (side === "player" ? x.position - y.position : y.position - x.position));
+}

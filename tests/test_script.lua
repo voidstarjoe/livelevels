@@ -68,6 +68,7 @@ function listener:accept() return table.remove(pendingClients, 1) end
 socket = { bind = function() return listener end }
 
 IVEV_TEST = false
+IVEV_CONFIG = false -- the developer's own ivev-config.lua must not change the results
 IVEV_LOG_DIR = assert(os.getenv("TMPDIR") or "/tmp")
 for _, f in ipairs({ "ivev-live.json", "ivev-seen.log", "ivev-trace.log" }) do os.remove(IVEV_LOG_DIR .. "/" .. f) end
 

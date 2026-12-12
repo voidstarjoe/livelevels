@@ -7,10 +7,10 @@ import { readFileSync } from "node:fs";
 import { installFakeDom, FakeElement } from "./fakedom.js";
 
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
-  "box", "nav", "screen-box", "screen-party", "screen-settings"];
+  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings"];
 const dom = installFakeDom(IDS);
 // the nav buttons (index.html): one per screen
-for (const name of ["box", "party", "settings"]) {
+for (const name of ["box", "main", "settings"]) {
   const b = new FakeElement("button");
   b.dataset.screen = name;
   dom.nav.append(b);
@@ -134,7 +134,7 @@ test("nav: switches screens; a new snapshot doesn't move away", () => {
   click("settings");
   assert.deepEqual([dom["screen-box"].hidden, dom["screen-party"].hidden, dom["screen-settings"].hidden], [true, true, false]);
   assert.equal(dom.nav.children[2].attrs["aria-current"], "page");
-  click("party");
+  click("main");
   assert.equal(dom["screen-party"].hidden, false);
 });
 

@@ -1,10 +1,18 @@
-// Connection to an ivev backend: Server-Sent Events on http://127.0.0.1:<port>/events.
+// Connection to an ivev backend: Server-Sent Events on http://<host>:<port>/events.
 // EventSource reconnects by itself; we only report the state.
 //   onState(state): "connecting" | "open" | "retrying"
 //   onSnapshot(snapshot object)
 
-export function connect(port, { onState, onSnapshot }) {
-  const url = `http://127.0.0.1:${port}/events`;
+// The backend runs on the PC with mGBA. The Neutralino app runs there too
+// (127.0.0.1); a page served over the network (`mise run gui-lan`, opened on a
+// phone) finds it on the host it was loaded from.
+export function backendBase(port, loc = globalThis.location, app = false) {
+  const host = !app && loc?.protocol?.startsWith("http") && loc.hostname ? loc.hostname : "127.0.0.1";
+  return `http://${host}:${port}`;
+}
+
+export function connect(port, { onState, onSnapshot, base = backendBase(port) }) {
+  const url = `${base}/events`;
   onState("connecting");
   const es = new EventSource(url);
   es.onopen = () => onState("open");

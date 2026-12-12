@@ -32,6 +32,10 @@ run = "npx neu run"
 description = "Serve the GUI to a normal browser on http://127.0.0.1:8650 (dev: responsive/mobile view)"
 run = "node tools/serve-gui.mjs"
 
+[tasks.gui-lan]
+description = "Serve the GUI to phones on the local network (needs lan = true in ivev-config.lua)"
+run = "node tools/serve-gui.mjs --lan"
+
 [tasks.explain]
 description = "Print the latest snapshot (or --seen N) as text, with the GUI's logic"
 run = "node tools/explain.mjs"

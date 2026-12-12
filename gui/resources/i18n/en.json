@@ -109,5 +109,10 @@
   "nav.toOpponent": "Go to the opponent",
   "nav.toYours": "Go to your Pokémon",
   "foe.wild": "WILD",
-  "foe.trainer": "Trainer:"
+  "foe.trainer": "Trainer:",
+  "nav.battle": "Battle",
+  "battle.waiting": "The battle is starting…",
+  "battle.yield": "EV yield",
+  "battle.yours": "Your team",
+  "battle.opponent": "Opponent"
 }

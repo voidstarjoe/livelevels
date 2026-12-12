@@ -1,19 +1,22 @@
-// Battle navigation on the Party screen (main.js), with the fake DOM's fixed
-// 100x100 scrolling viewport: rows.scrollTop 0 = your row, 100 = the
-// opponent's; in a row, slide i is at scrollLeft i * 100.
+// Battle navigation (main.js): the Battle screen and the Party screen's rows,
+// with the fake DOM's fixed 100x100 scrolling viewport: rows.scrollTop 0 =
+// your row, 100 = the opponent's; in a row, slide i is at scrollLeft i * 100.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { installFakeDom, FakeElement } from "./fakedom.js";
 
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
-  "box", "nav", "screen-box", "screen-party", "screen-settings"];
+  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings"];
 const dom = installFakeDom(IDS);
-for (const name of ["box", "party", "settings"]) {
+for (const name of ["box", "main", "settings"]) {
   const b = new FakeElement("button");
   b.dataset.screen = name;
   dom.nav.append(b);
 }
+// the middle button holds both icons (index.html)
+const icon = (cls) => Object.assign(new FakeElement("svg"), { className: cls });
+dom.nav.children[1].append(icon("ico-party"), icon("ico-battle"));
 const navBtn = (name) => dom.nav.children.find((b) => b.dataset.screen === name);
 const click = (name) => navBtn(name).listeners.click[0]();
 
@@ -52,60 +55,89 @@ const rows = () => dom.rows;
 const tracks = () => rows().children.map((r) => r.children[0]);
 const partyTrack = () => dom.party.children[0];
 
+const shown = () => ["box", "party", "battle", "settings"].find((n) => !dom["screen-" + n].hidden);
+const halves = () => dom.battle.children.filter((c) => c.className.startsWith("bhalf"));
+const main = () => navBtn("main");
+// the icon the middle button shows
+const mainIcon = () => main().children.find((c) => c.attrs.hidden === undefined).className;
+const tile = (half, i) => halves()[half].children[i];
+
 source.onopen();
 
-test("battle start on the Party screen: your row keeps the card you were on, then the view jumps to the opponent on the field", () => {
+test("out of battle the middle button is the plain ball: Party", () => {
   send();
+  assert.deepEqual([mainIcon(), main().className], ["ico-party", ""]);
+  click("box");
+  click("main");
+  assert.equal(shown(), "party");
+});
+
+test("battle start on the Party screen: switches to Battle; your row keeps the card you were on", () => {
   partyTrack().scrollLeft = 200; // looking at your 3rd Pokemon
   send({ battle: battle(null) }); // battle flag set, field not known yet
-  assert.equal(rows().hidden, false);
+  assert.equal(shown(), "battle");
+  assert.equal(main().className, "lit");
+  assert.equal(mainIcon(), "ico-party", "on Battle: the (lit) ball, to go to Party");
+  assert.ok(halves()[0].textContent.includes("starting"), "waiting for the field");
   assert.equal(tracks()[0].scrollLeft, 200, "your row starts on the same card");
-  assert.equal(rows().scrollTop, 0, "no jump while the field is unknown");
+  assert.equal(rows().scrollTop, 0);
   send({ battle: battle(1, 2) });
-  assert.equal(rows().scrollTop, 100, "jumped to the opponent's row");
-  assert.equal(tracks()[1].scrollLeft, 100, "on its Pokemon on the field (slot 2 = slide 2)");
-  assert.equal(navBtn("party").className, "lit", "the ball lights up");
+  assert.equal(shown(), "battle");
+  assert.deepEqual(halves().map((h) => h.className), ["bhalf own", "bhalf foe"]);
+  assert.deepEqual(halves().map((h) => h.children.length), [1, 1], "one tile per Pokemon on the field");
+  assert.equal(dom.battle.children[1].className, "bdivider", "a divider between yours and the opponent's");
+  assert.equal(rows().scrollTop, 0, "the Party rows don't jump by themselves");
 });
 
-test("the opponent switches: following the new one only if you were watching the one that left", () => {
-  send({ battle: battle(1, 3) });
-  assert.equal(tracks()[1].scrollLeft, 200, "followed slot 3");
-  tracks()[1].scrollLeft = 0; // now looking at another one
-  send({ battle: battle(1, 2) });
-  assert.equal(tracks()[1].scrollLeft, 0, "not watching the one that left: stays");
+test("a tile opens the full card on the Party screen", () => {
+  tile(1, 0).listeners.click[0]();
+  assert.equal(shown(), "party");
+  assert.equal(rows().scrollTop, 100, "the opponent's row");
+  assert.equal(tracks()[1].scrollLeft, 100, "on its slot 2 (slide 2)");
+  assert.equal(mainIcon(), "ico-battle", "on Party: the swords, to go back to Battle");
+  click("main");
+  assert.equal(shown(), "battle");
+  tile(0, 0).listeners.click[0]();
+  assert.deepEqual([shown(), rows().scrollTop, tracks()[0].scrollLeft], ["party", 0, 0], "your slot 1");
+  click("box");
+  assert.equal(mainIcon(), "ico-battle", "from Box in a battle: to Battle");
+  click("main");
+  assert.equal(shown(), "battle");
 });
 
-test("the Party button in battle: to the nearest Pokemon on the field in the current row", () => {
-  click("party");
-  assert.equal(tracks()[1].scrollLeft, 100, "opponent's row: to its Pokemon on the field");
-  click("party");
-  assert.equal(tracks()[1].scrollLeft, 100, "already there: nothing");
-  rows().scrollTop = 0;
-  tracks()[0].scrollLeft = 300;
-  click("party");
-  assert.equal(tracks()[0].scrollLeft, 0, "your row: to your Pokemon on the field (slot 1)");
-});
-
-test("the battle ends on the opponent's row: the party shows your Pokemon that was on the field", () => {
+test("the opponent switches: the Party rows don't follow", () => {
   rows().scrollTop = 100;
+  tracks()[1].scrollLeft = 100;
+  send({ battle: battle(1, 3) });
+  assert.equal(tracks()[1].scrollLeft, 100);
+});
+
+test("the battle ends on the Battle screen: back to Party, on your Pokemon that was on the field", () => {
+  partyTrack().scrollLeft = 300;
+  send();
+  assert.equal(shown(), "party");
+  assert.equal(rows().hidden, true);
+  assert.deepEqual([main().className, mainIcon()], ["", "ico-party"]);
+  assert.equal(partyTrack().scrollLeft, 0, "slot 1 was on the field");
+  assert.equal(halves().length, 0, "Battle screen emptied");
+});
+
+test("the battle ends on the Party screen, your row: the party shows the card you were on", () => {
+  send({ battle: battle(2, 1) });
+  click("main"); // from Battle to Party
+  rows().scrollTop = 0;
   tracks()[0].scrollLeft = 300;
   send();
-  assert.equal(rows().hidden, true);
-  assert.equal(navBtn("party").className, "", "the ball goes back to normal");
-  assert.equal(partyTrack().scrollLeft, 0, "slot 1 was on the field");
+  assert.equal(shown(), "party");
+  assert.equal(partyTrack().scrollLeft, 300);
 });
 
-test("a battle starting while on Box: no screen change; the first visit to Party lands on the opponent", () => {
+test("a battle starting and ending while on Box: no screen change, only the button lights up", () => {
   click("box");
   send({ battle: battle(2, 1) });
-  assert.equal(dom["screen-box"].hidden, false, "still on Box");
-  rows().scrollTop = 0;
-  click("party");
-  assert.equal(rows().scrollTop, 100, "first visit: the opponent's row");
-  assert.equal(tracks()[1].scrollLeft, 0, "its Pokemon on the field (slot 1)");
-  rows().scrollTop = 0;
-  click("box");
-  click("party");
-  assert.equal(rows().scrollTop, 0, "later visits: no jump");
-  send(); // end
+  assert.equal(shown(), "box");
+  assert.equal(main().className, "lit");
+  send();
+  assert.equal(shown(), "box");
+  assert.equal(main().className, "");
 });

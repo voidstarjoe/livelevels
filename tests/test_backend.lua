@@ -255,6 +255,8 @@ do
 
   assert(server.start(8642), "server starts")
   assert(bound[1] == "127.0.0.1" and bound[2] == 8642, "binds to localhost only")
+  assert(server.start(8642, { lan = true }) and bound[1] == "0.0.0.0", "lan: every interface")
+  assert(server.start(8642, { lan = false }) and bound[1] == "127.0.0.1", "back to localhost")
 
   -- /snapshot before any data: 503
   local early = connect("GET /snapshot HTTP/1.1\r\nHost: x\r\n\r\n")

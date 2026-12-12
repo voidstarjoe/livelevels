@@ -2,7 +2,8 @@
 --   GET /events    Server-Sent Events: the latest snapshot on connect, then one per change
 --   GET /snapshot  the latest snapshot as JSON
 --   anything else: asked to opts.handle(path) (e.g. /icon/<id>), else 404
--- Listens on 127.0.0.1 only. mGBA polls the sockets every frame and fires the
+-- Listens on 127.0.0.1 only, or on every interface with opts.lan (phones on the
+-- local network). mGBA polls the sockets every frame and fires the
 -- "received"/"error" callbacks; sends may be partial, so each client has an
 -- outgoing buffer flushed by tick().
 local server = {}
@@ -115,7 +116,8 @@ local function accept()
 end
 
 -- Returns true, or nil plus an error message.
--- opts: { log = function(msg), onEvents = function(count), handle = function(path) }
+-- opts: { log = function(msg), onEvents = function(count), handle = function(path),
+--         lan = true to listen on every interface instead of 127.0.0.1 only }
 function server.start(port, opts)
   server.stop()
   opts = opts or {}
@@ -123,7 +125,7 @@ function server.start(port, opts)
   S.onEvents = opts.onEvents or S.onEvents
   S.handle = opts.handle or S.handle
   if not socket then return nil, "socket API not available" end
-  local sock, err = socket.bind("127.0.0.1", port)
+  local sock, err = socket.bind(opts.lan and "0.0.0.0" or "127.0.0.1", port)
   if not sock then return nil, err end
   local ok, lerr = sock:listen(8)
   if not ok then sock:close(); return nil, lerr end

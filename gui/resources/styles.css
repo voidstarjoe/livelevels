@@ -48,7 +48,7 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 }
 #nav button svg { width: 1.8rem; height: 1.8rem; }
 #nav button[aria-current="page"] { color: var(--accent); background: rgb(106 169 255 / 0.12); }
-/* in battle the Party button's ball "lights up": red, with a soft pulsing glow */
+/* in battle the middle button "lights up": red, with a soft pulsing glow */
 #nav button.lit { color: #ff5a48; }
 #nav button.lit svg { animation: lit-glow 2s ease-in-out infinite; }
 @keyframes lit-glow {
@@ -216,6 +216,72 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 }
 .status-psn { background: #a040a0; } .status-par { background: #c8a818; } .status-slp { background: #8c8c8c; }
 .status-brn { background: #e06030; } .status-frz { background: #58a8d8; } .status-fnt { background: #b03030; }
+
+/* Battle screen: the Pokemon on the field, yours in the top half, the
+   opponent's in the bottom half (side by side in doubles); it fills the room
+   between the bars and never scrolls. A tile is a button (opens the card). */
+#screen-battle { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+#battle { flex: 1 1 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.3rem; }
+/* yours above, the opponent's below: a thin line with a small label */
+.bdivider { display: flex; align-items: center; gap: 0.6rem; color: var(--muted); font-size: 0.7rem; letter-spacing: 0.04em; }
+.bdivider::before, .bdivider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.bhalf { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem; min-height: 0; }
+.bhalf > p { align-self: center; text-align: center; }
+.btile {
+  display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; overflow: hidden;
+  padding: 0.5rem; text-align: left; font: inherit; color: inherit; cursor: pointer; container-type: inline-size;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--type, transparent) 16%, transparent) 0, transparent 6rem), var(--card);
+  border: 1px solid var(--border); border-top: 3px solid var(--type, var(--border)); border-radius: 8px;
+}
+.btile.fainted { filter: grayscale(1); opacity: 0.55; }
+/* singles: a stripped-down card (header, compact radar + stage chart, EV
+   yield) as tall as its half; the radar shrinks with the room (size
+   container), below ~170px main.js hides it and the IV verdict takes its place */
+#battle .bcard { display: flex; flex-direction: column; min-height: 0; overflow: hidden; grid-row: auto;
+  text-align: left; font: inherit; color: inherit; cursor: pointer; }
+#battle .bcard > * { align-self: stretch; }
+#battle .bcard > .card-head { margin-bottom: 0.6rem; }
+#battle .bcard .stages { gap: 0.15rem; }
+#battle .bcard > .viz { flex: 1 1 0; min-height: 0; margin-bottom: 0; container-type: size; }
+/* a stage chart alone (trainer's Pokemon) never gets squeezed */
+#battle .bcard > .viz.stages-only { flex: 1 0 auto; container-type: normal; }
+#battle .bcard .viz.battle .radar-wrap { flex: 0 1 50%; max-width: 240px; min-width: 0; }
+#battle .bcard .viz .radar { width: auto; max-width: 100%; height: min(244px, 100cqh); }
+#battle .bcard > .facts { margin: 0.4rem 0 0; grid-template-columns: max-content max-content; justify-content: end; }
+.iv-fallback { display: none; }
+.card.no-radar .iv-fallback { display: grid; justify-items: center; flex: 0 1 50%; font-size: 0.85rem; }
+.card.no-radar .iv-fallback .tier { font-size: 2rem; line-height: 1.1; }
+/* narrow tile (doubles): everything stacked; wide tile: the stage chart at the right */
+.bt-body { display: grid; gap: 0.6rem; align-items: center; }
+@container (min-width: 21rem) { .bt-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.8rem; } }
+.bt-info { display: grid; gap: 0.4rem; min-width: 0; }
+/* the name has the whole first row; level and IV verdict at the right of the nature */
+.bt-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 0.45rem; row-gap: 0.1rem;
+  align-items: center; grid-template-areas: "icon name name" "icon nat lvl" "icon nat iv" ". types types"; }
+.bt-head .icon { grid-area: icon; width: 40px; height: 40px; align-self: start; }
+.bt-head .name { grid-area: name; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.bt-head .name strong { font-size: 1rem; }
+.bt-head .level { grid-area: lvl; text-align: right; }
+.bt-head .bt-iv { grid-area: iv; text-align: right; }
+.bt-head .nature { grid-area: nat; margin-top: 0; align-self: start; }
+.bt-head .types { grid-area: types; margin-top: 0.15rem; }
+.bt-iv { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.bt-iv .tier { font-size: 1rem; }
+.btile .gbar { margin-top: 0; }
+.bt-bars { display: grid; gap: 0.3rem; }
+.bt-ratios { display: none; flex-wrap: wrap; gap: 0 0.8rem; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.bt-hp { color: #f8b830; font-weight: 700; } .bt-exp { color: #58b8f8; font-weight: 700; }
+.bt-yield { font-size: 0.8rem; }
+.btile .stages { flex: none; max-width: none; gap: 0.15rem; font-size: clamp(0.66rem, 4.2cqi, 0.8rem); }
+.btile .stage-row { grid-template-columns: 2.6em 1fr 2.6em; gap: 0.3rem; }
+@container (min-width: 21rem) { .btile .stages { font-size: 0.75rem; } }
+@container (max-width: 15rem) {
+  .bt-bars, .bt-head .types { display: none; }
+  .bt-ratios { display: flex; }
+  /* the nature gets its row too; level and IV verdict under it */
+  .bt-head { grid-template-areas: "icon name name" "icon nat nat" "icon lvl iv"; }
+  .bt-head .level { text-align: left; }
+}
 
 /* card header (cont.) */
 .types { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }

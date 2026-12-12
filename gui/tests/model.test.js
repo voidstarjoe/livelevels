@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isCompatible, monSummary, battleSummary, speciesName } from "../resources/js/lib/model.js";
+import { isCompatible, monSummary, battleSummary, speciesName, forceDouble, fieldOrder } from "../resources/js/lib/model.js";
 
 // the contract example (real data from a save)
 const snap = JSON.parse(readFileSync(new URL("../../docs/examples/snapshot-v1.json", import.meta.url)));
@@ -97,4 +97,22 @@ test("genderOf: Gen 3 ratio rules", async () => {
   assert.equal(genderOf(0x1f, 31), "male", "31 is not < 31");
   assert.equal(genderOf(0xffffff7e, 127), "female", "only the low byte counts (126)");
   assert.equal(genderOf(1, undefined), null, "unknown ratio");
+});
+
+test("?double: a single battle shown as a double one (each Pokemon on the field twice)", () => {
+  const single = { ...snap, battle: { kind: "wild", double: false, pending: false,
+    active: [{ side: "player", position: 0, slot: 1 }, { side: "opponent", position: 1, slot: 1 }] } };
+  const d = forceDouble(single);
+  assert.equal(d.battle.double, true);
+  assert.deepEqual(d.battle.active.map((a) => [a.side, a.position, a.slot]),
+    [["player", 0, 1], ["opponent", 1, 1], ["player", 2, 1], ["opponent", 3, 1]]);
+  assert.equal(single.battle.active.length, 2, "the original is untouched");
+  assert.equal(forceDouble(snap), snap, "no battle: unchanged");
+  assert.equal(forceDouble(d), d, "already double: unchanged");
+});
+
+test("field order as seen in the game: yours left to right, the opponent's mirrored", () => {
+  const active = [0, 1, 2, 3].map((position) => ({ side: position % 2 ? "opponent" : "player", position }));
+  assert.deepEqual(fieldOrder(active, "player").map((a) => a.position), [0, 2]);
+  assert.deepEqual(fieldOrder(active, "opponent").map((a) => a.position), [3, 1]);
 });

@@ -29,6 +29,11 @@
     <div id="screen-box" class="screen" hidden>
       <section id="box" hidden></section>
     </div>
+    <!-- in battle: every Pokemon on the field in a compact tile (yours on top,
+         the opponent's below); a tile opens its full card on the Party screen -->
+    <div id="screen-battle" class="screen" hidden>
+      <div id="battle"></div>
+    </div>
     <div id="screen-settings" class="screen" hidden>
       <section>
         <h2 data-i18n="settings.title">Settings</h2>
@@ -55,12 +60,20 @@
         <path d="M9 20h6M12 16v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       </svg>
     </button>
-    <button type="button" data-screen="party" data-i18n-label="nav.party" aria-label="Party">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><!-- ball: top half filled, band, center button -->
+    <!-- the middle button: Party out of battle; in a battle it switches
+         between Party and Battle (lit), showing the screen it goes to -->
+    <button type="button" data-screen="main" data-i18n-label="nav.party" aria-label="Party">
+      <svg class="ico-party" viewBox="0 0 24 24" aria-hidden="true"><!-- ball: top half filled, band, center button -->
         <path d="M3 12a9 9 0 0 1 18 0h-5.2a3.8 3.8 0 0 0-7.6 0z" fill="currentColor"/>
         <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
         <path d="M3 12h5.2M15.8 12H21" stroke="currentColor" stroke-width="2"/>
         <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/>
+      </svg>
+      <svg class="ico-battle" viewBox="0 0 24 24" aria-hidden="true" hidden><!-- two crossed swords -->
+        <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M4 4l11 11M13 17l4-4M16.5 16.5l3 3"/>
+          <path d="M20 4L9 15M7 13l4 4M7.5 16.5l-3 3"/>
+        </g>
       </svg>
     </button>
     <button type="button" data-screen="settings" data-i18n-label="nav.settings" aria-label="Settings">

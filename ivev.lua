@@ -46,14 +46,18 @@ local src = debug.getinfo(1, "S").source
 local scriptDir = src:sub(1, 1) == "@" and (src:sub(2):match("^(.*)[/\\]") or ".") or nil
 
 local config = {}
-if scriptDir then
-  local chunk = loadfile(scriptDir .. "/ivev-config.lua")
+-- IVEV_CONFIG (tests): another config file, or false for none
+local configPath = IVEV_CONFIG
+if configPath == nil then configPath = scriptDir and (scriptDir .. "/ivev-config.lua") end
+if configPath then
+  local chunk = loadfile(configPath)
   if chunk then
     local ok, t = pcall(chunk)
     if ok and type(t) == "table" then config = t else warn("ignoring ivev-config.lua: " .. tostring(t)) end
   end
 end
 local port = tonumber(config.port) or DEFAULT_PORT
+local lan = config.lan == true
 
 ------------------------------------------------------------------------
 -- A previous load of this script keeps running unless stopped: remove its
@@ -142,6 +146,7 @@ if config.server == false then
   serverMsg = "GUI server disabled in ivev-config.lua"
 else
   local ok, err = server.start(port, {
+    lan = lan,
     log = warn,
     onEvents = function(n) log(n > 0 and ("GUI connected (" .. n .. " open)") or "GUI disconnected") end,
     handle = function(path)
@@ -153,7 +158,9 @@ else
       return "404 Not Found", "text/plain", "no such icon\n"
     end,
   })
-  if ok then serverMsg = "GUI server on http://127.0.0.1:" .. port
+  if ok then
+    serverMsg = lan and ("GUI server on port " .. port .. ", open to the local network (lan = true)")
+      or ("GUI server on http://127.0.0.1:" .. port)
   else
     serverMsg = "GUI server NOT started on port " .. port .. ": " .. tostring(err)
     warn(serverMsg)

@@ -9,7 +9,7 @@ import { installFakeDom } from "./fakedom.js";
 
 installFakeDom();
 
-const { monCard, boxTable, ivRadar, RADAR_AXES } = await import("../resources/js/view.js");
+const { monCard, battleCard, battleTile, boxTable, ivRadar, RADAR_AXES } = await import("../resources/js/view.js");
 const snap = JSON.parse(readFileSync(new URL("../../docs/examples/snapshot-v1.json", import.meta.url)));
 const en = JSON.parse(readFileSync(new URL("../resources/i18n/en.json", import.meta.url)));
 const { t } = createI18n({ en }, "en");
@@ -365,4 +365,52 @@ test("no room for the radar: hidden, the IV row shows the tiers and the verdict 
   // a trainer's Pokemon has no radar: never "no-radar"
   assert.ok(!monCard(snap.party[1], "#2", { snap, t, own: false, trainer: true, radarHidden: true, icons: () => null })
     .className.includes("no-radar"));
+});
+
+test("Battle screen tile: the essentials, a button that opens the card", () => {
+  const mon = snap.party[0];
+  const field = { side: "player", position: 0, slot: 1, hp: { current: 0, max: mon.hp.max }, stats: mon.stats,
+    stages: { atk: 1, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 }, status: null };
+  let opened = 0;
+  const own = battleTile(mon, { snap, t, own: true, battle: field, icons: () => null }, () => opened++);
+  assert.equal(own.tag, "button");
+  const text = own.textContent;
+  for (const want of ["PIDGEY", "Lv.13", "Docile", "IV", "220/351", `0/${mon.hp.max}`, "Atk", "FNT"]) {
+    assert.ok(text.includes(want), `missing "${want}" in: ${text}`);
+  }
+  assert.ok(own.findAll((e) => e.className === "stages").length === 1, "stage chart");
+  assert.ok(own.findAll((e) => e.className.startsWith("gbar ")).length === 2, "HP and EXP bars");
+  assert.ok(own.findAll((e) => e.className === "bt-ratios").length === 1, "ratios too (narrow tiles, CSS)");
+  assert.ok(!text.includes("EV yield"), "no EV yield on your own");
+  assert.ok(own.className.includes("fainted"));
+  own.listeners.click[0]();
+  assert.equal(opened, 1);
+  // the opponent: EV yield, no EXP; IV verdict only if wild
+  const foeField = { ...field, side: "opponent", hp: mon.hp };
+  const wild = battleTile(mon, { snap, t, own: false, battle: foeField, icons: () => null });
+  assert.ok(wild.textContent.includes("EV yield"));
+  assert.ok(!wild.textContent.includes("220/351"), "no EXP");
+  assert.equal(wild.findAll((e) => e.className === "bt-iv").length, 1);
+  const trainer = battleTile(mon, { snap, t, own: false, trainer: true, battle: foeField, icons: () => null });
+  assert.equal(trainer.findAll((e) => e.className === "bt-iv").length, 0, "a trainer's Pokemon: no IV verdict");
+});
+
+test("Battle screen, singles: a stripped-down card (header, radar + stage chart, EV yield), a button", () => {
+  const mon = snap.party[0];
+  const field = { side: "player", position: 0, slot: 1, hp: mon.hp, stats: mon.stats,
+    stages: { atk: 1, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 }, status: null };
+  let opened = 0;
+  const own = battleCard(mon, { snap, t, own: true, battle: field, icons: () => null }, () => opened++);
+  assert.equal(own.tag, "button");
+  assert.ok(own.className.startsWith("card bcard"));
+  assert.deepEqual(own.children.map((c) => c.className), ["card-head", "viz battle"], "no table, facts, analysis");
+  assert.ok(own.textContent.includes("220/351"), "the card's EXP bar");
+  assert.equal(own.findAll((e) => e.className === "iv-fallback").length, 1, "the verdict, shown when the radar has no room");
+  own.listeners.click[0]();
+  assert.equal(opened, 1);
+  const foe = battleCard(mon, { snap, t, own: false, trainer: true, battle: { ...field, side: "opponent" },
+    foeOf: { kind: "trainer", trainer: null }, icons: () => null });
+  assert.deepEqual(foe.children.map((c) => c.className), ["card-head", "viz stages-only", "facts"], "trainer: no radar; EV yield");
+  assert.ok(foe.textContent.includes("EV yield on KO"));
+  assert.ok(battleCard(mon, { snap, t, own: true, battle: field, radarHidden: true }).className.includes("no-radar"));
 });

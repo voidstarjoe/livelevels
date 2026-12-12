@@ -7,7 +7,7 @@
 // starting while you are on Party opens Battle; a battle ending while you are
 // on Battle goes back to Party. Anywhere else the screen stays.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
-import { isCompatible, battleSummary, forceDouble, fieldOrder, CONTRACT_VERSION } from "./lib/model.js";
+import { isCompatible, battleSummary, fieldOrder, CONTRACT_VERSION } from "./lib/model.js";
 import { el, monCard, battleCard, battleTile, boxTable } from "./view.js";
 import { loadSettings, saveSettings, inNeutralino } from "./lib/settings.js";
 import { connect, backendBase } from "./lib/connection.js";
@@ -16,8 +16,6 @@ import { createIconStore } from "./lib/icons.js";
 const $ = (id) => document.getElementById(id);
 let i18n, settings, connection, lastSnap = null, connState = "connecting";
 const SCREENS = ["box", "party", "battle", "settings"];
-// testing aid: ?double in the page URL shows a single battle as a double one
-const FORCE_DOUBLE = new URLSearchParams(globalThis.location?.search ?? "").has("double");
 let screen = "party";
 // Analysis sections, one open/closed state per group: "own" (your Pokemon,
 // closed at start) and "wild" (the wild Pokemon you are fighting: open at the
@@ -215,7 +213,7 @@ function section(id, title, ...content) {
 function render() {
   const { t } = i18n;
   showConn();
-  const snap = FORCE_DOUBLE ? forceDouble(lastSnap) : lastSnap;
+  const snap = lastSnap;
   const ids = ["party", "rows", "battle", "box"];
   if (!snap || !isCompatible(snap)) {
     for (const id of ids) $(id).hidden = true;

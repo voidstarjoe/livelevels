@@ -225,10 +225,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* yours above, the opponent's below: a thin line with a small label */
 .bdivider { display: flex; align-items: center; gap: 0.6rem; color: var(--muted); font-size: 0.7rem; letter-spacing: 0.04em; }
 .bdivider::before, .bdivider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-.bhalf { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem; min-height: 0; }
+.bhalf { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem; min-height: 0; container: bhalf / size; }
 .bhalf > p { align-self: center; text-align: center; }
 .btile {
-  display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
   padding: 0.5rem; text-align: left; font: inherit; color: inherit; cursor: pointer; container-type: inline-size;
   background: linear-gradient(180deg, color-mix(in srgb, var(--type, transparent) 16%, transparent) 0, transparent 6rem), var(--card);
   border: 1px solid var(--border); border-top: 3px solid var(--type, var(--border)); border-radius: 8px;
@@ -251,13 +251,16 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .iv-fallback { display: none; }
 .card.no-radar .iv-fallback { display: grid; justify-items: center; flex: 0 1 50%; font-size: 0.85rem; }
 .card.no-radar .iv-fallback .tier { font-size: 2rem; line-height: 1.1; }
-/* narrow tile (doubles): everything stacked; wide tile: the stage chart at the right */
-.bt-body { display: grid; gap: 0.6rem; align-items: center; }
-@container (min-width: 21rem) { .bt-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.8rem; } }
+/* narrow tile: header at the top, the stage chart centered in the room left,
+   the EV yield at the bottom; wide tile: the stage chart at the right */
+.bt-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.6rem; }
+.bt-body > .stages { margin-block: auto; }
+@container (min-width: 21rem) { .bt-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.8rem; align-items: center; } .bt-body > .stages { margin-block: 0; } }
 .bt-info { display: grid; gap: 0.4rem; min-width: 0; }
-/* the name has the whole first row; level and IV verdict at the right of the nature */
+/* the name with the IV verdict in the top right corner; the level at the right of the nature */
 .bt-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 0.45rem; row-gap: 0.1rem;
-  align-items: center; grid-template-areas: "icon name name" "icon nat lvl" "icon nat iv" ". types types"; }
+  align-items: center; grid-template-areas: "icon name iv" "icon nat lvl" ". types types"; }
 .bt-head .icon { grid-area: icon; width: 40px; height: 40px; align-self: start; }
 .bt-head .name { grid-area: name; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
 .bt-head .name strong { font-size: 1rem; }
@@ -269,17 +272,26 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .bt-iv .tier { font-size: 1rem; }
 .btile .gbar { margin-top: 0; }
 .bt-bars { display: grid; gap: 0.3rem; }
-.bt-ratios { display: none; flex-wrap: wrap; gap: 0 0.8rem; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-.bt-hp { color: #f8b830; font-weight: 700; } .bt-exp { color: #58b8f8; font-weight: 700; }
-.bt-yield { font-size: 0.8rem; }
+.btile .foe-of { grid-column: auto; margin-top: 0; }
+.bt-yield { margin-top: 0.5rem; font-size: 0.8rem; text-align: center; }
 .btile .stages { flex: none; max-width: none; gap: 0.15rem; font-size: clamp(0.66rem, 4.2cqi, 0.8rem); }
 .btile .stage-row { grid-template-columns: 2.6em 1fr 2.6em; gap: 0.3rem; }
 @container (min-width: 21rem) { .btile .stages { font-size: 0.75rem; } }
+/* short halves (small phones): tighter spacing, smaller pips, nothing overlaps */
+@container bhalf (max-height: 19rem) {
+  .btile { padding: 0.35rem 0.5rem; }
+  .bt-body { gap: 0.35rem; }
+  .bt-info { gap: 0.25rem; }
+  .btile .stages { gap: 0; }
+  .btile .pip { height: 0.45rem; }
+  .btile .gbar { height: 1rem; }
+  .btile .status-row { margin-top: 0; }
+  .bt-yield { margin-top: 0.2rem; }
+}
 @container (max-width: 15rem) {
-  .bt-bars, .bt-head .types { display: none; }
-  .bt-ratios { display: flex; }
-  /* the nature gets its row too; level and IV verdict under it */
-  .bt-head { grid-template-areas: "icon name name" "icon nat nat" "icon lvl iv"; }
+  .bt-head .types { display: none; }
+  /* the nature gets its row too; the level under it */
+  .bt-head { grid-template-areas: "icon name iv" "icon nat nat" "icon lvl lvl"; }
   .bt-head .level { text-align: left; }
 }
 

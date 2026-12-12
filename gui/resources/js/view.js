@@ -321,11 +321,12 @@ export function battleCard(mon, ctx, onOpen) {
 }
 
 // Battle screen, doubles: one compact tile per Pokemon on the field (the whole
-// battle fits the screen). Header: icon | name, gender, shiny / nature | level, IV
-// verdict (your Pokemon and a wild one); types (only when the tile is wide,
-// styles.css); HP and (yours) EXP as bars, or as plain ratios when the tile is
-// narrow (doubles); the opponent's EV yield; the stage chart with the status
-// (at the right of the rest in a wide tile, under it in a narrow one).
+// battle fits the screen). At the top the header: icon | name, gender, shiny |
+// IV verdict in the top right corner (your Pokemon and a wild one) / nature, level; types (only when
+// the tile is wide, styles.css); the HP and (yours) EXP bars; the opponent's
+// WILD / Trainer line. Then the stage chart with the status (centered in the
+// room left; at the right of the rest in a wide tile). The opponent's EV
+// yield is a centered footer.
 // The whole tile is a button: onOpen() shows the full card.
 // ctx: { snap, t, own, battle: active entry, rival: opposing active entry or
 //        null, trainer: bool (opponent of a trainer battle), pokerusNote, icons }
@@ -338,7 +339,6 @@ export function battleTile(mon, ctx, onOpen) {
   const hp = ctx.battle?.hp ?? mon.hp ?? null;
   const eff = natureEffect(mon.natureId);
   const verdict = ctx.own || !ctx.trainer ? analyze(mon, catalog, snap.game?.rules)?.verdict.tier ?? null : null;
-  const exp = ctx.own && mon.exp ? expProgress(mon.exp) : null;
   const firstType = sp ? catalog.types[sp.types[0]] : null;
   const b = el("button", { type: "button", class: "btile" + (firstType ? ` type-${typeSlug(firstType)}` : "")
     + (hp?.current === 0 ? " fainted" : "") }, el("div", { class: "bt-body" }, el("div", { class: "bt-info" },
@@ -349,17 +349,15 @@ export function battleTile(mon, ctx, onOpen) {
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : el("span"),
       el("div", { class: "nature" }, el("strong", {}, NATURES[mon.natureId]),
         eff ? [" ", el("span", { class: "nature-eff" }, `(+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`)] : null),
-      verdict ? el("div", { class: "bt-iv" }, "IV ", el("span", { class: tierClass(verdict) }, verdict)) : el("span"),
+      verdict ? el("div", { class: "bt-iv", title: "IV" }, el("span", { class: tierClass(verdict) }, verdict)) : el("span"),
       sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(catalog.types[id]))) : null),
     hp ? el("div", { class: "bt-bars" }, hpBlock(hp), ctx.own && mon.exp ? expBlock(mon.exp, t) : null) : null,
-    hp ? el("div", { class: "bt-ratios" },
-      el("span", {}, el("span", { class: "bt-hp" }, "HP "), `${hp.current}/${hp.max}`),
-      ctx.own && mon.exp ? el("span", {}, el("span", { class: "bt-exp" }, t("fact.exp") + " "),
-        exp ? `${exp.done}/${exp.need}` : t("fact.expMax")) : null) : null,
+    !ctx.own && ctx.foeOf ? foeOfLine(ctx.foeOf, t) : null),
+    ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null),
+    // the opponent's EV yield: a footer at the bottom of the tile
     !ctx.own && sp ? el("div", { class: "bt-yield" }, el("span", { class: "muted" }, t("battle.yield") + " "),
       evYieldText(sp.evYield, t),
-      ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted", title: t("fact.yieldPokerus") }, " (×2)") : null) : null),
-    ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null));
+      ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted", title: t("fact.yieldPokerus") }, " (×2)") : null) : null);
   b.addEventListener("click", () => onOpen?.());
   return b;
 }

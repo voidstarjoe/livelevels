@@ -375,22 +375,25 @@ test("Battle screen tile: the essentials, a button that opens the card", () => {
   const own = battleTile(mon, { snap, t, own: true, battle: field, icons: () => null }, () => opened++);
   assert.equal(own.tag, "button");
   const text = own.textContent;
-  for (const want of ["PIDGEY", "Lv.13", "Docile", "IV", "220/351", `0/${mon.hp.max}`, "Atk", "FNT"]) {
+  for (const want of ["PIDGEY", "Lv.13", "Docile", "220/351", `0/${mon.hp.max}`, "Atk", "FNT"]) {
     assert.ok(text.includes(want), `missing "${want}" in: ${text}`);
   }
   assert.ok(own.findAll((e) => e.className === "stages").length === 1, "stage chart");
   assert.ok(own.findAll((e) => e.className.startsWith("gbar ")).length === 2, "HP and EXP bars");
-  assert.ok(own.findAll((e) => e.className === "bt-ratios").length === 1, "ratios too (narrow tiles, CSS)");
   assert.ok(!text.includes("EV yield"), "no EV yield on your own");
   assert.ok(own.className.includes("fainted"));
   own.listeners.click[0]();
   assert.equal(opened, 1);
   // the opponent: EV yield, no EXP; IV verdict only if wild
   const foeField = { ...field, side: "opponent", hp: mon.hp };
-  const wild = battleTile(mon, { snap, t, own: false, battle: foeField, icons: () => null });
+  const wild = battleTile(mon, { snap, t, own: false, battle: foeField, foeOf: { kind: "wild" }, icons: () => null });
   assert.ok(wild.textContent.includes("EV yield"));
+  assert.equal(wild.children.at(-1).className, "bt-yield", "a footer");
+  assert.equal(wild.findAll((e) => e.className === "nature foe-of")[0]?.textContent, "WILD");
   assert.ok(!wild.textContent.includes("220/351"), "no EXP");
-  assert.equal(wild.findAll((e) => e.className === "bt-iv").length, 1);
+  const verdict = wild.findAll((e) => e.className === "bt-iv");
+  assert.equal(verdict.length, 1);
+  assert.match(verdict[0].textContent, /^[A-ES][+-]?$/, "only the grade, no 'IV' label");
   const trainer = battleTile(mon, { snap, t, own: false, trainer: true, battle: foeField, icons: () => null });
   assert.equal(trainer.findAll((e) => e.className === "bt-iv").length, 0, "a trainer's Pokemon: no IV verdict");
 });

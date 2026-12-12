@@ -28,9 +28,11 @@ export function canvasUrl(icon) {
 
 // base(): backend URL, e.g. "http://127.0.0.1:8642". onLoad(): an icon arrived (re-render).
 // get(game, id) returns the image URL, or null while it loads (or after a
-// failure, retried after retryMs).
+// failure, retried after retryMs). game: the ROM's id (icons come from it).
+// store (lib/store.js, optional): icons are kept there too (key icon-<game>-<id>),
+// so they are fetched once per ROM.
 export function createIconStore({ base, onLoad = () => {}, fetchFn = (u) => fetch(u), toUrl = canvasUrl,
-  retryMs = 10000, now = () => Date.now() }) {
+  retryMs = 10000, now = () => Date.now(), store = null }) {
   const cache = new Map();
   return {
     get(game, id) {
@@ -39,8 +41,11 @@ export function createIconStore({ base, onLoad = () => {}, fetchFn = (u) => fetc
       if (e?.url) return e.url;
       if (e?.pending || (e && now() - e.failedAt < retryMs)) return null;
       cache.set(key, { pending: true });
-      fetchFn(`${base()}/icon/${id}`)
-        .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      const storeKey = `icon-${game}-${id}`;
+      Promise.resolve(store ? store.get(storeKey) : null)
+        .then((kept) => kept ?? fetchFn(`${base()}/icon/${id}`)
+          .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+          .then((icon) => { store?.put(storeKey, icon); return icon; }))
         .then((icon) => {
           const url = toUrl(icon);
           if (!url) throw new Error("cannot draw the icon");

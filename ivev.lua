@@ -111,7 +111,7 @@ local function publish()
   snap.time = os.date("!%Y-%m-%dT%H:%M:%SZ")
   local text = json.encode(snap)
   server.publish(text, seq)
-  logs.snapshot(snap, text)
+  logs.snapshot(snap, text, snap.status.state == "ok" and dto or nil)
 end
 
 local function refresh()
@@ -149,13 +149,17 @@ else
     lan = lan,
     log = warn,
     onEvents = function(n) log(n > 0 and ("GUI connected (" .. n .. " open)") or "GUI disconnected") end,
+    -- static data and boxes on request (docs/contract.md): /catalog, /box/<n>, /icon/<id>
     handle = function(path)
-      local id = path:match("^/icon/(%w+)$")
-      if not id then return nil end
+      local icon, box = path:match("^/icon/(%w+)$"), path:match("^/box/(%d+)$")
+      if path ~= "/catalog" and not icon and not box then return nil end
       if not ctx.profile then return "503 Service Unavailable", "text/plain", "no supported game\n" end
-      local body = dto.icon(id)
+      local body
+      if path == "/catalog" then body = dto.catalogBody()
+      elseif icon then body = dto.icon(icon)
+      else body = dto.box(box) end
       if body then return "200 OK", "application/json", body end
-      return "404 Not Found", "text/plain", "no such icon\n"
+      return "404 Not Found", "text/plain", "not found\n"
     end,
   })
   if ok then

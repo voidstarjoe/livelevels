@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { installFakeDom, FakeElement } from "./fakedom.js";
+import { rawSnap, fakeFetch } from "./example.js";
 
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings"];
@@ -20,11 +21,7 @@ dom.nav.children[1].append(icon("ico-party"), icon("ico-battle"));
 const navBtn = (name) => dom.nav.children.find((b) => b.dataset.screen === name);
 const click = (name) => navBtn(name).listeners.click[0]();
 
-globalThis.fetch = async (url) => {
-  if (url.startsWith("http")) return { ok: false, status: 404 };
-  const body = readFileSync(new URL("../resources" + url, import.meta.url), "utf8");
-  return { json: async () => JSON.parse(body) };
-};
+globalThis.fetch = fakeFetch();
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 let source;
 globalThis.EventSource = class {
@@ -36,7 +33,7 @@ globalThis.EventSource = class {
 await import("../resources/js/main.js");
 await new Promise((r) => setTimeout(r, 10));
 
-const ex = JSON.parse(readFileSync(new URL("../../docs/examples/snapshot-v1.json", import.meta.url)));
+const ex = rawSnap;
 // a party of 4 (slots 1-4) and a trainer with 3 Pokemon (slots 1-3)
 const mon = (slot) => ({ ...ex.party[slot % 2], slot });
 const party = [1, 2, 3, 4].map(mon);
@@ -64,8 +61,9 @@ const tile = (half, i) => halves()[half].children[i];
 
 source.onopen();
 
-test("out of battle the middle button is the plain ball: Party", () => {
+test("out of battle the middle button is the plain ball: Party", async () => {
   send();
+  await new Promise((r) => setTimeout(r, 10)); // the ROM's catalog arrives
   assert.deepEqual([mainIcon(), main().className], ["ico-party", ""]);
   click("box");
   click("main");

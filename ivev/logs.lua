@@ -1,6 +1,7 @@
 -- Debug logs next to the script, so the data can be reviewed outside mGBA
 -- (tools/explain.mjs renders them with the GUI's logic):
 --   ivev-live.json  the latest snapshot (rewritten when it changes)
+--   ivev-catalog.json  the ROM's catalog (`/catalog`), written once per ROM
 --   ivev-seen.log   one JSON line per Pokemon seen for the first time (per side,
 --                   per session): the Pokemon + the catalog entries it needs
 --   ivev-trace.log  one JSON line per changed snapshot, capped (see what
@@ -14,7 +15,7 @@ local TRACE_MAX = 2 * 1024 * 1024 -- bytes; the trace restarts when it gets bigg
 local L = { dir = nil, ok = false, seen = {}, traceSize = nil, warn = function() end }
 
 function logs.init(dir, warn)
-  L.dir, L.ok, L.seen, L.traceSize = dir, dir ~= nil, {}, nil
+  L.dir, L.ok, L.seen, L.traceSize, L.catalogRomId = dir, dir ~= nil, {}, nil, nil
   L.warn = warn or L.warn
 end
 
@@ -31,8 +32,7 @@ local function writeFile(name, mode, text)
 end
 
 -- the catalog entries a Pokemon needs (species + evolution chain + abilities)
-local function catalogFor(snap, speciesId)
-  local c = snap.catalog
+local function catalogFor(c, speciesId)
   local species, abilities = {}, {}
   local function add(id)
     local key = tostring(id)
@@ -48,10 +48,15 @@ local function catalogFor(snap, speciesId)
   return { species = species, abilities = abilities, types = c.types }
 end
 
--- snap: the published snapshot (table); text: its JSON
-function logs.snapshot(snap, text)
+-- snap: the published snapshot (table); text: its JSON; dto: the DTO module
+-- when a supported game is loaded (catalog)
+function logs.snapshot(snap, text, dto)
   if not L.ok then return end
   writeFile("ivev-live.json", "w", text .. "\n")
+  if dto and snap.game.romId ~= L.catalogRomId then
+    L.catalogRomId = snap.game.romId
+    writeFile("ivev-catalog.json", "w", dto.catalogBody() .. "\n")
+  end
 
   if not L.traceSize then
     local f = io.open(L.dir .. "/ivev-trace.log", "r")
@@ -63,7 +68,8 @@ function logs.snapshot(snap, text)
   writeFile("ivev-trace.log", mode, text .. "\n")
   L.traceSize = L.traceSize + #text + 1
 
-  if snap.status.state ~= "ok" then return end
+  if snap.status.state ~= "ok" or not dto then return end
+  local catalog = dto.fullCatalog()
   for _, side in ipairs({ { "party", snap.party }, { "opponent", snap.opponent.party } }) do
     for _, m in ipairs(side[2]) do
       if m.pid and m.speciesId then
@@ -72,7 +78,7 @@ function logs.snapshot(snap, text)
           L.seen[key] = true
           writeFile("ivev-seen.log", "a", json.encode({
             time = snap.time, side = side[1], rules = snap.game.rules,
-            mon = m, catalog = catalogFor(snap, m.speciesId),
+            mon = m, catalog = catalogFor(catalog, m.speciesId),
           }) .. "\n")
         end
       end

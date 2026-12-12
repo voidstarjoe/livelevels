@@ -10,7 +10,7 @@ import { installFakeDom } from "./fakedom.js";
 installFakeDom();
 
 const { monCard, battleCard, battleTile, boxTable, ivRadar, RADAR_AXES } = await import("../resources/js/view.js");
-const snap = JSON.parse(readFileSync(new URL("../../docs/examples/snapshot-v1.json", import.meta.url)));
+import { snap } from "./example.js";
 const en = JSON.parse(readFileSync(new URL("../resources/i18n/en.json", import.meta.url)));
 const { t } = createI18n({ en }, "en");
 

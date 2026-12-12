@@ -70,7 +70,7 @@ socket = { bind = function() return listener end }
 IVEV_TEST = false
 IVEV_CONFIG = false -- the developer's own ivev-config.lua must not change the results
 IVEV_LOG_DIR = assert(os.getenv("TMPDIR") or "/tmp")
-for _, f in ipairs({ "ivev-live.json", "ivev-seen.log", "ivev-trace.log" }) do os.remove(IVEV_LOG_DIR .. "/" .. f) end
+for _, f in ipairs({ "ivev-live.json", "ivev-catalog.json", "ivev-seen.log", "ivev-trace.log" }) do os.remove(IVEV_LOG_DIR .. "/" .. f) end
 
 ------------------------------------------------------------------------
 -- load
@@ -113,7 +113,16 @@ assert(#icon.pixels == 1024 and #icon.palette == 16, "icon body")
 assert(get("/icon/egg"):find("^HTTP/1.1 200"), "egg icon")
 assert(get("/icon/5000"):find("^HTTP/1.1 404"), "unknown species: 404")
 assert(get("/nope"):find("^HTTP/1.1 404"), "unknown path: 404")
-print("OK: /icon/<id>")
+local body = function(res) return D.decode(res:match("\r\n\r\n(.*)$")) end
+local catRes = get("/catalog")
+assert(catRes:find("^HTTP/1.1 200") and catRes:find("Access-Control-Allow-Origin: *", 1, true), "catalog served (CORS)")
+local cat = body(catRes)
+assert(cat.romId == live0.game.romId and cat.species["1"].name == "BULBASAUR", "catalog body")
+local cur = live0.boxes.current
+local box = body(get("/box/" .. cur))
+assert(box.index == cur and box.hash == live0.boxes.hashes[cur + 1] and #box.mons >= 1, "box body")
+assert(get("/box/14"):find("^HTTP/1.1 404") and get("/box/x"):find("^HTTP/1.1 404"), "no such box: 404")
+print("OK: /icon/<id>, /catalog, /box/<n>")
 
 ------------------------------------------------------------------------
 -- debug logs: snapshots as JSON
@@ -127,12 +136,14 @@ assert(#seenLines == #live.party + #live.opponent.party, "seen: one line per Pok
 local first = seenLines[1]
 assert(first.side == "party" and first.mon.speciesId and first.catalog.species[tostring(first.mon.speciesId)]
   and first.rules.evCapStat == 252, "seen line: mon + catalog + rules")
+local catFile = D.decode(assert(io.open(IVEV_LOG_DIR .. "/ivev-catalog.json")):read("a"))
+assert(catFile.romId == live.game.romId and catFile.species["1"], "the ROM's catalog next to the logs")
 local traceLines = 0
 for line in assert(io.open(IVEV_LOG_DIR .. "/ivev-trace.log")):lines() do
   assert(D.decode(line).type == "snapshot"); traceLines = traceLines + 1
 end
 assert(traceLines >= 1, "trace")
-print("OK: debug logs (live/seen/trace as JSON)")
+print("OK: debug logs (live/catalog/seen/trace as JSON)")
 
 ------------------------------------------------------------------------
 -- reload: the previous instance stops

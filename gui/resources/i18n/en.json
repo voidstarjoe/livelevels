@@ -114,5 +114,8 @@
   "battle.waiting": "The battle is starting…",
   "battle.yield": "EV yield",
   "battle.yours": "Your team",
-  "battle.opponent": "Opponent"
+  "battle.opponent": "Opponent",
+  "conn.offline": "Offline",
+  "status.loading": "Loading the game data…",
+  "status.noCatalog": "Cannot load the game data from the backend."
 }

@@ -4,12 +4,13 @@ import { readFileSync } from "node:fs";
 import { isCompatible, monSummary, battleSummary, speciesName, fieldOrder } from "../resources/js/lib/model.js";
 
 // the contract example (real data from a save)
-const snap = JSON.parse(readFileSync(new URL("../../docs/examples/snapshot-v1.json", import.meta.url)));
+import { snap } from "./example.js";
 
 test("contract version check", () => {
   assert.ok(isCompatible(snap));
-  assert.ok(!isCompatible({ ...snap, v: 2 }));
-  assert.ok(!isCompatible({ type: "other", v: 1 }));
+  assert.ok(!isCompatible({ ...snap, v: 1 }), "v1: the catalog was in the snapshot");
+  assert.ok(!isCompatible({ ...snap, v: 3 }));
+  assert.ok(!isCompatible({ type: "other", v: 2 }));
 });
 
 test("species names come from the catalog", () => {

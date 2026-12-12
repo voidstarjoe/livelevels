@@ -40,7 +40,9 @@ SAVE_BLOCK1_PTR = 0x0300500C  # gSaveBlock1Ptr (FRLG+)
 RIVAL_NAME_OFF = 0x3A4C  # SaveBlock1.rivalName
 TRAINERS = 0x08264C1C  # ROM gTrainers (40B each)
 TRAINER_CLASS_NAMES = 0x082646AC  # ROM gTrainerClassNames (13B each)
+SAVE_BLOCK2_PTR = 0x03005010  # gSaveBlock2Ptr (FRLG+); trainer ID at +0x0A
 FAKE_STORAGE = 0x02029000
+FAKE_SAVE_BLOCK2 = 0x02038000  # arbitrary EWRAM spot; only the trainer ID is filled
 FAKE_SAVE_BLOCK1 = 0x02030000  # arbitrary EWRAM spot; only rivalName is filled  # arbitrary EWRAM spot for the PokemonStorage struct
 
 
@@ -91,6 +93,9 @@ def main():
         SAVE_BLOCK1_PTR: struct.pack("<I", FAKE_SAVE_BLOCK1),
         FAKE_SAVE_BLOCK1 + RIVAL_NAME_OFF:
             b"".join(secs[k][:0xF80] for k in range(1, 5))[RIVAL_NAME_OFF:RIVAL_NAME_OFF + 8],
+        # save identity: the trainer ID (SaveBlock2 = section 0)
+        SAVE_BLOCK2_PTR: struct.pack("<I", FAKE_SAVE_BLOCK2),
+        FAKE_SAVE_BLOCK2 + 0x0A: secs[0][0x0A:0x0E],
     }
     if len(sys.argv) > 3:
         rom = open(sys.argv[3], "rb").read()

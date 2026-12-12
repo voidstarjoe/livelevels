@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { installFakeDom, FakeElement } from "./fakedom.js";
+import { rawSnap as snap, fakeFetch } from "./example.js";
 
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings"];
@@ -24,12 +25,9 @@ for (const m of mainSrc.matchAll(/\$\("([\w-]+)"\)/g)) {
   assert.ok(IDS.includes(m[1]), `add #${m[1]} to IDS in this test`);
 }
 
-const iconRequests = [];
-globalThis.fetch = async (url) => {
-  if (url.startsWith("http://127.0.0.1:8642/icon/")) { iconRequests.push(url); return { ok: false, status: 404 }; }
-  const body = readFileSync(new URL("../resources" + url, import.meta.url), "utf8");
-  return { json: async () => JSON.parse(body) };
-};
+const requests = [];
+const iconRequests = () => requests.filter((u) => u.includes("/icon/"));
+globalThis.fetch = fakeFetch({ requests });
 const store = {};
 globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
 let source;
@@ -44,7 +42,6 @@ await import("../resources/js/main.js");
 const settle = () => new Promise((r) => setTimeout(r, 10));
 await settle();
 
-const snap = JSON.parse(readFileSync(new URL("../../docs/examples/snapshot-v1.json", import.meta.url)));
 
 test("connects to the default port", () => {
   assert.equal(source.url, "http://127.0.0.1:8642/events");
@@ -57,9 +54,13 @@ test("starts on the Party screen", () => {
   assert.equal(dom["screen-settings"].hidden, true);
 });
 
-test("a snapshot draws the page", () => {
+test("a snapshot draws the page (after fetching the ROM's catalog once)", async () => {
   source.onopen();
   source.handlers.snapshot({ data: JSON.stringify(snap) });
+  assert.equal(dom.status.textContent, "Loading the game data…", "contract v2: the catalog comes apart");
+  await settle();
+  assert.equal(requests.filter((u) => u.endsWith("/catalog")).length, 1);
+  assert.equal(dom.status.hidden, true);
   assert.equal(dom.conn.textContent, "Live");
   assert.equal(dom.hint.hidden, true, "the start hint must disappear");
   assert.equal(dom.party.hidden, false);
@@ -68,7 +69,16 @@ test("a snapshot draws the page", () => {
   assert.equal(dom.game.textContent, snap.game.name, "ROM name under the connection chip");
   assert.equal(dom.rows.hidden, true, "no battle in the example");
   assert.equal(dom["screen-party"].className, "screen fill", "out of battle: the card fills the screen");
-  assert.ok(iconRequests.includes(`http://127.0.0.1:8642/icon/${snap.party[0].speciesId}`), "icons requested");
+  assert.ok(iconRequests().includes(`http://127.0.0.1:8642/icon/${snap.party[0].speciesId}`), "icons requested");
+  // the PC boxes: each fetched once (their hashes are new), the current one shown
+  assert.equal(requests.filter((u) => /\/box\/\d+$/.test(u)).length, 14);
+  assert.equal(dom.box.hidden, false);
+  assert.ok(dom.box.textContent.startsWith("BOX 1"), "the current box, with its name");
+  assert.ok(dom.box.textContent.includes("PIDGEY"));
+  source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 43 }) });
+  await settle();
+  assert.equal(requests.filter((u) => u.endsWith("/catalog") || /\/box\/\d+$/.test(u)).length, 15,
+    "the next snapshot: nothing fetched again");
 });
 
 test("a battle snapshot draws the battle cards", () => {
@@ -155,6 +165,6 @@ test("unsupported game and incompatible contract", () => {
   source.handlers.snapshot({ data: JSON.stringify({ ...snap, status: { state: "unsupported", message: "unsupported game AGB-BPEE" } }) });
   assert.equal(dom.status.hidden, false);
   assert.ok(dom.status.textContent.includes("AGB-BPEE"));
-  source.handlers.snapshot({ data: JSON.stringify({ ...snap, v: 2 }) });
+  source.handlers.snapshot({ data: JSON.stringify({ ...snap, v: 1 }) });
   assert.ok(dom.conn.textContent.startsWith("Incompatible backend"));
 });

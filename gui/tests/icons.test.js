@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { iconPixels, createIconStore } from "../resources/js/lib/icons.js";
+import { memoryStore } from "../resources/js/lib/store.js";
 
 const palette = ["#000000", "#ff0000", "#00ff80", ...Array(13).fill("#ffffff")];
 
@@ -25,9 +26,11 @@ test("store: one request per game + species, then cached", async () => {
   assert.equal(store.get("BPRE/frlgplus", 16), "data:fake");
   assert.equal(loads, 1);
   store.get("BPRE/other", 16);
+  await tick();
   assert.deepEqual(urls, ["http://127.0.0.1:8642/icon/16", "http://127.0.0.1:8642/icon/16"], "another game: new request");
   store.clear();
   store.get("BPRE/frlgplus", 16);
+  await tick();
   assert.equal(urls.length, 3, "clear() drops the cache");
 });
 
@@ -41,5 +44,22 @@ test("store: failures are retried after a while", async () => {
   assert.equal(calls, 1, "no retry right away");
   now = 1500;
   store.get("g", "egg");
+  await tick();
   assert.equal(calls, 2, "retried");
+});
+
+test("store: icons kept in the persistent store are not fetched again", async () => {
+  const kept = memoryStore();
+  let calls = 0;
+  const make = () => createIconStore({ base: () => "x", store: kept, toUrl: () => "data:fake",
+    fetchFn: async () => { calls++; return { ok: true, json: async () => icon }; } });
+  make().get("rom1", 16);
+  await tick();
+  assert.equal(calls, 1);
+  assert.deepEqual(await kept.get("icon-rom1-16"), icon, "kept per ROM + species");
+  const later = make(); // e.g. the next launch
+  later.get("rom1", 16);
+  await tick();
+  assert.equal(later.get("rom1", 16), "data:fake");
+  assert.equal(calls, 1, "from the store, no request");
 });

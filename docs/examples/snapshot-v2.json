@@ -1,0 +1,169 @@
+{
+  "type": "snapshot",
+  "v": 2,
+  "seq": 42,
+  "time": "2026-12-11T16:05:12Z",
+  "backend": {
+    "name": "ivev-mgba",
+    "version": "0.1.0",
+    "emulator": "mGBA"
+  },
+  "game": {
+    "code": "AGB-BPRE",
+    "romId": "964763c0",
+    "profile": "frlgplus",
+    "name": "Pokemon FRLG+",
+    "generation": 3,
+    "language": "en",
+    "rules": {
+      "ivMax": 31,
+      "evCapStat": 252,
+      "evCapTotal": 510,
+      "maxLevel": 100,
+      "physicalSpecial": "by-type",
+      "natureBoost": [
+        110,
+        90
+      ]
+    },
+    "settings": {
+      "ivCalc": null,
+      "evCalc": null
+    }
+  },
+  "status": {
+    "state": "ok",
+    "message": null
+  },
+  "party": [
+    {
+      "slot": 1,
+      "pid": 3811264631,
+      "nickname": "PIDGEY",
+      "speciesId": 16,
+      "level": 13,
+      "exp": {
+        "total": 1481,
+        "levelStart": 1261,
+        "nextLevel": 1612
+      },
+      "natureId": 6,
+      "abilitySlot": 0,
+      "ivs": {
+        "hp": 16,
+        "atk": 25,
+        "def": 26,
+        "spe": 19,
+        "spa": 19,
+        "spd": 1
+      },
+      "evs": {
+        "hp": 5,
+        "atk": 5,
+        "def": 6,
+        "spe": 12,
+        "spa": 0,
+        "spd": 0
+      },
+      "stats": {
+        "hp": 35,
+        "atk": 20,
+        "def": 18,
+        "spe": 22,
+        "spa": 16,
+        "spd": 14
+      },
+      "hp": {
+        "current": 35,
+        "max": 35
+      },
+      "pokerus": {
+        "strain": 0,
+        "daysLeft": 0
+      },
+      "isEgg": false,
+      "heldItemId": 0,
+      "status": null,
+      "sleepTurns": 0,
+      "otId": 0
+    },
+    {
+      "slot": 2,
+      "pid": 513597220,
+      "nickname": "RATTATA",
+      "speciesId": 19,
+      "level": 7,
+      "exp": {
+        "total": 361,
+        "levelStart": 343,
+        "nextLevel": 512
+      },
+      "natureId": 20,
+      "abilitySlot": 0,
+      "ivs": {
+        "hp": 23,
+        "atk": 31,
+        "def": 28,
+        "spe": 13,
+        "spa": 7,
+        "spd": 4
+      },
+      "evs": {
+        "hp": 1,
+        "atk": 0,
+        "def": 0,
+        "spe": 8,
+        "spa": 0,
+        "spd": 0
+      },
+      "stats": {
+        "hp": 22,
+        "atk": 13,
+        "def": 11,
+        "spe": 16,
+        "spa": 8,
+        "spd": 11
+      },
+      "hp": {
+        "current": 22,
+        "max": 22
+      },
+      "pokerus": {
+        "strain": 0,
+        "daysLeft": 0
+      },
+      "isEgg": false,
+      "heldItemId": 0,
+      "status": null,
+      "sleepTurns": 0,
+      "otId": 0
+    }
+  ],
+  "opponent": {
+    "lastBattle": true,
+    "party": []
+  },
+  "battle": null,
+  "save": {
+    "id": "1a2b3c4d"
+  },
+  "boxes": {
+    "current": 0,
+    "hashes": [
+      "5d1f0a3e",
+      "b2c4e6f8",
+      "0e9d8c7b",
+      "7a6b5c4d",
+      "3f2e1d0c",
+      "c0ffee11",
+      "9a8b7c6d",
+      "1234abcd",
+      "4b3a2918",
+      "8e7f6a5b",
+      "2c3d4e5f",
+      "6f5e4d3c",
+      "a1b2c3d4",
+      "d4c3b2a1"
+    ]
+  }
+}

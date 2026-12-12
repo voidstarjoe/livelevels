@@ -12,6 +12,8 @@ import { el, monCard, battleCard, battleTile, boxTable } from "./view.js";
 import { loadSettings, saveSettings, inNeutralino } from "./lib/settings.js";
 import { connect, backendBase } from "./lib/connection.js";
 import { createIconStore } from "./lib/icons.js";
+import { openStore } from "./lib/store.js";
+import { createData } from "./lib/data.js";
 
 const $ = (id) => document.getElementById(id);
 let i18n, settings, connection, lastSnap = null, connState = "connecting";
@@ -32,7 +34,20 @@ function toggleAnalysis(group) {
 }
 let wasInBattle = false;
 const backend = () => backendBase(settings.port, globalThis.location, inNeutralino());
-const icons = createIconStore({ base: backend, onLoad: () => render() });
+// caches (lib/data.js): the ROM's catalog, icons and PC boxes are fetched once
+// and kept; the latest snapshot too, shown while the backend is not reachable
+const store = openStore();
+const fetchJson = async (url) => {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+};
+const data = createData({ store, fetchJson, base: backend, onChange: () => render() });
+const icons = createIconStore({ base: backend, onLoad: () => render(), store });
+// raw: the latest snapshot as received (contract v2: no catalog); offlineAt:
+// when it was saved, if it comes from the store (backend not reachable yet);
+// catalogState: "loading" | "failed" | null. lastSnap = raw + its catalog.
+let raw = null, offlineAt = null, catalogState = null;
 
 async function loadDicts() {
   const dicts = {};
@@ -51,7 +66,12 @@ function showConn() {
     pill.className = "pill bad";
     return;
   }
-  const live = connState === "open" && lastSnap;
+  const live = connState === "open" && lastSnap && offlineAt == null;
+  if (!live && lastSnap && offlineAt != null) {
+    pill.textContent = t("conn.offline");
+    pill.className = "pill wait";
+    return;
+  }
   pill.textContent = live ? t("conn.live") : t("conn." + connState);
   pill.className = "pill " + (live ? "live" : connState === "open" || connState === "connecting" ? "wait" : "bad");
 }
@@ -217,7 +237,8 @@ function render() {
   const ids = ["party", "rows", "battle", "box"];
   if (!snap || !isCompatible(snap)) {
     for (const id of ids) $(id).hidden = true;
-    $("status").hidden = true;
+    $("status").hidden = !catalogState;
+    if (catalogState) $("status").textContent = t(catalogState === "loading" ? "status.loading" : "status.noCatalog");
     $("hint").hidden = false;
     $("game").textContent = "";
     return;
@@ -239,7 +260,7 @@ function render() {
     const b = battleSummary(snap);
     const active = b && !b.pending ? snap.battle.active : [];
     const activeOf = (side, slot) => active.find((a) => a.side === side && a.slot === slot) ?? null;
-    const game = `${snap.game?.code}/${snap.game?.profile}`;
+    const game = snap.game.romId; // icons come from the ROM
     const iconFor = (id) => icons.get(game, id);
     const fold = (group) => ({ analysisGroup: group, analysisOpen: analysisOpen[group],
       onToggleAnalysis: () => toggleAnalysis(group) });
@@ -306,20 +327,57 @@ function render() {
 
     watchRadarRoom();
 
-    if (snap.box) section("box", t("section.box", { n: snap.box.index + 1 }), boxTable(snap, snap.box.mons, t));
+    // the box last opened in the PC, from the cached boxes
+    const box = snap.save && snap.boxes ? data.boxesNow(snap.save.id, snap.boxes.hashes.length)[snap.boxes.current] : null;
+    if (box) section("box", box.name || t("section.box", { n: box.index + 1 }), boxTable(snap, box.mons, t));
     else $("box").hidden = true;
   }
 }
 
+// A snapshot from the backend, or (savedAt set) the one kept in the store.
+// The ROM's catalog is merged in (fetched first if needed); offline there is
+// no battle (it was going on when the data was saved).
+function onSnapshot(snap, savedAt = null) {
+  raw = snap;
+  offlineAt = savedAt;
+  if (savedAt == null && isCompatible(snap) && snap.status?.state === "ok") data.saveLast(snap);
+  updateView();
+}
+function updateView() {
+  const s = raw;
+  if (!s || !isCompatible(s) || s.status?.state !== "ok" || !s.game?.romId) {
+    lastSnap = s;
+    render();
+    return;
+  }
+  const catalog = data.catalogNow(s.game.romId);
+  if (!catalog) {
+    catalogState = "loading";
+    lastSnap = null;
+    render();
+    data.catalog(s.game.romId).then(() => { catalogState = null; updateView(); })
+      .catch((e) => { console.warn("catalog", e); catalogState = "failed"; render(); });
+    return;
+  }
+  catalogState = null;
+  lastSnap = offlineAt == null ? { ...s, catalog }
+    : { ...s, catalog, battle: null, opponent: { lastBattle: true, party: [] } };
+  if (offlineAt == null) data.syncBoxes(s);
+  else if (s.save && s.boxes) data.loadBoxes(s.save.id, s.boxes.hashes.length).then(() => render());
+  render();
+}
+
 function start() {
   connection?.close();
-  lastSnap = null;
+  raw = lastSnap = null;
   icons.clear();
   connection = connect(settings.port, {
     base: backend(),
     onState: (s) => { connState = s; render(); },
-    onSnapshot: (snap) => { lastSnap = snap; render(); },
+    onSnapshot: (snap) => onSnapshot(snap),
   });
+  // until the backend answers: the data kept from the last session
+  data.loadLast().then((last) => { if (last && !raw) onSnapshot(last.snap, last.savedAt); });
 }
 
 async function main() {

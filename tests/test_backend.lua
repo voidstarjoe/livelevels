@@ -70,7 +70,8 @@ end
 ------------------------------------------------------------------------
 -- Snapshot DTO vs the contract example
 ------------------------------------------------------------------------
-local example = D.decode(assert(io.open("docs/examples/snapshot-v1.json")):read("a"))
+local function readJson(path) return D.decode(assert(io.open(path)):read("a")) end
+local example = readJson("docs/examples/snapshot-v2.json")
 local backend = { name = "ivev-mgba", version = "test", emulator = "mGBA" }
 local snap = dto.build({ backend = backend, gameCode = "AGB-BPRE", state = "ok" })
 local enc = json.encode(snap)
@@ -96,16 +97,14 @@ local function sameShape(want, have, path, skip)
 end
 
 do
-  assert(got.type == "snapshot" and got.v == 1 and got.status.state == "ok", "envelope")
-  -- seq/time are added when publishing; catalog entries depend on the save
-  sameShape(example, got, "", { [".seq"] = true, [".time"] = true, [".backend"] = true,
-    [".catalog.species"] = true, [".catalog.abilities"] = true })
-  -- catalog: per-species shape against the example's first species
-  local _, wantSp = next(example.catalog.species)
-  for id, sp in pairs(got.catalog.species) do sameShape(wantSp, sp, ".catalog.species." .. id, {}) end
-  local _, wantAb = next(example.catalog.abilities)
-  for id, ab in pairs(got.catalog.abilities) do sameShape(wantAb, ab, ".catalog.abilities." .. id, {}) end
-  assert(#got.catalog.types == 18 and got.catalog.types[10] == "???", "type names")
+  assert(got.type == "snapshot" and got.v == 2 and got.status.state == "ok", "envelope")
+  -- seq/time are added when publishing; the example's ids are made up
+  sameShape(example, got, "", { [".seq"] = true, [".time"] = true, [".backend"] = true })
+  assert(got.catalog == nil and got.box == nil, "v2: no catalog, no box in the snapshot")
+  assert(got.game.romId:match("^h?%x+$"), "romId")
+  assert(got.save.id:match("^%x%x%x%x%x%x%x%x$"), "save id = trainer ID, 8 hex digits")
+  assert(#got.boxes.hashes == 14 and got.boxes.current >= 0 and got.boxes.current < 14, "14 box hashes")
+  for _, h in ipairs(got.boxes.hashes) do assert(h:match("^%x%x%x%x%x%x%x%x$"), "box hash") end
 
   -- facts match what the panes read
   local first = M.readMon(M.ADDR.playerParty, true)
@@ -113,10 +112,6 @@ do
   assert(p1.speciesId == first.species and p1.nickname == first.name and p1.level == first.level, "party[1]")
   assert(p1.ivs.hp == first.ivs[1] and p1.ivs.spd == first.ivs[6] and p1.evs.spe == first.evs[4], "ivs/evs")
   assert(p1.exp.levelStart <= p1.exp.total and p1.exp.total < p1.exp.nextLevel, "exp bounds")
-  assert(got.catalog.species[tostring(p1.speciesId)], "party species in catalog")
-  for _, e in ipairs(got.catalog.species[tostring(p1.speciesId)].evolutions) do
-    assert(got.catalog.species[tostring(e.target)], "evolution chain in catalog")
-  end
 
   -- the fixture is a single wild battle, party slot 1 vs opponent slot 1,
   -- player Atk +1, opponent Def -2 and paralyzed
@@ -132,13 +127,48 @@ do
     assert(math.type(m.otId) == "integer" and m.otId >= 0, "otId (u32)")
   end
   assert(got.opponent.lastBattle == false and #got.opponent.party >= 1, "opponent")
-  -- box: the fixture copies party slot 1 into box slot 3 (level derived from EXP)
+
+  -- /catalog: every species, the shape of the example
+  local cat = D.decode(dto.catalogBody())
+  local wantCat = readJson("docs/examples/catalog-v2.json")
+  sameShape(wantCat, cat, "", { [".species"] = true, [".abilities"] = true })
+  assert(cat.v == 2 and cat.romId == got.game.romId, "catalog envelope")
+  local _, wantSp = next(wantCat.species)
+  local _, wantAb = next(wantCat.abilities)
+  local n = 0
+  for id, sp in pairs(cat.species) do n = n + 1; sameShape(wantSp, sp, ".species." .. id, {}) end
+  for id, ab in pairs(cat.abilities) do sameShape(wantAb, ab, ".abilities." .. id, {}) end
+  assert(n >= 386, "the whole catalog, got " .. n .. " species")
+  assert(#cat.types == 18 and cat.types[10] == "???", "type names")
+  assert(cat.species[tostring(p1.speciesId)] and cat.species["1"].name == "BULBASAUR", "species entries")
+  for _, e in ipairs(cat.species[tostring(p1.speciesId)].evolutions) do
+    assert(cat.species[tostring(e.target)], "evolution chain in catalog")
+  end
+  assert(dto.catalogBody() == dto.catalogBody(), "built once")
+
+  -- /box/<n>: the fixture copies party slot 1 into the current box, slot 3
+  local cur = got.boxes.current
+  local box = D.decode(dto.box(cur))
+  sameShape(readJson("docs/examples/box-v2.json"), box, "", { [".save"] = true })
+  assert(box.index == cur and box.hash == got.boxes.hashes[cur + 1], "same hash as in the snapshot")
+  assert(box.save == got.save.id and box.romId == got.game.romId, "box identity")
+  assert(#box.name > 0, "box name")
   local copy
-  for _, m in ipairs(got.box.mons) do if m.slot == 3 then copy = m end end
-  assert(got.box.index >= 0 and copy and copy.pid == p1.pid, "box slot 3 = party slot 1")
-  assert(copy.level == first.level and copy.stats == nil, "box mon: level from EXP, no stats")
-  assert(copy.status == nil, "box mons: no status")
-  print("OK: snapshot matches the contract (" .. #enc .. " bytes)")
+  for _, m in ipairs(box.mons) do if m.slot == 3 then copy = m end end
+  assert(copy and copy.pid == p1.pid, "box slot 3 = party slot 1")
+  assert(copy.level == first.level and copy.stats == nil and copy.status == nil, "box mon: level from EXP, no stats/status")
+  assert(dto.box(14) == nil and dto.box(-1) == nil and dto.box("x") == nil, "no such box")
+  -- a changed box changes its hash (and only its own)
+  local st = require("ivev.gen3.storage")
+  local slotAddr = st.base() + 4 + (cur * 30 + 2) * 80
+  local real8 = emu.read8
+  emu.read8 = function(s, a) if a == slotAddr + 40 then return (real8(s, a) + 1) & 0xFF end return real8(s, a) end
+  local again = D.decode(json.encode(dto.build({ backend = backend, gameCode = "AGB-BPRE", state = "ok" })))
+  emu.read8 = real8
+  for i = 1, 14 do
+    assert((again.boxes.hashes[i] ~= got.boxes.hashes[i]) == (i == cur + 1), "only box " .. cur .. "'s hash changes")
+  end
+  print("OK: snapshot, catalog and box match the contract (" .. #enc .. " bytes)")
 
   -- not a supported game: only envelope + status
   ctx.use(nil)
@@ -159,8 +189,8 @@ do
   assert(rom.nationalDex(277) == 252 and rom.nationalDex(411) == 358, "Treecko #252, Chimecho #358")
   assert(rom.nationalDex(252) == nil and rom.nationalDex(276) == nil, "unused old-Unown slots")
   assert(rom.nationalDex(412) == nil and rom.nationalDex(0) == nil, "egg / none")
-  local snap = D.decode(json.encode(dto.build({ backend = {}, gameCode = "AGB-BPRE", state = "ok" })))
-  for id, sp in pairs(snap.catalog.species) do
+  local cat = D.decode(dto.catalogBody())
+  for id, sp in pairs(cat.species) do
     assert(math.type(sp.genderRatio) == "integer" and sp.genderRatio >= 0 and sp.genderRatio <= 255, "genderRatio")
     if tonumber(id) <= 251 then assert(sp.nationalDex == tonumber(id), "nationalDex of " .. id) end
   end

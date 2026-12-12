@@ -1,0 +1,47 @@
+{
+  "v": 2,
+  "romId": "964763c0",
+  "save": "1a2b3c4d",
+  "index": 0,
+  "name": "BOX 1",
+  "hash": "5d1f0a3e",
+  "mons": [
+    {
+      "slot": 3,
+      "pid": 3811264631,
+      "nickname": "PIDGEY",
+      "speciesId": 16,
+      "level": 13,
+      "exp": {
+        "total": 1481,
+        "levelStart": 1261,
+        "nextLevel": 1612
+      },
+      "natureId": 6,
+      "abilitySlot": 0,
+      "ivs": {
+        "hp": 16,
+        "atk": 25,
+        "def": 26,
+        "spe": 19,
+        "spa": 19,
+        "spd": 1
+      },
+      "evs": {
+        "hp": 5,
+        "atk": 5,
+        "def": 6,
+        "spe": 12,
+        "spa": 0,
+        "spd": 0
+      },
+      "pokerus": {
+        "strain": 0,
+        "daysLeft": 0
+      },
+      "isEgg": false,
+      "heldItemId": 0,
+      "otId": 0
+    }
+  ]
+}

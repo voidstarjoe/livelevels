@@ -98,5 +98,12 @@ if (seen) {
 } else {
   const file = args[0] ? new URL(args[0], `file://${process.cwd()}/`) : new URL("ivev-live.json", logs);
   if (!existsSync(file)) { console.error(`not found: ${file.pathname} (is ivev.lua running in mGBA?)`); process.exit(1); }
-  console.log(snapshot(JSON.parse(readFileSync(file, "utf8"))));
+  const snap = JSON.parse(readFileSync(file, "utf8"));
+  // contract v2: the catalog is not in the snapshot; ivev.lua writes it next to the logs
+  if (!snap.catalog) {
+    const cat = new URL("ivev-catalog.json", logs);
+    if (!existsSync(cat)) { console.error(`not found: ${cat.pathname}`); process.exit(1); }
+    snap.catalog = JSON.parse(readFileSync(cat, "utf8"));
+  }
+  console.log(snapshot(snap));
 }

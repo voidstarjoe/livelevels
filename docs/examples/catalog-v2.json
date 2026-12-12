@@ -1,0 +1,211 @@
+{
+  "v": 2,
+  "romId": "964763c0",
+  "species": {
+    "16": {
+      "name": "PIDGEY",
+      "baseStats": {
+        "hp": 40,
+        "atk": 45,
+        "def": 40,
+        "spe": 56,
+        "spa": 35,
+        "spd": 35
+      },
+      "types": [
+        0,
+        2
+      ],
+      "growthRate": 3,
+      "evYield": {
+        "hp": 0,
+        "atk": 0,
+        "def": 0,
+        "spe": 1,
+        "spa": 0,
+        "spd": 0
+      },
+      "abilities": [
+        51,
+        0
+      ],
+      "evolutions": [
+        {
+          "method": 4,
+          "param": 18,
+          "target": 17
+        }
+      ],
+      "genderRatio": 127,
+      "nationalDex": 16
+    },
+    "17": {
+      "name": "PIDGEOTTO",
+      "baseStats": {
+        "hp": 63,
+        "atk": 60,
+        "def": 55,
+        "spe": 71,
+        "spa": 50,
+        "spd": 50
+      },
+      "types": [
+        0,
+        2
+      ],
+      "growthRate": 3,
+      "evYield": {
+        "hp": 0,
+        "atk": 0,
+        "def": 0,
+        "spe": 2,
+        "spa": 0,
+        "spd": 0
+      },
+      "abilities": [
+        51,
+        0
+      ],
+      "evolutions": [
+        {
+          "method": 4,
+          "param": 36,
+          "target": 18
+        }
+      ],
+      "genderRatio": 127,
+      "nationalDex": 17
+    },
+    "18": {
+      "name": "PIDGEOT",
+      "baseStats": {
+        "hp": 83,
+        "atk": 80,
+        "def": 75,
+        "spe": 91,
+        "spa": 70,
+        "spd": 70
+      },
+      "types": [
+        0,
+        2
+      ],
+      "growthRate": 3,
+      "evYield": {
+        "hp": 0,
+        "atk": 0,
+        "def": 0,
+        "spe": 3,
+        "spa": 0,
+        "spd": 0
+      },
+      "abilities": [
+        51,
+        0
+      ],
+      "evolutions": [],
+      "genderRatio": 127,
+      "nationalDex": 18
+    },
+    "19": {
+      "name": "RATTATA",
+      "baseStats": {
+        "hp": 30,
+        "atk": 56,
+        "def": 35,
+        "spe": 72,
+        "spa": 25,
+        "spd": 35
+      },
+      "types": [
+        0
+      ],
+      "growthRate": 0,
+      "evYield": {
+        "hp": 0,
+        "atk": 0,
+        "def": 0,
+        "spe": 1,
+        "spa": 0,
+        "spd": 0
+      },
+      "abilities": [
+        50,
+        62
+      ],
+      "evolutions": [
+        {
+          "method": 4,
+          "param": 20,
+          "target": 20
+        }
+      ],
+      "genderRatio": 127,
+      "nationalDex": 19
+    },
+    "20": {
+      "name": "RATICATE",
+      "baseStats": {
+        "hp": 55,
+        "atk": 81,
+        "def": 60,
+        "spe": 97,
+        "spa": 50,
+        "spd": 70
+      },
+      "types": [
+        0
+      ],
+      "growthRate": 0,
+      "evYield": {
+        "hp": 0,
+        "atk": 0,
+        "def": 0,
+        "spe": 2,
+        "spa": 0,
+        "spd": 0
+      },
+      "abilities": [
+        50,
+        62
+      ],
+      "evolutions": [],
+      "genderRatio": 127,
+      "nationalDex": 20
+    }
+  },
+  "abilities": {
+    "51": {
+      "name": "KEEN EYE",
+      "description": "Prevents loss of accuracy."
+    },
+    "50": {
+      "name": "RUN AWAY",
+      "description": "Makes escaping easier."
+    },
+    "62": {
+      "name": "GUTS",
+      "description": "Ups ATTACK if suffering."
+    }
+  },
+  "types": [
+    "Normal",
+    "Fighting",
+    "Flying",
+    "Poison",
+    "Ground",
+    "Rock",
+    "Bug",
+    "Ghost",
+    "Steel",
+    "???",
+    "Fire",
+    "Water",
+    "Grass",
+    "Electric",
+    "Psychic",
+    "Ice",
+    "Dragon",
+    "Dark"
+  ]
+}

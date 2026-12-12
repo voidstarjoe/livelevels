@@ -1,15 +1,16 @@
--- Builds the snapshot DTO of docs/contract.md (v1): facts only, no analysis.
+-- Builds the DTOs of docs/contract.md (v2): the snapshot (live data), the
+-- catalog (static ROM data) and the PC boxes. Facts only, no analysis.
 local ctx = require("ivev.ctx")
 local json = require("ivev.json")
 local pokemon = require("ivev.gen3.pokemon")
 local rom = require("ivev.gen3.rom")
 local battle = require("ivev.gen3.battle")
+local storage = require("ivev.gen3.storage")
 
 local dto = {}
 
-dto.VERSION = 1
+dto.VERSION = 2
 local KEYS = { "hp", "atk", "def", "spe", "spa", "spd" }
-local BOX_COUNT, BOX_SLOTS = 14, 30
 
 local function stats6(a)
   local o = {}
@@ -131,21 +132,67 @@ local function readBattle(partyRaw, enemyRaw)
     trainer = s.kind == "trainer" and battle.trainer() or json.null }
 end
 
-local function readBox()
-  local ptr = ctx.r32(ctx.addr.pokemonStoragePtr)
-  if ptr < 0x02000000 or ptr >= 0x02040000 then return json.null end
-  local box = ctx.r8(ptr)
-  if box >= BOX_COUNT then return json.null end
-  local mons = json.array()
-  for i = 0, BOX_SLOTS - 1 do
-    local m = pokemon.read(ptr + 4 + (box * BOX_SLOTS + i) * pokemon.BOX_MON_SIZE, false)
-    if m then mons[#mons + 1] = monDto(m, i + 1) end
+-- Identity of the save: the player's trainer ID (SaveBlock2 +0x0A, u32) as 8
+-- hex digits; nil before a game is loaded or started.
+local function saveId()
+  local ptr = ctx.addr.saveBlock2Ptr and ctx.r32(ctx.addr.saveBlock2Ptr) or 0
+  if ptr < 0x02000000 or ptr >= 0x02040000 then return nil end
+  local tid = ctx.r16(ptr + 0x0A) | (ctx.r16(ptr + 0x0C) << 16) -- 2-aligned only
+  if tid == 0 then return nil end
+  return string.format("%08x", tid)
+end
+
+-- The PC boxes in the snapshot: the current box and one hash per box (its
+-- slots and name), so the GUI fetches /box/<n> only for the boxes that
+-- changed. A box is hashed again only when its bytes change.
+local boxRaw, boxHash = {}, {}
+local function boxSummary()
+  local ptr = storage.base()
+  if not ptr then return json.null end
+  local hashes = json.array()
+  for n = 0, storage.BOX_COUNT - 1 do
+    local raw = storage.raw(ptr, n)
+    if raw ~= boxRaw[n] then boxRaw[n], boxHash[n] = raw, ctx.hash(raw) end
+    hashes[n + 1] = boxHash[n]
   end
-  return { index = box, mons = mons }
+  return { current = storage.current(ptr), hashes = hashes }
 end
 
 -- exposed for tests/tools: catalog of the given species (+ evolution chains)
 dto.catalog = buildCatalog
+
+-- The whole catalog of the loaded ROM (every species 1..411 and the abilities
+-- they use), built once per ROM: a table (logs) and its JSON (`/catalog`).
+local full = { romId = nil, tbl = nil, text = nil }
+local function fullCatalog()
+  local id = ctx.romId()
+  if full.romId ~= id then
+    local ids = {}
+    for sp = 1, rom.DEX_SPECIES do ids[#ids + 1] = sp end
+    local c = buildCatalog(ids)
+    full.romId, full.tbl = id, c
+    full.text = json.encode({ v = dto.VERSION, romId = id, species = c.species, abilities = c.abilities, types = c.types })
+  end
+  return full
+end
+function dto.fullCatalog() return fullCatalog().tbl end
+function dto.catalogBody() return fullCatalog().text end
+
+-- `/box/<n>` (n 0-based): the box's name, hash and Pokemon; nil if there is no
+-- such box or the PC data isn't readable.
+function dto.box(n)
+  n = tonumber(n)
+  if math.type(n) ~= "integer" or n < 0 or n >= storage.BOX_COUNT then return nil end
+  local ptr = storage.base()
+  if not ptr then return nil end
+  local mons = json.array()
+  for i = 0, storage.BOX_SLOTS - 1 do
+    local m = storage.mon(ptr, n, i)
+    if m then mons[#mons + 1] = monDto(m, i + 1) end
+  end
+  return json.encode({ v = dto.VERSION, romId = ctx.romId(), save = saveId() or json.null, index = n,
+    name = storage.name(ptr, n), hash = ctx.hash(storage.raw(ptr, n)), mons = mons })
+end
 
 -- env: { backend = {...}, gameCode = string|nil, state = "ok"|"no-game"|..., message = string|nil }
 -- Returns the snapshot without seq/time (the caller adds them when publishing).
@@ -163,6 +210,7 @@ function dto.build(env)
   end
   snap.game = {
     code = env.gameCode or p.gameCode,
+    romId = ctx.romId(),
     profile = p.id,
     name = p.name,
     generation = p.generation,
@@ -185,13 +233,9 @@ function dto.build(env)
   snap.party = party
   snap.opponent = { lastBattle = not battle.inBattle(), party = enemy }
   snap.battle = readBattle(partyRaw, enemyRaw)
-  snap.box = readBox()
-
-  local ids = {}
-  for _, list in ipairs({ party, enemy, snap.box ~= json.null and snap.box.mons or {} }) do
-    for _, m in ipairs(list) do if m.speciesId then ids[#ids + 1] = m.speciesId end end
-  end
-  snap.catalog = buildCatalog(ids)
+  local sid = saveId()
+  snap.save = sid and { id = sid } or json.null
+  snap.boxes = boxSummary()
   return snap
 end
 

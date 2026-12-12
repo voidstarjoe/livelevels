@@ -1,7 +1,7 @@
 // Pure helpers over the snapshot DTO (docs/contract.md). No DOM, no network:
 // testable with Node.
 
-export const CONTRACT_VERSION = 1;
+export const CONTRACT_VERSION = 2;
 
 // Can this GUI read the snapshot?
 export function isCompatible(snap) {

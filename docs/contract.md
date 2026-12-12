@@ -1,4 +1,4 @@
-# ivev data contract — v1
+# ivev data contract — v2
 
 The contract between a **backend** (something that reads a running Pokémon game, today the
 mGBA Lua script) and the **GUI**. The GUI knows only this contract: nothing about emulators,
@@ -13,8 +13,16 @@ Principles:
   by the GUI.
 - **Game rules are explicit.** Anything that differs between games or hacks (EV cap per stat,
   physical/special split…) travels in `game.rules`; the GUI never hardcodes it.
-- **Full snapshots.** Every message carries the whole state. It is a few KB, so there is no
-  delta logic to get wrong.
+- **Full snapshots of the live state.** Every message carries the whole *live* state (party,
+  battle…). It is a few KB, so there is no delta logic to get wrong.
+- **Static and slow data apart, fetched once.** The ROM's data (catalog, icons) never changes
+  for a ROM: the GUI fetches it once per `game.romId` and keeps it. The PC boxes change
+  rarely: the snapshot lists one hash per box and the GUI fetches only the boxes whose hash
+  differs from the copy it keeps (`save.id` + box). The GUI can then also show the kept data
+  while the backend is not running.
+
+v2 (2026-12-12) moved `catalog` and `box` out of the snapshot (`GET /catalog`, `GET /box/<n>`)
+and added `game.romId`, `save` and `boxes`.
 
 ## Transport
 
@@ -29,6 +37,8 @@ on the host the page came from.
 |---|---|
 | `GET /events` | `text/event-stream` ([Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html)). One `snapshot` event right after connecting, then one per state change. A comment line (`: ping`) every 15 s keeps the connection alive. |
 | `GET /snapshot` | The latest snapshot as `application/json` (debugging, `curl`). |
+| `GET /catalog` | The ROM's whole [catalog](#catalog) as `application/json`. 503 while no supported game is loaded. |
+| `GET /box/<n>` | PC box `n` (0-based, below the number of box hashes in the snapshot) as `application/json` (see [Box](#box)). 404 for no such box or while the PC data is not readable, 503 while no supported game is loaded. |
 | `GET /icon/<speciesId>`, `GET /icon/egg` | The species' menu icon as `application/json` (see [Icon](#icon)). 404 for an unknown species, 503 while no supported game is loaded. |
 
 All responses carry `Access-Control-Allow-Origin: *` and `Cache-Control: no-cache`.
@@ -38,7 +48,7 @@ SSE framing of a snapshot:
 ```
 event: snapshot
 id: 42
-data: {"type":"snapshot","v":1,"seq":42,...}
+data: {"type":"snapshot","v":2,"seq":42,...}
 
 ```
 
@@ -58,7 +68,7 @@ itself, so the GUI survives emulator restarts.
 - **Stat keys**: `hp`, `atk`, `def`, `spe`, `spa`, `spd`. Every per-stat value is an object with
   these keys (never a positional array). Battle-only stats add `acc` and `eva`.
 - **IDs** are the game's internal numbers (species, ability, type, item, nature). Names come
-  from the `catalog` (read from the ROM, so in the game's language) except for natures, whose
+  from the [catalog](#catalog) (read from the ROM, so in the game's language) except for natures, whose
   names are fixed and translated by the GUI.
 - `null` means "unknown / not applicable"; a missing field means "this backend does not
   provide it" (treat the same way).
@@ -69,7 +79,7 @@ itself, so the GUI survives emulator restarts.
 | Field | Type | Meaning |
 |---|---|---|
 | `type` | `"snapshot"` | |
-| `v` | int | contract version (1) |
+| `v` | int | contract version (2) |
 | `seq` | int | increases by 1 per message; resets when the backend restarts |
 | `time` | string | ISO 8601 UTC |
 | `backend` | object | `name`, `version`, `emulator` (free text, for display/debug) |
@@ -78,8 +88,8 @@ itself, so the GUI survives emulator restarts.
 | `party` | Mon[] | the player's party |
 | `opponent` | object | `lastBattle` (bool: data from a finished battle), `party`: Mon[] |
 | `battle` | Battle or null | null when not in battle |
-| `box` | object or null | last PC box opened: `index` (0-based), `mons`: Mon[] (no `stats`/`hp`); null if the PC data is not readable yet |
-| `catalog` | object | data needed to interpret the IDs, see below |
+| `save` | object or null | the save being played: `id` (the player's trainer ID, 8 hex digits: TID + SID). null before a game is started. Keys the GUI's copy of the boxes |
+| `boxes` | object or null | PC boxes: `current` (0-based: the box last opened in the PC), `hashes` (one string per box, so its length is the number of boxes: 14 in Gen 3; a hash changes when the box's Pokémon or name change). null if the PC data is not readable yet |
 
 When `status.state` is not `"ok"`, the other state fields may be empty or missing.
 
@@ -88,6 +98,7 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | Field | Meaning |
 |---|---|
 | `code` | cartridge game code, e.g. `AGB-BPRE` |
+| `romId` | identity of the ROM: its CRC32 as 8 hex digits (a hash with an `h` prefix if the emulator can't give it). Keys the catalog and the icons |
 | `profile` | backend profile that recognized the ROM, e.g. `frlgplus`, `firered-us-1.0`, `emerald-us` |
 | `name` | display name |
 | `generation` | 3 |
@@ -144,8 +155,8 @@ reset when a Pokémon leaves the field.
 
 ### Catalog
 
-Only the entries referenced by the snapshot are included (plus the species of their evolution
-chains).
+`GET /catalog`: every species of the ROM (internal IDs 1–411 in Gen 3) and the abilities they
+use. `v` and `romId` as in the snapshot. Built once per ROM by the backend (~115 KB).
 
 | Field | Meaning |
 |---|---|
@@ -153,10 +164,25 @@ chains).
 | `abilities[id]` | `name`, `description` |
 | `types` | type names by ID (ID 9 is the unused `???` type in Gen 3) |
 
+### Box
+
+`GET /box/<n>`:
+
+| Field | Meaning |
+|---|---|
+| `v`, `romId` | as in the snapshot |
+| `save` | the save's id (as `save.id` in the snapshot) |
+| `index` | 0-based |
+| `name` | the box name set in the game |
+| `hash` | the same hash the snapshot lists for this box (a GUI keeps it to know when to fetch again) |
+| `mons` | Mon[] of the occupied slots (`slot` 1–30), without `stats`, `hp`, `status` |
+
 ## Example
 
-[`examples/snapshot-v1.json`](examples/snapshot-v1.json): a real snapshot built from the
-user's save and ROM (party of two, outside a battle).
+[`examples/snapshot-v2.json`](examples/snapshot-v2.json): a snapshot built from a real save
+and ROM (party of two, outside a battle; `save.id` and the box hashes are made up).
+[`examples/catalog-v2.json`](examples/catalog-v2.json): the catalog entries that snapshot
+needs (the real one has every species). [`examples/box-v2.json`](examples/box-v2.json): a box.
 
 A battle fragment (illustrative values):
 
@@ -183,8 +209,8 @@ A battle fragment (illustrative values):
 ## Icon
 
 Game graphics are read from the user's ROM by the backend; the GUI never ships them. An icon
-does not change during a session, so it is not part of the snapshot: the GUI asks for it once
-per species and keeps it (keyed by `game.code` + `game.profile`).
+never changes for a ROM, so it is not part of the snapshot: the GUI asks for it once per
+species and keeps it (keyed by `game.romId`).
 
 ```json
 {"width": 32, "height": 32,
@@ -196,8 +222,11 @@ Palette index 0 is transparent. Gen 3: the first frame of the party-menu icon.
 
 ## Open points
 
-- Moves (IDs, PP) and held item names are not in v1; they can be added later without a new
+- Moves (IDs, PP) and held item names are not in v2; they can be added later without a new
   version.
+- History (encounters, battles, EV gains…): to record even while no GUI is connected, the
+  backend would append events to a log and serve them incrementally (e.g. `GET /log?after=<id>`);
+  not designed yet.
 - `settings.ivCalc` / `evCalc` stay null until the backend reads the FRLG+ Key System flags
   (backlog).
 - GUI → backend commands are not needed yet. If they become needed: a `POST` endpoint, or a

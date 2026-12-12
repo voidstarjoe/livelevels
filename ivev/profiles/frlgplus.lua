@@ -41,6 +41,7 @@ return {
     trainerOpponentA  = 0x0203830E, -- u16 gTrainerBattleOpponent_A (vanilla 0x020386AE; found next
                                     -- to the gTrainers literals; to check in-game)
     saveBlock1Ptr     = 0x0300500C, -- gSaveBlock1Ptr (vanilla 0x03005008); rivalName at +0x3A4C
+    saveBlock2Ptr     = 0x03005010, -- gSaveBlock2Ptr (vanilla 0x0300500C); trainer ID (u32) at +0x0A
     -- ROM
     baseStats         = 0x0827FC20, -- gBaseStats, 28B per species (vanilla 0x08254784)
     abilityNames      = 0x082778EC, -- gAbilityNames, 13B per ability

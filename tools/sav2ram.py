@@ -35,7 +35,13 @@ MON_ICON_PAL_IDX = 0x0845D148  # ROM gMonIconPaletteIndices (u8 per species)
 MON_ICON_PALS = 0x0845D300  # ROM gMonIconPaletteTable (8B per palette)
 NATIONAL_DEX = 0x08279C9A  # ROM sSpeciesToNationalPokedexNum (u16 per species 1..411)
 EGG = 412
-FAKE_STORAGE = 0x02029000  # arbitrary EWRAM spot for the PokemonStorage struct
+TRAINER_OPPONENT_A = 0x0203830E  # u16 gTrainerBattleOpponent_A (FRLG+)
+SAVE_BLOCK1_PTR = 0x0300500C  # gSaveBlock1Ptr (FRLG+)
+RIVAL_NAME_OFF = 0x3A4C  # SaveBlock1.rivalName
+TRAINERS = 0x08264C1C  # ROM gTrainers (40B each)
+TRAINER_CLASS_NAMES = 0x082646AC  # ROM gTrainerClassNames (13B each)
+FAKE_STORAGE = 0x02029000
+FAKE_SAVE_BLOCK1 = 0x02030000  # arbitrary EWRAM spot; only rivalName is filled  # arbitrary EWRAM spot for the PokemonStorage struct
 
 
 def main():
@@ -79,6 +85,12 @@ def main():
         BATTLER_PARTY_IDX: struct.pack("<4H", 0, 0, 0, 0),
         BATTLE_MONS: battle_mons,
         FAKE_STORAGE: storage,
+        # trainer battles: opponent = trainer 414 (Brock in FRLG+); the rival's
+        # name comes from the save (SaveBlock1 = sections 1-4)
+        TRAINER_OPPONENT_A: struct.pack("<H", 414),
+        SAVE_BLOCK1_PTR: struct.pack("<I", FAKE_SAVE_BLOCK1),
+        FAKE_SAVE_BLOCK1 + RIVAL_NAME_OFF:
+            b"".join(secs[k][:0xF80] for k in range(1, 5))[RIVAL_NAME_OFF:RIVAL_NAME_OFF + 8],
     }
     if len(sys.argv) > 3:
         rom = open(sys.argv[3], "rb").read()
@@ -90,7 +102,7 @@ def main():
                            (EXP_TABLES, 6 * 101 * 4)):
             regions[addr] = rom[addr - 0x08000000:addr - 0x08000000 + size]
         # icons: the tables, the 3 palettes, the graphics of the party species + egg
-        for addr, size in ((NATIONAL_DEX, 411 * 2), (MON_ICONS, 440 * 4), (MON_ICON_PAL_IDX, 440), (MON_ICON_PALS, 3 * 8)):
+        for addr, size in ((TRAINERS, 744 * 40), (TRAINER_CLASS_NAMES, 107 * 13), (NATIONAL_DEX, 411 * 2), (MON_ICONS, 440 * 4), (MON_ICON_PAL_IDX, 440), (MON_ICON_PALS, 3 * 8)):
             regions[addr] = rom[addr - 0x08000000:addr - 0x08000000 + size]
         for k in range(3):
             ptr = struct.unpack_from("<I", rom, MON_ICON_PALS - 0x08000000 + 8 * k)[0]

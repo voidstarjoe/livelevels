@@ -168,6 +168,27 @@ do
 end
 
 ------------------------------------------------------------------------
+-- Trainer battles: the trainer's class and name (rivals: the save's name)
+------------------------------------------------------------------------
+do
+  local flagsAddr = ctx.addr.battleTypeFlags
+  local real32, real16 = emu.read32, emu.read16
+  local trainerId = 414
+  emu.read32 = function(s, a) if a == flagsAddr then return 8 end return real32(s, a) end -- bit 3: trainer
+  emu.read16 = function(s, a) if a == ctx.addr.trainerOpponentA then return trainerId end return real16(s, a) end
+  local function battleOf() return D.decode(json.encode(dto.build({ backend = {}, gameCode = "AGB-BPRE", state = "ok" }))).battle end
+  local b = battleOf()
+  assert(b.kind == "trainer" and b.trainer.id == 414 and b.trainer.className == "LEADER" and b.trainer.name == "BROCK",
+    "trainer 414 = LEADER BROCK, got " .. tostring(b.trainer.className) .. " " .. tostring(b.trainer.name))
+  trainerId = 326 -- the rival's first battle: the ROM says TERRY, the game shows the player's choice
+  b = battleOf()
+  assert(b.trainer.className == "RIVAL" and #b.trainer.name > 0 and b.trainer.name ~= "TERRY", "rival named from the save")
+  emu.read32, emu.read16 = real32, real16
+  assert(battleOf().trainer == D.NULL, "wild battle: no trainer")
+  print("OK: trainer battles")
+end
+
+------------------------------------------------------------------------
 -- Status decoding (STATUS1)
 ------------------------------------------------------------------------
 do

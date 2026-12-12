@@ -15,6 +15,9 @@ return {
     { addr = 0x0826DB8C + 1 * 11, text = "BULBASAUR" }, -- gSpeciesNames[1]
     { addr = 0x082778EC + 1 * 13, text = "STENCH" },    -- gAbilityNames[1]
   },
+  -- trainer classes whose name is the rival's (the player's choice, in the save)
+  rivalClasses = { [81] = true, [89] = true, [90] = true }, -- RIVAL, RIVAL, CHAMPION
+  rivalNameOffset = 0x3A4C, -- in SaveBlock1
   rules = {
     ivMax = 31,
     evCapStat = 252, -- FRLG+ change; vanilla Gen 3 is 255
@@ -35,6 +38,9 @@ return {
     battlersCount     = 0x02023B4C, -- u8; 2 = single, 4 = double (vanilla 0x02023BCC)
     battlerPartyIdx   = 0x02023B4E, -- u16[4] party slot per battler; even = player (vanilla 0x02023BCE)
     battleMons        = 0x02023B64, -- gBattleMons[4], 0x58B each (vanilla 0x02023BE4)
+    trainerOpponentA  = 0x0203830E, -- u16 gTrainerBattleOpponent_A (vanilla 0x020386AE; found next
+                                    -- to the gTrainers literals; to check in-game)
+    saveBlock1Ptr     = 0x0300500C, -- gSaveBlock1Ptr (vanilla 0x03005008); rivalName at +0x3A4C
     -- ROM
     baseStats         = 0x0827FC20, -- gBaseStats, 28B per species (vanilla 0x08254784)
     abilityNames      = 0x082778EC, -- gAbilityNames, 13B per ability
@@ -42,6 +48,8 @@ return {
     speciesNames      = 0x0826DB8C, -- gSpeciesNames, 11B per species
     evolutions        = 0x08284BF0, -- gEvolutionTable, 5 x 8B per species
     expTables         = 0x0827EF80, -- gExperienceTables, [6 growth rates][101 levels] u32
+    trainers          = 0x08264C1C, -- gTrainers, 40B each: class u8 @1, name 12B @4 (Brock = 414)
+    trainerClassNames = 0x082646AC, -- gTrainerClassNames, 13B each (LEADER = 84)
     nationalDex       = 0x08279C9A, -- sSpeciesToNationalPokedexNum, u16 per species 1..411
     monIcons          = 0x0845CA68, -- gMonIconTable, u32 ptr per species (4bpp, 2 frames of 32x32)
     monIconPalIdx     = 0x0845D148, -- gMonIconPaletteIndices, u8 per species

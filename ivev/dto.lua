@@ -127,7 +127,8 @@ local function readBattle(partyRaw, enemyRaw)
     if found then sides = sides + 1 end
   end
   table.sort(active, function(a, b) return a.position < b.position end)
-  return { kind = s.kind, double = s.double, pending = sides < 2, active = active }
+  return { kind = s.kind, double = s.double, pending = sides < 2, active = active,
+    trainer = s.kind == "trainer" and battle.trainer() or json.null }
 end
 
 local function readBox()

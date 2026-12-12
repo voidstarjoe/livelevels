@@ -1,6 +1,7 @@
 -- Gen 3 battle state: who is on the field, battle type, BattlePokemon structs.
 local ctx = require("ivev.ctx")
 local pokemon = require("ivev.gen3.pokemon")
+local text = require("ivev.gen3.text")
 
 local B = {}
 
@@ -37,6 +38,23 @@ function B.mon(battler)
   m.acc, m.eva = ctx.r8(bm + 30) - 6, ctx.r8(bm + 31) - 6
   m.status, m.sleepTurns = pokemon.status(ctx.r32(bm + 0x4C)) -- status1
   return m
+end
+
+-- The trainer of a trainer battle: { id, classId, className, name }. Rivals
+-- are named by the player: their name comes from the save, not the ROM table.
+local TRAINER_SIZE, CLASS_NAME_SIZE = 40, 13
+function B.trainer()
+  local a, p = ctx.addr, ctx.profile
+  local id = ctx.r16(a.trainerOpponentA)
+  local e = a.trainers + id * TRAINER_SIZE
+  local class = ctx.r8(e + 1)
+  local name = text.decode(e + 4, 12)
+  if p.rivalClasses and p.rivalClasses[class] then
+    local sb1 = ctx.r32(a.saveBlock1Ptr)
+    if sb1 >= 0x02000000 and sb1 < 0x02040000 then name = text.decode(sb1 + p.rivalNameOffset, 8) end
+  end
+  return { id = id, classId = class, className = text.decode(a.trainerClassNames + class * CLASS_NAME_SIZE, CLASS_NAME_SIZE),
+    name = name }
 end
 
 -- Gen 3 gStatStageRatios, stage -6..+6

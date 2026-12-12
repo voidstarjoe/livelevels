@@ -123,3 +123,31 @@ if i != -1:
     a = 0x08000000 + i
     shedinja = struct.unpack_from("<H", d, i + (303 - 1) * 2)[0]
     print(f"sSpeciesToNationalPokedexNum 0x{a:08X} ({refs(a)} refs; Shedinja 303 -> #{shedinja}, expected 292)")
+
+# Trainers: gTrainerClassNames (13B, LEADER = class 84), gTrainers (40B, name
+# at +4, LEADER BROCK = trainer 414) right after it; gTrainerBattleOpponent_A
+# = the EWRAM literal found most often next to the gTrainers literals (it is
+# not at a fixed shift from vanilla). The rival's name: gSaveBlock1Ptr + 0x3A4C.
+i = d.find(enc("BROCK") + b"\xff")
+while i != -1:
+    base = i - 4 - 414 * 40
+    if base > 0 and refs(0x08000000 + base) > 5 and d[i - 3] == 84:
+        trainers = 0x08000000 + base
+        # the class names table (107 x 13B) ends where gTrainers starts
+        cls = d.find(enc("LEADER") + b"\xff", base - 2000, base)
+        while cls != -1 and not 0 <= base - (cls - 84 * 13 + 107 * 13) < 4:
+            cls = d.find(enc("LEADER") + b"\xff", cls + 1, base)
+        print(f"gTrainers 0x{trainers:08X} ({refs(trainers)} refs)  gTrainerClassNames 0x{0x08000000 + cls - 84 * 13:08X}")
+        near = collections.Counter()
+        lit = struct.pack("<I", trainers)
+        j = d.find(lit)
+        while j != -1:
+            for off in range(-24, 28, 4):
+                v = struct.unpack_from("<I", d, j + off)[0]
+                if 0x02030000 <= v < 0x02040000:
+                    near[v] += 1
+            j = d.find(lit, j + 1)
+        for a, n in near.most_common(2):
+            print(f"  gTrainerBattleOpponent_A candidate 0x{a:08X} ({n} times next to gTrainers, {c[a]} refs)")
+        break
+    i = d.find(enc("BROCK") + b"\xff", i + 1)

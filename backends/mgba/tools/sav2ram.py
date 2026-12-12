@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a fake RAM image (Lua table of memory regions) from a Gen 3 FRLG .sav,
-placing party/PC data at the addresses ivev.lua reads. Used by tests/test.lua.
+placing party/PC data at the addresses ivev.lua reads. Used by tests/test_backend.lua and
+tests/test_script.lua (run from backends/mgba: `mise run fixture`).
 
 Usage: sav2ram.py <file.sav> <out.lua> [<rom.gba>]
 With the ROM, the ROM tables the script reads are included too (base stats, names,

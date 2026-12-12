@@ -4,7 +4,7 @@
 //   node tools/explain.mjs                    latest snapshot (ivev-live.json)
 //   node tools/explain.mjs --seen [N]         last N Pokemon of ivev-seen.log (default 10)
 //   node tools/explain.mjs FILE               a snapshot JSON file
-// Options: --lang it (default en), --dir DIR (logs folder, default: the repo root)
+// Options: --lang it (default en), --dir DIR (logs folder, default: the mGBA backend's, backends/mgba)
 import { readFileSync, existsSync } from "node:fs";
 import { createI18n } from "../gui/resources/js/lib/i18n.js";
 import { STAT_KEYS, STAT_LABELS, natureText, calcStats, hiddenPower, ivTier, applyStage, expProgress }
@@ -18,7 +18,8 @@ const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] ?? true : null; };
 const lang = opt("--lang") ?? "en";
 const dir = opt("--dir");
-const logs = dir ? new URL(`file://${dir.startsWith("/") ? dir : process.cwd() + "/" + dir}/`) : root;
+const logs = dir ? new URL(`file://${dir.startsWith("/") ? dir : process.cwd() + "/" + dir}/`)
+  : new URL("backends/mgba/", root); // ivev.lua writes its logs next to itself
 const seen = args.includes("--seen") ? (args.splice(args.indexOf("--seen"), 1), Number(args.shift() ?? 10) || 10) : null;
 const dicts = Object.fromEntries(["en", "it"].map((l) =>
   [l, JSON.parse(readFileSync(new URL(`gui/resources/i18n/${l}.json`, root)))]));

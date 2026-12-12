@@ -1,10 +1,11 @@
 # Generated test fixture (built from a personal save file)
-tests/fixtures/*.lua
-tests/fixtures/*.json
+backends/mgba/tests/fixtures/*.lua
+backends/mgba/tests/fixtures/*.json
 __pycache__/
 
-# Debug logs written by ivev.lua next to itself
+# Debug logs written by ivev.lua next to itself (backends/mgba)
 ivev-live.json
+ivev-catalog.json
 ivev-*.log
 ivev-*.old.*
 
@@ -20,7 +21,7 @@ CLAUDE.md
 *.ips
 *.ups
 
-# Local configuration of the mGBA script
+# Local configuration of the mGBA script (backends/mgba)
 ivev-config.lua
 
 # Tool caches kept inside the project

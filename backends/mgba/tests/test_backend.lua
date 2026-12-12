@@ -1,6 +1,6 @@
 -- Backend tests: JSON encoder, game detection, snapshot DTO vs docs/contract.md,
 -- SSE server on mock sockets that mimic mGBA 0.10.5's socket API.
--- Usage (from repo root): lua tests/test_backend.lua tests/fixtures/ram.lua
+-- Usage (from backends/mgba, or `mise run test`): lua tests/test_backend.lua tests/fixtures/ram.lua
 package.path = "./?.lua;./tests/?.lua;" .. package.path
 local D = require("json_decode")
 local regions = dofile(arg[1])
@@ -71,7 +71,7 @@ end
 -- Snapshot DTO vs the contract example
 ------------------------------------------------------------------------
 local function readJson(path) return D.decode(assert(io.open(path)):read("a")) end
-local example = readJson("docs/examples/snapshot-v2.json")
+local example = readJson("../../docs/examples/snapshot-v2.json")
 local backend = { name = "ivev-mgba", version = "test", emulator = "mGBA" }
 local snap = dto.build({ backend = backend, gameCode = "AGB-BPRE", state = "ok" })
 local enc = json.encode(snap)
@@ -130,7 +130,7 @@ do
 
   -- /catalog: every species, the shape of the example
   local cat = D.decode(dto.catalogBody())
-  local wantCat = readJson("docs/examples/catalog-v2.json")
+  local wantCat = readJson("../../docs/examples/catalog-v2.json")
   sameShape(wantCat, cat, "", { [".species"] = true, [".abilities"] = true })
   assert(cat.v == 2 and cat.romId == got.game.romId, "catalog envelope")
   local _, wantSp = next(wantCat.species)
@@ -149,7 +149,7 @@ do
   -- /box/<n>: the fixture copies party slot 1 into the current box, slot 3
   local cur = got.boxes.current
   local box = D.decode(dto.box(cur))
-  sameShape(readJson("docs/examples/box-v2.json"), box, "", { [".save"] = true })
+  sameShape(readJson("../../docs/examples/box-v2.json"), box, "", { [".save"] = true })
   assert(box.index == cur and box.hash == got.boxes.hashes[cur + 1], "same hash as in the snapshot")
   assert(box.save == got.save.id and box.romId == got.game.romId, "box identity")
   assert(#box.name > 0, "box name")

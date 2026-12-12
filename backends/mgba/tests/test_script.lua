@@ -1,7 +1,7 @@
 -- ivev.lua loaded the way mGBA loads it, with mock console/callbacks/sockets:
 -- no return values (they crash mGBA 0.10.5), diagnostics, debug logs, reload,
 -- GUI connection messages, unsupported game.
--- Usage (from repo root): lua tests/test_script.lua tests/fixtures/ram.lua
+-- Usage (from backends/mgba, or `mise run test`): lua tests/test_script.lua tests/fixtures/ram.lua
 package.path = "./?.lua;./tests/?.lua;" .. package.path
 local D = require("json_decode")
 local regions = dofile(arg[1])

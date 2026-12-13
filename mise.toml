@@ -17,6 +17,7 @@ description = "All offline tests: mGBA backend (Lua) + script in mGBA mode, GUI 
 run = [
   "cd backends/mgba && lua tests/test_backend.lua tests/fixtures/ram.lua",
   "cd backends/mgba && lua tests/test_script.lua tests/fixtures/ram.lua",
+  "cd backends/mgba && lua tests/test_structs.lua tests/fixtures/ram.lua",
   "cd gui && node --test",
 ]
 

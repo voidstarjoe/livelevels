@@ -146,6 +146,34 @@ assert(traceLines >= 1, "trace")
 print("OK: debug logs (live/catalog/seen/trace as JSON)")
 
 ------------------------------------------------------------------------
+-- data checks in the console: the profile check once; a Pokemon failing the
+-- game's checksum is reported once, and again only when that changes
+------------------------------------------------------------------------
+assert(said("profile check: the party passes the game's checksum"), "profile check after detection")
+messages = {}
+fire("frame", 90)
+assert(not said("profile check"), "not repeated while nothing changes")
+local real32 = emu.read32
+local slot2 = 0x02024204 + 100 + 40 -- an encrypted word of party slot 2
+emu.read32 = function(s, a) if a == slot2 then return real32(s, a) ~ 1 end return real32(s, a) end
+messages = {}
+fire("frame", 90)
+local fails = 0
+for _, m in ipairs(messages) do if m:find("WARN ivev: 1 Pokemon failed the game's checksum (party slot 2)", 1, true) then fails = fails + 1 end end
+assert(fails == 1, "checksum failure reported once, got " .. fails)
+emu.read32 = function(s, a) -- every party slot unreadable: the addresses are wrong
+  if a >= 0x02024204 and a < 0x02024204 + 600 then return real32(s, a) ~ 0x01010101 end
+  return real32(s, a)
+end
+fire("frame", 30)
+assert(said("profile check FAILED"), "profile check failure")
+emu.read32 = real32
+messages = {}
+fire("frame", 30)
+assert(said("profile check: the party passes"), "back to normal: reported again")
+print("OK: data checks in the console (profile check, checksum failures)")
+
+------------------------------------------------------------------------
 -- reload: the previous instance stops
 ------------------------------------------------------------------------
 removed = 0

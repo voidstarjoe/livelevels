@@ -9,6 +9,8 @@ abilities, evolutions, EXP, icons of the party species and of the egg).
 The party is also copied into the enemy party, and party slot 1 into box slot 3,
 to exercise those code paths.
 """
+import json
+import os
 import struct
 import sys
 
@@ -121,6 +123,20 @@ def main():
         for k in range(78):
             ptr = struct.unpack_from("<I", rom, ABILITY_DESCS - 0x08000000 + 4 * k)[0]
             regions.setdefault(ptr, rom[ptr - 0x08000000:ptr - 0x08000000 + 60])
+    # the reference decoding (ivev_sav.py, independent of the Lua decoder) of
+    # the same bytes, for tests/test_structs.lua: party + every PC box slot
+    def ref(raw, party):
+        m = parse_mon(raw, party=party)
+        if m:
+            m["pid"] = struct.unpack_from("<I", raw, 0)[0]
+        return m
+    expected = {
+        "party": [ref(party[i * 100:(i + 1) * 100], True) for i in range(count)],
+        "boxes": [[ref(storage[4 + (b * 30 + s) * 80:4 + (b * 30 + s + 1) * 80], False) for s in range(30)]
+                  for b in range(14)],
+    }
+    with open(os.path.join(os.path.dirname(sys.argv[2]) or ".", "expected.json"), "w") as f:
+        json.dump(expected, f)
     with open(sys.argv[2], "w") as f:
         f.write("return {\n")
         for addr, blob in regions.items():

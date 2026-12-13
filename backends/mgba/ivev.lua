@@ -98,11 +98,41 @@ local function detectGame()
   end
 end
 
+-- Data checks in the console, each message once until it changes: the profile
+-- check (the party passes the game's checksum: the RAM addresses are right for
+-- this ROM) and Pokemon failing the checksum (corrupted data or wrong addresses).
+local lastCheck = nil
+local function checkData(snap)
+  if snap.status.state ~= "ok" or not snap.party then return end
+  local bad, good = {}, 0
+  for _, side in ipairs({ { "party", snap.party }, { "opponent", snap.opponent.party } }) do
+    for _, m in ipairs(side[2]) do
+      if m.invalid then bad[#bad + 1] = side[1] .. " slot " .. m.slot
+      elseif side[1] == "party" then good = good + 1 end
+    end
+  end
+  local key, msg, isWarn
+  if #snap.party > 0 and good == 0 then
+    key, isWarn = "nogood", true
+    msg = "profile check FAILED: no party Pokemon passes the game's checksum (wrong RAM addresses for this ROM?)"
+  elseif #bad > 0 then
+    key, isWarn = "bad:" .. table.concat(bad, ","), true
+    msg = #bad .. " Pokemon failed the game's checksum (" .. table.concat(bad, ", ") .. "): corrupted data or wrong addresses"
+  elseif good > 0 then
+    key, msg = "ok", "profile check: the party passes the game's checksum (" .. good .. " Pokemon)"
+  end
+  if key and key ~= lastCheck then
+    lastCheck = key
+    if isWarn then warn(msg) else log(msg) end
+  end
+end
+
 local function publish()
   local snap = dto.build({
     backend = { name = "ivev-mgba", version = VERSION, emulator = "mGBA" },
     gameCode = gameCode, state = status, message = statusMsg,
   })
+  checkData(snap)
   local key = json.encode(snap)
   if key == lastKey then return end
   lastKey = key
@@ -130,6 +160,7 @@ end
 local cbStart = callbacks:add("start", function()
   -- a (possibly different) game was loaded: detect again
   ctx.use(nil)
+  lastCheck = nil
   refresh()
 end)
 local cbFrame = callbacks:add("frame", function()

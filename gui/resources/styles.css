@@ -458,3 +458,151 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 .tier-Ep { color: hsl(19 75% 60%); }
 .tier-E { color: hsl(9 75% 62%); }
 .tier-Em { color: hsl(0 75% 62%); }
+
+/* --- Box screen: every PC Pokemon in one list --------------------------- */
+.box-tools { display: grid; gap: 0.45rem; }
+.bx-line { display: flex; gap: 0.5rem; align-items: center; }
+#box-search { flex: 1; min-width: 0; }
+#box-count { margin-left: auto; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.chip, .filter-chip {
+  padding: 0.3rem 0.8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--panel);
+  color: var(--text); font: inherit; font-size: 0.85rem;
+}
+.box-active { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.box-active:empty { display: none; }
+.filter-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.55rem; }
+.filter-chip .type { width: 4.2rem; }
+/* columns: icon | species + types | Lv | IV grade | box */
+.box-head, .box-row {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) 2.4rem 2.4rem 2.2rem; gap: 0 0.5rem; align-items: center;
+}
+.box-head { padding: 0 0.6rem; font-size: 0.75rem; color: var(--muted); }
+.box-head span:nth-child(n+3) { text-align: center; }
+.box-list { display: grid; gap: 0.35rem; }
+.box-row {
+  width: 100%; padding: 0.4rem 0.6rem; text-align: left; font: inherit; color: inherit;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+}
+.box-row .icon { width: 40px; height: 40px; }
+.br-main { display: grid; gap: 0.25rem; min-width: 0; }
+.br-main .name { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.br-main .name strong { font-size: 1rem; }
+.br-main .types { margin-top: 0; }
+.br-main .types .type { width: 4.2rem; }
+.br-lv, .br-iv, .br-box { text-align: center; font-variant-numeric: tabular-nums; }
+.br-iv .tier { font-size: 1.05rem; }
+.br-box { color: var(--muted); }
+
+/* bottom sheet for a filter's choices (the types: 17 badges, on/off) */
+.sheet {
+  position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end;
+  background: rgb(0 0 0 / calc(0.5 * var(--fade, 1))); transition: background-color 0.22s ease-out;
+}
+.sheet-panel { position: relative; touch-action: none; transition: transform 0.22s ease-out; }
+.sheet.dragging, .sheet.dragging .sheet-panel { transition: none; }
+/* the swipe-down hint, as on the PC card */
+#sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: grid; gap: 1.2rem; }
+#sheet-body::-webkit-scrollbar { display: none; }
+.sheet-section { display: grid; gap: 0.6rem; }
+.sheet-label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+/* sort: a one-choice list and the reverse switch */
+.opt-list { display: grid; gap: 0.2rem; }
+.opt {
+  display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 0.4rem; border: 0; border-radius: 6px;
+  background: none; color: var(--text); font: inherit; text-align: left;
+}
+.opt.on { background: rgb(106 169 255 / 0.12); }
+.opt-dot { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--muted); flex: none; }
+.opt.on .opt-dot { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, transparent 50%); }
+.switch-track { position: relative; width: 2.2rem; height: 1.2rem; border-radius: 999px; background: var(--border); flex: none; }
+.switch-knob { position: absolute; top: 0.15rem; left: 0.15rem; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--muted); transition: left 0.15s; }
+.switch.on .switch-track { background: rgb(106 169 255 / 0.45); }
+.switch.on .switch-knob { left: 1.15rem; background: var(--text); }
+/* toolbar: the Filter count, the active filters line with Clear all */
+.count-badge {
+  display: inline-grid; place-items: center; min-width: 1.2rem; height: 1.2rem; margin-left: 0.35rem; padding: 0 0.3rem;
+  border-radius: 999px; background: var(--accent); color: #0b1220; font-size: 0.72rem; font-weight: 700;
+}
+#box-sort { white-space: nowrap; }
+.active-line { align-items: flex-start; }
+.active-line .box-active { flex: 1; min-width: 0; }
+.text-btn { flex: none; padding: 0.25rem 0.2rem; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.85rem; }
+.sheet-handle {
+  flex: none; align-self: center; width: 2.6rem; height: 4px; margin: -0.3rem 0 0.1rem; border-radius: 2px;
+  background: rgb(255 255 255 / 0.55);
+}
+.sheet-panel {
+  width: 100%; max-height: 80vh; overflow: hidden; display: flex; flex-direction: column; gap: 0.9rem;
+  padding: 1rem 0.8rem calc(1rem + env(safe-area-inset-bottom));
+  background: var(--panel); border-top: 1px solid var(--border); border-radius: 14px 14px 0 0;
+  animation: slide-up 0.2s ease-out;
+}
+.type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.type-pick { padding: 0.2rem; border: 2px solid transparent; border-radius: 6px; background: none; opacity: 0.4; }
+.type-pick.on { opacity: 1; border-color: var(--text); }
+.type-pick .type { width: 100%; padding: 0.3rem 0; font-size: 0.75rem; }
+
+/* the grade sheet: the operator, then the grid of grades */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg-btn { padding: 0.5rem 0.2rem; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.85rem; }
+.seg-btn + .seg-btn { border-left: 1px solid var(--border); }
+.seg-btn.on { background: rgb(106 169 255 / 0.15); color: var(--text); font-weight: 700; }
+.grade-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.45rem; }
+.grade-pick {
+  padding: 0.45rem 0; border: 2px solid var(--border); border-radius: 6px; background: none; font: inherit;
+  font-size: 1.05rem; opacity: 0.45;
+}
+.grade-pick.on { opacity: 1; border-color: var(--text); }
+
+/* a PC Pokemon's card over the Box screen: the same fitted card as the
+   party's (never scrolls, the radar shrinks). The overlay starts under the
+   top bar (--top = its height, set by main.js), which stays visible, and
+   covers the nav bar down to the bottom of the screen. Swipe left/right for
+   the previous/next one, down to close: only the cards move, the overlay's
+   background fades with them (--fade) and uncovers the list. */
+.overlay {
+  position: fixed; inset: var(--top, 3.4rem) 0 0; z-index: 11; display: flex; flex-direction: column;
+  background: color-mix(in srgb, var(--bg) calc(var(--fade, 1) * 100%), transparent);
+  padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+  transition: background-color 0.22s ease-out; touch-action: pan-x;
+}
+.overlay > .carousel { transition: transform 0.22s ease-out; animation: slide-up 0.22s ease-out; }
+.overlay.dragging, .overlay.dragging > .carousel { transition: none; }
+/* the swipe-down hint: a light bar centered at the top of each card */
+.overlay .card { position: relative; }
+.card-handle {
+  position: absolute; left: 50%; top: 7px; translate: -50% 0;
+  width: 2.6rem; height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.55); pointer-events: none;
+}
+.overlay .analysis.open .an-inner { touch-action: pan-y; }
+@media (min-width: 600px) { .overlay { padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)); } }
+.overlay .carousel {
+  flex: 1 1 0; min-height: 0; gap: 0.6rem; grid-auto-flow: column; grid-auto-columns: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, max-content);
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.overlay .carousel::-webkit-scrollbar { display: none; }
+.overlay .carousel > * { scroll-snap-align: center; scroll-snap-stop: always; }
+.overlay .card > .viz { align-self: stretch; container-type: size; }
+.overlay .viz .radar-wrap { flex: none; max-width: none; }
+.overlay .viz .radar { width: auto; max-width: 100%; height: min(305px, 100cqh); }
+.overlay .card > .analysis { align-self: stretch; min-height: 0; display: flex; flex-direction: column; }
+.overlay .analysis .an-body { flex: 1 1 auto; min-height: 0; }
+.overlay .analysis.open .an-inner { overflow-y: auto; }
+@keyframes slide-up { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .overlay > .carousel, .sheet-panel { animation: none; } }
+
+/* the one loading indicator (every wait for data): a spinning ring, centered
+   in the area the data will fill */
+.loading-area { display: grid; place-items: center; flex: 1 1 auto; min-height: 8rem; }
+.spinner {
+  width: 2.4rem; height: 2.4rem; border-radius: 50%;
+  border: 3px solid var(--border); border-top-color: var(--accent); animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+/* the Box screen's list area fills the room left: the spinner sits in its middle */
+#screen-box { flex: 1; display: flex; flex-direction: column; }
+.box-list.loading { flex: 1; display: flex; }
+#loading { flex: 1; }
+.bhalf > .loading-area { grid-column: 1 / -1; }

@@ -8,7 +8,9 @@ import { installFakeDom, FakeElement } from "./fakedom.js";
 import { rawSnap as snap, fakeFetch } from "./example.js";
 
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
-  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings"];
+  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings",
+  "box-search", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
+  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading"];
 const dom = installFakeDom(IDS);
 // the nav buttons (index.html): one per screen
 for (const name of ["box", "main", "settings"]) {
@@ -16,6 +18,7 @@ for (const name of ["box", "main", "settings"]) {
   b.dataset.screen = name;
   dom.nav.append(b);
 }
+dom.overlay.hidden = dom.sheet.hidden = true; // hidden in index.html
 const click = (name) => dom.nav.children.find((b) => b.dataset.screen === name).listeners.click[0]();
 // every id used by main.js must exist in index.html
 const html = readFileSync(new URL("../resources/index.html", import.meta.url), "utf8");
@@ -57,10 +60,13 @@ test("starts on the Party screen", () => {
 test("a snapshot draws the page (after fetching the ROM's catalog once)", async () => {
   source.onopen();
   source.handlers.snapshot({ data: JSON.stringify(snap) });
-  assert.equal(dom.status.textContent, "Loading the game data…", "contract v2: the catalog comes apart");
+  assert.equal(dom.loading.hidden, false, "contract v2: the catalog comes apart; the spinner while it loads");
+  assert.equal(dom.loading.children[0].children[0].className, "spinner");
+  assert.equal(dom.hint.hidden, true);
   await settle();
   assert.equal(requests.filter((u) => u.endsWith("/catalog")).length, 1);
   assert.equal(dom.status.hidden, true);
+  assert.equal(dom.loading.hidden, true, "loaded: no spinner");
   assert.equal(dom.conn.textContent, "Live");
   assert.equal(dom.hint.hidden, true, "the start hint must disappear");
   assert.equal(dom.party.hidden, false);
@@ -73,7 +79,8 @@ test("a snapshot draws the page (after fetching the ROM's catalog once)", async 
   // the PC boxes: each fetched once (their hashes are new), the current one shown
   assert.equal(requests.filter((u) => /\/box\/\d+$/.test(u)).length, 14);
   assert.equal(dom.box.hidden, false);
-  assert.ok(dom.box.textContent.startsWith("BOX 1"), "the current box, with its name");
+  assert.equal(dom.box.children.length, 1, "one PC Pokemon in the example boxes");
+  assert.equal(dom.box.children[0].className, "box-row");
   assert.ok(dom.box.textContent.includes("PIDGEY"));
   source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 43 }) });
   await settle();
@@ -125,6 +132,136 @@ test("a battle snapshot draws the battle cards", () => {
   source.handlers.snapshot({ data: JSON.stringify(ko) });
   assert.ok(dom.rows.children[1].children[0].children[1].children[0].className.includes("fainted"));
   assert.equal(dom.rows.children[0], own, "rows kept across snapshots");
+});
+
+test("Box screen: filters, then a row opens the card over the list; a swipe down closes it", () => {
+  const own = dom.box.children[0].children[3].textContent; // PIDGEY's grade (the GUI's analysis)
+  const rowsNow = () => dom.box.children.filter((c) => c.className === "box-row").length;
+  // the species filter
+  dom["box-search"].value = "rat";
+  dom["box-search"].listeners.input[0]();
+  assert.equal(rowsNow(), 0);
+  assert.equal(dom.box.textContent, "No Pokémon matches the filters.");
+  dom["box-search"].value = "pidg";
+  dom["box-search"].listeners.input[0]();
+  assert.equal(rowsNow(), 1);
+  // the toolbar: Sort shows the current order; Filter its count (none yet)
+  assert.equal(dom["box-sort"].textContent, "↓ PC order");
+  assert.equal(dom["box-filter-count"].hidden, true);
+  assert.equal(dom["box-active-line"].hidden, true, "no active filters: no line");
+  // the Filter sheet: TYPE then GRADE; opening it filters nothing
+  dom["box-filter"].listeners.click[0]();
+  assert.equal(dom.sheet.hidden, false);
+  assert.equal(rowsNow(), 1, "just opened: no filter yet");
+  const [typeSec, gradeSec] = dom["sheet-body"].children;
+  assert.deepEqual([typeSec.children[0].textContent, gradeSec.children[0].textContent], ["Type", "Grade"]);
+  // grade: the operator, then the grid (S first); at least / at most: one
+  // grade, a second tap unpicks it
+  const ops = () => gradeSec.children[1], grid = () => gradeSec.children[2];
+  const pick = (g) => grid().children.find((b) => b.textContent === g).listeners.click[0]();
+  const lit = () => grid().children.filter((b) => b.className.includes(" on")).length;
+  assert.deepEqual(ops().children.map((b) => b.textContent), ["At least", "Exactly", "At most"]);
+  assert.equal(grid().children.length, 16);
+  assert.equal(grid().children[0].textContent, "S", "S first");
+  assert.equal(lit(), 0, "nothing picked");
+  pick("S");
+  assert.equal(rowsNow(), 0, "at least S");
+  assert.equal(dom["box-active"].children[0].textContent, "≥ S ×");
+  assert.equal(dom["box-filter-count"].textContent, "1");
+  pick("E-");
+  assert.equal(lit(), 1, "at least: one grade only");
+  assert.equal(rowsNow(), 1, "at least E-");
+  pick("E-");
+  assert.equal(dom["box-active"].children.length, 0, "a second tap unpicks: no filter");
+  ops().children[2].listeners.click[0](); // at most
+  pick("S");
+  assert.equal(rowsNow(), 1, "at most S");
+  ops().children[1].listeners.click[0](); // exactly: starts empty, not from the grade picked before
+  assert.equal(lit(), 0);
+  assert.equal(dom["box-active"].children.length, 0, "exactly nothing = no filter");
+  pick("S");
+  assert.equal(rowsNow(), 0, "exactly S");
+  pick(own);
+  assert.equal(rowsNow(), 1, "exactly S or its grade");
+  assert.equal(dom["box-active"].children[0].textContent, `= S, ${own} ×`);
+  // types: the 17 badges (not ???), any of them
+  const picks = typeSec.children[1].children;
+  assert.equal(picks.length, 17);
+  picks.find((b) => b.textContent === "Water").listeners.click[0]();
+  assert.equal(rowsNow(), 0, "PIDGEY is not WATER");
+  picks.find((b) => b.textContent === "Flying").listeners.click[0]();
+  assert.equal(rowsNow(), 1, "WATER or FLYING");
+  assert.equal(dom["box-filter-count"].textContent, "3", "two types + the grade");
+  assert.equal(dom["box-active-line"].hidden, false);
+  // the backdrop closes the sheet; reopened, it shows the active filters
+  dom.sheet.listeners.click[0]({ target: dom.sheet });
+  assert.equal(dom.sheet.hidden, true);
+  dom["box-filter"].listeners.click[0]();
+  const gradeAgain = dom["sheet-body"].children[1];
+  assert.equal(gradeAgain.children[1].children[1].className, "seg-btn on", "exactly, as left");
+  assert.equal(gradeAgain.children[2].children.filter((b) => b.className.includes(" on")).length, 2);
+  // a swipe down on the panel closes it (the content is at its top)
+  const panel = dom["sheet-panel"];
+  panel.clientHeight = 300;
+  const onPanel = (type, y, ms) => panel.listeners[type][0]({ type, pointerId: 2, button: 0, clientX: 50, clientY: y, timeStamp: ms });
+  onPanel("pointerdown", 100, 0); onPanel("pointermove", 130, 500); onPanel("pointerup", 130, 1000);
+  assert.equal(dom.sheet.hidden, false, "30px slowly: springs back");
+  dom["sheet-body"].scrollTop = 40; // scrolled content: a drag down scrolls it back first
+  onPanel("pointerdown", 100, 0); onPanel("pointermove", 130, 500); onPanel("pointerup", 130, 1000);
+  assert.equal(dom["sheet-body"].scrollTop, 10);
+  assert.equal(dom.sheet.hidden, false);
+  dom["sheet-body"].scrollTop = 0;
+  onPanel("pointerdown", 100, 0); onPanel("pointermove", 250, 500); onPanel("pointerup", 250, 1000);
+  assert.equal(dom.sheet.hidden, true, "150px: closed");
+  // a chip's × removes one filter; Clear all removes every filter
+  dom["box-active"].children[0].listeners.click[0]();
+  assert.equal(dom["box-active"].children.length, 2);
+  dom["box-clear"].listeners.click[0]();
+  assert.equal(dom["box-active-line"].hidden, true);
+  assert.equal(rowsNow(), 1);
+  // the Sort sheet: the orders (one choice) and the reverse switch, applied at once
+  dom["box-sort"].listeners.click[0]();
+  const sortSec = dom["sheet-body"].children[0];
+  assert.equal(sortSec.children[0].textContent, "Order by");
+  const orders = sortSec.children[1].children;
+  assert.deepEqual(orders.map((b) => b.textContent), ["PC order", "Grade", "IV total", "Pokédex", "Level"]);
+  dom["sheet-body"].children[0].children[1].children[1].listeners.click[0](); // Grade
+  assert.equal(dom["box-sort"].textContent, "↓ Grade");
+  dom["sheet-body"].children[0].children[2].listeners.click[0](); // Reverse order
+  assert.equal(dom["box-sort"].textContent, "↑ Grade");
+  assert.equal(dom["sheet-body"].children[0].children[2].className, "opt switch on");
+  dom["sheet-body"].children[0].children[2].listeners.click[0]();
+  dom["sheet-body"].children[0].children[1].children[0].listeners.click[0](); // back to PC order
+  dom.sheet.listeners.click[0]({ target: dom.sheet });
+  // open the card: the overlay shows it (no Pending, computed stats); × closes it
+  dom.box.children[0].listeners.click[0]();
+  assert.equal(dom.overlay.hidden, false);
+  assert.equal(dom["overlay-track"].children.length, 1, "one Pokemon: no previous/next");
+  assert.ok(dom["overlay-track"].textContent.includes("PIDGEY") && !dom["overlay-track"].textContent.includes("Pending"));
+  const pcAnalysis = dom["overlay-track"].children[0].findAll((e) => (e.className ?? "").startsWith("analysis"))[0];
+  assert.equal(pcAnalysis.className, "analysis open", "PC cards: Analysis open by default (own group)");
+  assert.equal(pcAnalysis.attrs["data-group"], "pc");
+  // a swipe down (pointer events): a short one springs back, a long one closes
+  const ov = dom.overlay;
+  const at = (type, y, ms, x = 100) => ov.listeners[type][0]({ type, pointerId: 1, button: 0, clientX: x, clientY: y, timeStamp: ms });
+  ov.clientHeight = 600;
+  at("pointerdown", 100, 0); at("pointermove", 150, 500); at("pointerup", 150, 1000);
+  assert.equal(ov.hidden, false, "50px, slowly: springs back");
+  assert.equal(dom["overlay-track"].style.transform, "", "only the card moved, and it is back");
+  at("pointerdown", 100, 0); at("pointermove", 160, 40); at("pointerup", 160, 50);
+  assert.equal(ov.hidden, true, "60px in 50ms: a flick closes it");
+  dom.box.children[0].listeners.click[0]();
+  at("pointerdown", 100, 0); at("pointermove", 400, 500, 110); at("pointerup", 400, 1000);
+  assert.equal(ov.hidden, true, "300px down, slowly: past a quarter, closed");
+  dom.box.children[0].listeners.click[0]();
+  at("pointerdown", 100, 0); at("pointermove", 110, 100, 300); at("pointerup", 110, 200);
+  assert.equal(ov.hidden, false, "a horizontal swipe is the carousel's");
+  click("main");
+  assert.equal(ov.hidden, true, "another screen: the card closes");
+  click("box");
+  assert.equal(rowsNow(), 1, "the list as it was");
+  dom["box-search"].value = "";
+  dom["box-search"].listeners.input[0]();
 });
 
 test("party carousel: the scrolling track is kept across snapshots (scroll position survives)", () => {

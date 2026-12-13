@@ -9,7 +9,7 @@ import { installFakeDom } from "./fakedom.js";
 
 installFakeDom();
 
-const { monCard, battleCard, battleTile, boxTable, ivRadar, RADAR_AXES } = await import("../resources/js/view.js");
+const { monCard, battleCard, battleTile, boxRow, ivRadar, RADAR_AXES } = await import("../resources/js/view.js");
 import { snap } from "./example.js";
 const en = JSON.parse(readFileSync(new URL("../resources/i18n/en.json", import.meta.url)));
 const { t } = createI18n({ en }, "en");
@@ -169,9 +169,30 @@ test("opponent card, trainer battle: stage chart only, no radar, no analysis", (
   assert.ok(own.findAll((e) => e.tag === "svg").length === 1 && own.textContent.includes("Analysis"));
 });
 
-test("box table", () => {
-  const text = boxTable(snap, snap.party, t).textContent;
-  assert.ok(text.includes("PIDGEY") && text.includes("RATTATA"));
+test("Box list row: icon, species, types, level, IV grade, box number; a button", () => {
+  const mon = snap.party[0];
+  let opened = 0;
+  const row = boxRow({ mon, box: 2, slot: 5, name: "PIDGEY", types: [0, 2], grade: "B+", level: mon.level },
+    { snap, icons: () => null }, () => opened++);
+  assert.equal(row.tag, "button");
+  assert.deepEqual(row.children.map((c) => c.className), ["icon", "br-main", "br-lv num", "br-iv", "br-box num"]);
+  assert.equal(row.children[3].textContent, "B+");
+  assert.equal(row.children[4].textContent, "3", "box number, 1-based, no slot");
+  assert.equal(row.findAll((e) => e.className.startsWith("type ")).length, 2, "both type badges");
+  row.listeners.click[0]();
+  assert.equal(opened, 1);
+});
+
+test("PC Pokemon card: stats computed (the game computes them on withdrawal), no Pending, no HP bar", () => {
+  const { stats, hp, status, sleepTurns, ...boxMon } = snap.party[0];
+  const card = monCard(boxMon, "1", { snap, t, own: true, box: true, icons: () => null });
+  const rows = card.findAll((e) => e.tag === "tr").map((r) => r.children[0].textContent);
+  assert.deepEqual(rows, ["", "IV", "EV", "Stats", `Lv.${boxMon.level + 1}`]);
+  const statsRow = card.findAll((e) => e.tag === "tr").find((r) => r.children[0].textContent === "Stats");
+  assert.deepEqual(statsRow.children.slice(1, 7).map((c) => Number(c.textContent)), Object.values(stats),
+    "the same stats the game stored (this Pokemon has nothing pending)");
+  assert.equal(card.findAll((e) => e.className === "gbar hp").length, 0, "no HP bar");
+  assert.equal(card.findAll((e) => e.className === "gbar exp").length, 1, "EXP bar");
 });
 
 test("HP bar: in the header of every card with HP; on the field the battle's HP", () => {

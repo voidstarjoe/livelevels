@@ -32,7 +32,7 @@ function svg(tag, attrs = {}, ...children) {
 }
 
 const sum = (o) => STAT_KEYS.reduce((a, k) => a + (o[k] ?? 0), 0);
-const tierClass = (tier) => "tier tier-" + tier.replace("+", "p").replace("-", "m");
+export const tierClass = (tier) => "tier tier-" + tier.replace("+", "p").replace("-", "m");
 
 function statRow(label, values, { extra = null, marks = null, cellClass = null } = {}) {
   return el("tr", {}, el("th", {}, label),
@@ -239,17 +239,24 @@ export function monCard(mon, label, ctx) {
     rows.push(statRow(t("row.ev"), Object.fromEntries(STAT_KEYS.map((k) => [k, mon.evs[k] > 0 ? mon.evs[k] : ""])),
       { extra: `${sum(mon.evs)} / ${rules?.evCapTotal ?? 510}` }));
   }
-  if (mon.stats) rows.push(statRow(t("row.stats"), mon.stats));
-  if (ctx.own && mon.stats && sp && !mon.isEgg) {
-    const next = calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level, mon.natureId, rules);
-    // only what the next recalculation adds: "+N" in green ("-N" in red: EV-lowering
-    // berries), nothing where the stat doesn't change
-    const delta = Object.fromEntries(STAT_KEYS.map((k) => {
-      const d = next[k] - mon.stats[k];
-      return [k, d > 0 ? `+${d}` : d < 0 ? `${d}` : ""];
-    }));
-    rows.push(statRow(t("row.pending"), delta, { cellClass: (k, v) =>
-      "num" + (v.startsWith("+") ? " up" : v.startsWith("-") ? " down" : "") }));
+  // PC Pokemon (ctx.box): the game stores no stats there; it computes them when
+  // the Pokemon is withdrawn, from these same values: shown computed
+  const stats = mon.stats ?? (ctx.box && sp && !mon.isEgg && mon.level
+    ? calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level, mon.natureId, rules) : null);
+  if (stats) rows.push(statRow(t("row.stats"), stats));
+  if (ctx.own && stats && sp && !mon.isEgg) {
+    // Pending (party only: a PC Pokemon gets its stats recomputed when withdrawn)
+    if (mon.stats) {
+      const next = calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level, mon.natureId, rules);
+      // only what the next recalculation adds: "+N" in green ("-N" in red: EV-lowering
+      // berries), nothing where the stat doesn't change
+      const delta = Object.fromEntries(STAT_KEYS.map((k) => {
+        const d = next[k] - mon.stats[k];
+        return [k, d > 0 ? `+${d}` : d < 0 ? `${d}` : ""];
+      }));
+      rows.push(statRow(t("row.pending"), delta, { cellClass: (k, v) =>
+        "num" + (v.startsWith("+") ? " up" : v.startsWith("-") ? " down" : "") }));
+    }
     const maxLevel = rules?.maxLevel ?? 100;
     if (mon.level < maxLevel) {
       rows.push(statRow(t("row.nextLevel", { level: mon.level + 1 }),
@@ -362,21 +369,29 @@ export function battleTile(mon, ctx, onOpen) {
   return b;
 }
 
-// compact table (PC box)
-export function boxTable(snap, mons, t) {
-  if (!mons?.length) return el("p", { class: "muted" }, t("empty"));
-  const head = el("tr", {}, el("th", { class: "num" }, t("col.slot")), el("th", {}, t("col.name")),
-    el("th", {}, t("col.species")), el("th", { class: "num" }, t("col.level")),
-    STAT_KEYS.map((k) => el("th", { class: "num" }, STAT_LABELS[k])), el("th", { class: "num" }, t("col.ivTotal")),
-    el("th", { class: "num" }, t("col.evTotal")), el("th", {}, t("fact.hiddenPower")));
-  const rows = mons.map((m) => {
-    if (m.invalid) return el("tr", {}, el("td", { class: "num" }, m.slot), el("td", { colspan: 12 }, t("mon.invalid")));
-    const hp = hiddenPower(m.ivs);
-    return el("tr", {}, el("td", { class: "num" }, m.slot), el("td", {}, m.nickname), el("td", {}, speciesName(snap, m.speciesId)),
-      el("td", { class: "num" }, m.level ?? ""),
-      STAT_KEYS.map((k) => el("td", { class: "num " + tierClass(ivTier(m.ivs[k])) }, m.ivs[k])),
-      el("td", { class: "num" }, sum(m.ivs)), el("td", { class: "num" }, sum(m.evs)),
-      el("td", {}, `${snap.catalog.types[hp.typeId]} ${hp.power}`));
-  });
-  return el("table", { class: "list" }, el("thead", {}, head), el("tbody", {}, rows.filter(Boolean)));
+// The one loading indicator of the app (every wait for data uses it): a
+// spinning ring, centered in the area that will show the data.
+export function spinner(label) {
+  return el("div", { class: "loading-area" }, el("div", { class: "spinner", role: "status", "aria-label": label }));
+}
+
+// One row of the Box screen's list (lib/boxlist.js entry): icon | species
+// (gender, shiny) with the type badges under it | level | IV grade | box
+// number. A button: onOpen() shows the full card.
+export function boxRow(e, { snap, icons }, onOpen) {
+  const { mon } = e;
+  const sp = snap.catalog.species[String(mon.speciesId)];
+  const url = icons?.(mon.isEgg ? "egg" : mon.speciesId) ?? null;
+  const b = el("button", { type: "button", class: "box-row" },
+    url ? el("img", { class: "icon", src: url, alt: "" }) : el("span", { class: "icon" }),
+    el("span", { class: "br-main" },
+      el("span", { class: "name" }, el("strong", {}, mon.isEgg ? "EGG" : e.name),
+        mon.isEgg ? null : genderMark(genderOf(mon.pid, sp?.genderRatio)),
+        !mon.isEgg && isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null),
+      e.types.length ? el("span", { class: "types" }, e.types.map((id) => typeBadge(snap.catalog.types[id]))) : null),
+    el("span", { class: "br-lv num" }, mon.level ?? ""),
+    el("span", { class: "br-iv" }, e.grade ? el("span", { class: tierClass(e.grade) }, e.grade) : ""),
+    el("span", { class: "br-box num" }, e.box + 1));
+  b.addEventListener("click", () => onOpen?.());
+  return b;
 }

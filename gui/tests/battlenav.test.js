@@ -8,7 +8,9 @@ import { installFakeDom, FakeElement } from "./fakedom.js";
 import { rawSnap, fakeFetch } from "./example.js";
 
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
-  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings"];
+  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings",
+  "box-search", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
+  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading"];
 const dom = installFakeDom(IDS);
 for (const name of ["box", "main", "settings"]) {
   const b = new FakeElement("button");
@@ -18,6 +20,7 @@ for (const name of ["box", "main", "settings"]) {
 // the middle button holds both icons (index.html)
 const icon = (cls) => Object.assign(new FakeElement("svg"), { className: cls });
 dom.nav.children[1].append(icon("ico-party"), icon("ico-battle"));
+dom.overlay.hidden = dom.sheet.hidden = true; // hidden in index.html
 const navBtn = (name) => dom.nav.children.find((b) => b.dataset.screen === name);
 const click = (name) => navBtn(name).listeners.click[0]();
 
@@ -76,7 +79,7 @@ test("battle start on the Party screen: switches to Battle; your row keeps the c
   assert.equal(shown(), "battle");
   assert.equal(main().className, "lit");
   assert.equal(mainIcon(), "ico-party", "on Battle: the (lit) ball, to go to Party");
-  assert.ok(halves()[0].textContent.includes("starting"), "waiting for the field");
+  assert.equal(halves()[0].children[0].children[0].className, "spinner", "waiting for the field: the spinner");
   assert.equal(tracks()[0].scrollLeft, 200, "your row starts on the same card");
   assert.equal(rows().scrollTop, 0);
   send({ battle: battle(1, 2) });

@@ -7,7 +7,7 @@ export class FakeText extends FakeNode {
 export class FakeElement extends FakeNode {
   constructor(tag, id = null) {
     super();
-    Object.assign(this, { tag, id, children: [], attrs: {}, style: {}, dataset: {}, listeners: {},
+    Object.assign(this, { tag, id, children: [], attrs: {}, style: { setProperty(k, v) { this[k] = v; } }, dataset: {}, listeners: {},
       hidden: false, className: "", value: "", title: "",
       // a fixed 100x100 viewport for the scrolling code (no layout here)
       scrollTop: 0, scrollLeft: 0, clientWidth: 100, clientHeight: 100 });
@@ -16,6 +16,16 @@ export class FakeElement extends FakeNode {
   removeAttribute(k) { delete this.attrs[k]; }
   getAttribute(k) { return this.attrs[k] ?? null; }
   get scrollHeight() { return this.clientHeight * 2; }
+  get classList() {
+    const list = () => this.className.split(" ").filter(Boolean);
+    const set = (names) => { this.className = names.join(" "); };
+    return {
+      add: (c) => { if (!list().includes(c)) set([...list(), c]); },
+      remove: (c) => set(list().filter((x) => x !== c)),
+      toggle: (c, on = !list().includes(c)) => { if (on) set([...new Set([...list(), c])]); else set(list().filter((x) => x !== c)); return on; },
+      contains: (c) => list().includes(c),
+    };
+  }
   scrollTo({ top, left } = {}) { if (top != null) this.scrollTop = Math.min(top, this.scrollHeight - this.clientHeight); if (left != null) this.scrollLeft = left; }
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = [...nodes]; }

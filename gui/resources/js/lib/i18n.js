@@ -15,9 +15,11 @@ export function createI18n(dicts, lang = DEFAULT_LANG) {
 }
 
 // Fills every element with data-i18n="key" (text), data-i18n-title="key"
-// (tooltip) or data-i18n-label="key" (aria-label, e.g. icon-only buttons).
+// (tooltip), data-i18n-label="key" (aria-label, e.g. icon-only buttons) or
+// data-i18n-placeholder="key" (input placeholder).
 export function translatePage(root, t) {
   for (const el of root.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
   for (const el of root.querySelectorAll("[data-i18n-title]")) el.title = t(el.dataset.i18nTitle);
   for (const el of root.querySelectorAll("[data-i18n-label]")) el.setAttribute("aria-label", t(el.dataset.i18nLabel));
+  for (const el of root.querySelectorAll("[data-i18n-placeholder]")) el.placeholder = t(el.dataset.i18nPlaceholder);
 }

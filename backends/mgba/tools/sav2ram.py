@@ -109,7 +109,7 @@ def main():
                            (SPECIES_NAMES, 440 * 11), (EVOLUTIONS, 440 * 40),
                            (EXP_TABLES, 6 * 101 * 4)):
             regions[addr] = rom[addr - 0x08000000:addr - 0x08000000 + size]
-        # icons: the tables, the 3 palettes, the graphics of the party species + egg
+        # icons: the tables, the 3 palettes, the graphics of the party and PC species + egg
         for addr, size in ((TRAINERS, 744 * 40), (TRAINER_CLASS_NAMES, 107 * 13), (NATIONAL_DEX, 411 * 2), (MON_ICONS, 440 * 4), (MON_ICON_PAL_IDX, 440), (MON_ICON_PALS, 3 * 8)):
             regions[addr] = rom[addr - 0x08000000:addr - 0x08000000 + size]
         for k in range(3):
@@ -117,7 +117,9 @@ def main():
             regions.setdefault(ptr, rom[ptr - 0x08000000:ptr - 0x08000000 + 32])
         party_species = {m["species"] for i in range(count)
                          if (m := parse_mon(party[i * 100:(i + 1) * 100], party=True))}
-        for sp in sorted(party_species | {EGG}):
+        box_species = {m["species"] for b in range(14) for k in range(30)
+                       if (m := parse_mon(storage[4 + (b * 30 + k) * 80:4 + (b * 30 + k + 1) * 80]))}
+        for sp in sorted(party_species | box_species | {EGG}):
             ptr = struct.unpack_from("<I", rom, MON_ICONS - 0x08000000 + 4 * sp)[0]
             regions.setdefault(ptr, rom[ptr - 0x08000000:ptr - 0x08000000 + 0x400])
         for k in range(78):

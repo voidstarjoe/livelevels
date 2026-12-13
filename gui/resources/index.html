@@ -18,6 +18,7 @@
   <main>
     <p id="status" class="notice" hidden></p>
     <p id="hint" class="muted" data-i18n="hint.start"></p>
+    <div id="loading" class="loading-area" hidden></div>
 
     <!-- screens: one visible at a time, chosen with the nav bar -->
     <div id="screen-party" class="screen">
@@ -26,8 +27,26 @@
       <section id="party" hidden></section>
       <div id="rows" class="rows" hidden></div>
     </div>
+    <!-- every Pokemon in the PC as one list: filters, sorting; a row opens its card -->
     <div id="screen-box" class="screen" hidden>
-      <section id="box" hidden></section>
+      <!-- one line: search, Sort (shows the current order), Filter (with the
+           number of active filters); under it the active filters + Clear all -->
+      <div class="box-tools">
+        <div class="bx-line">
+          <input id="box-search" type="search" autocomplete="off" data-i18n-placeholder="box.search">
+          <button id="box-sort" type="button" class="chip" data-i18n-label="box.sortLabel"></button>
+          <button id="box-filter" type="button" class="chip"><span data-i18n="box.filter">Filter</span><span id="box-filter-count" class="count-badge" hidden></span></button>
+        </div>
+        <div id="box-active-line" class="bx-line active-line" hidden>
+          <div id="box-active" class="box-active"></div>
+          <button id="box-clear" type="button" class="text-btn" data-i18n="box.clearAll">Clear all</button>
+        </div>
+      </div>
+      <div class="box-head" aria-hidden="true">
+        <span></span><span data-i18n="box.colPokemon">Pokémon</span><span data-i18n="box.colLv">Lv</span>
+        <span data-i18n="box.colIv">IV</span><span data-i18n="box.colBox">Box</span>
+      </div>
+      <div id="box" class="box-list"></div>
     </div>
     <!-- in battle: every Pokemon on the field in a compact tile (yours on top,
          the opponent's below); a tile opens its full card on the Party screen -->
@@ -51,6 +70,24 @@
       </section>
     </div>
   </main>
+
+  <!-- a PC Pokemon's card over the Box screen (which stays as it was), in the
+       same room as the party's cards (under the top bar and the nav bar): a
+       swipe down (or the back button) closes it, left/right goes to the
+       previous/next Pokemon; each card has a bar at its top hinting at the
+       swipe down -->
+  <div id="overlay" class="overlay" hidden>
+    <div id="overlay-track" class="carousel"></div>
+  </div>
+
+  <!-- bottom sheet for filter choices (types, grade): a swipe down, a tap on
+       the backdrop or the back button closes it; the bar hints at the swipe -->
+  <div id="sheet" class="sheet" hidden>
+    <div id="sheet-panel" class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div id="sheet-body"></div>
+    </div>
+  </div>
 
   <!-- bottom navigation (phones) -->
   <nav id="nav">

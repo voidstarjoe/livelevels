@@ -8,7 +8,8 @@
 // on Battle goes back to Party. Anywhere else the screen stays.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
 import { isCompatible, battleSummary, fieldOrder, CONTRACT_VERSION } from "./lib/model.js";
-import { el, monCard, battleCard, battleTile, boxTable } from "./view.js";
+import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass } from "./view.js";
+import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS } from "./lib/boxlist.js";
 import { loadSettings, saveSettings, inNeutralino } from "./lib/settings.js";
 import { connect, backendBase } from "./lib/connection.js";
 import { createIconStore } from "./lib/icons.js";
@@ -24,7 +25,7 @@ let screen = "party";
 // start of every battle). Opening/closing one card does it on every card of
 // its group (also the ones swiped to later). Toggled in place so the CSS
 // animation runs.
-const analysisOpen = { own: false, wild: true };
+const analysisOpen = { own: false, wild: true, pc: true }; // pc: the Box screen's cards
 function toggleAnalysis(group) {
   analysisOpen[group] = !analysisOpen[group];
   for (const a of document.querySelectorAll(`.analysis[data-group="${group}"]`)) {
@@ -43,7 +44,7 @@ const fetchJson = async (url) => {
   return res.json();
 };
 const data = createData({ store, fetchJson, base: backend, onChange: () => render() });
-const icons = createIconStore({ base: backend, onLoad: () => render(), store });
+const icons = createIconStore({ base: backend, onLoad: () => { iconLoads++; render(); }, store });
 // raw: the latest snapshot as received (contract v2: no catalog); offlineAt:
 // when it was saved, if it comes from the store (backend not reachable yet);
 // catalogState: "loading" | "failed" | null. lastSnap = raw + its catalog.
@@ -91,6 +92,7 @@ function updateMainButton() {
   if (i18n) b.setAttribute("aria-label", i18n.t("nav." + target));
 }
 function showScreen(name) {
+  if (name !== screen) closeBoxCard(false); // the Box card belongs to the Box screen
   screen = name;
   for (const s of SCREENS) $("screen-" + s).hidden = s !== name;
   const navOf = (n) => (n === "party" || n === "battle" ? "main" : n);
@@ -152,9 +154,9 @@ function slide(card, onField, arrow = null) {
 // the tiers. One decision per track (the cards in it share the row heights),
 // kept across re-renders so new cards don't flash the radar.
 const RADAR_MIN_PX = 170;
-const radarHidden = { party: false, own: false, foe: false, battle: false };
+const radarHidden = { party: false, own: false, foe: false, battle: false, overlay: false };
 const trackKey = (track) => (track === carousels.party?.track ? "party" : track === rowsView.own ? "own"
-  : track === rowsView.foe ? "foe" : track?.id === "battle" ? "battle" : null);
+  : track === rowsView.foe ? "foe" : track?.id === "battle" ? "battle" : track?.id === "overlay-track" ? "overlay" : null);
 const vizObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
   for (const e of entries) {
     if (!e.target.querySelector(".radar-wrap") || !e.contentRect.width) continue; // (hidden screens: 0)
@@ -172,7 +174,9 @@ const vizObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObs
 function watchRadarRoom() {
   if (!vizObserver) return;
   vizObserver.disconnect();
-  for (const v of document.querySelectorAll("#screen-party .carousel .card > .viz, #battle .card > .viz")) vizObserver.observe(v);
+  for (const v of document.querySelectorAll("#screen-party .carousel .card > .viz, #battle .card > .viz, #overlay .card > .viz")) {
+    vizObserver.observe(v);
+  }
 }
 
 // --- battle navigation ----------------------------------------------------
@@ -224,10 +228,317 @@ function openCard(which, slot) {
 // your row, or your Pokemon that was on the field (opponent's row, Battle screen).
 const battleNav = { ownOnField: [] };
 
-function section(id, title, ...content) {
-  const s = $(id);
-  s.replaceChildren(el("h2", {}, title), ...content);
-  s.hidden = false;
+// --- Box screen -----------------------------------------------------------
+// Every PC Pokemon in one list (lib/boxlist.js) with filters and sorting; a
+// row opens the Pokemon's card in an overlay (the list stays as it was under
+// it). The list is rebuilt only when its inputs change.
+const boxView = { filters: { text: "", types: [], grade: null }, sort: "position", reverse: false,
+  list: [], index: -1, snap: null, key: null };
+let iconLoads = 0; // bumps when an icon arrives: the rows show icons too
+
+function renderBox(snap) {
+  const { t } = i18n;
+  const hashes = snap.boxes?.hashes ?? [];
+  const key = JSON.stringify([snap.save?.id, hashes, boxView.filters, boxView.sort, boxView.reverse, i18n.lang, iconLoads,
+    data.boxesNow(snap.save?.id, hashes.length).map((b) => b?.hash ?? null)]);
+  boxView.snap = snap;
+  if (key === boxView.key) return;
+  boxView.key = key;
+  const boxes = snap.save && snap.boxes ? data.boxesNow(snap.save.id, hashes.length) : [];
+  const all = boxEntries(boxes, snap);
+  const shown = sortEntries(filterEntries(all, boxView.filters), boxView.sort, boxView.reverse);
+  boxView.list = shown;
+  renderActiveFilters();
+  const iconOf = (id) => (snap.game?.romId ? icons.get(snap.game.romId, id) : null);
+  const rowIcon = (id) => (snap.game?.romId ? icons.get(snap.game.romId, id, true) : null); // drawn part centered
+  const loading = !boxes.some(Boolean); // the boxes are still being fetched
+  $("box").className = "box-list" + (loading ? " loading" : "");
+  $("box").replaceChildren(...(loading ? [spinner(t("loading"))]
+    : shown.length ? shown.map((e, i) => boxRow(e, { snap, icons: rowIcon }, () => openBoxCard(i)))
+      : [el("p", { class: "muted" }, t(all.length ? "box.noMatch" : "box.empty"))]));
+  $("box").hidden = false;
+  if (!$("overlay").hidden) renderOverlay();
+}
+function refreshBox() { boxView.key = null; if (boxView.snap) renderBox(boxView.snap); }
+
+// active filters as chips, each with a × that removes it
+function renderActiveFilters() {
+  const { t } = i18n, f = boxView.filters, types = boxView.snap?.catalog?.types ?? [];
+  const chip = (content, remove) => {
+    const b = el("button", { type: "button", class: "filter-chip", "aria-label": t("box.removeFilter") }, content, " ×");
+    b.addEventListener("click", () => { remove(); refreshBox(); });
+    return b;
+  };
+  const chips = [
+    ...f.types.map((id) => chip(typeBadge(types[id]), () => { f.types = f.types.filter((x) => x !== id); })),
+    ...(f.grade ? [chip(gradeLabel(f.grade), () => { f.grade = null; })] : [])];
+  $("box-active").replaceChildren(...chips);
+  $("box-active-line").hidden = !chips.length;
+  $("box-filter-count").hidden = !chips.length;
+  $("box-filter-count").textContent = String(chips.length);
+  $("box-sort").textContent = `${boxView.reverse ? "↑" : "↓"} ${t("box.sort." + boxView.sort)}`;
+}
+
+// "≥ B", "≤ C", "= A, A+"
+const OP_SIGN = { gte: "≥", lte: "≤", eq: "=" };
+function gradeLabel(g) {
+  return `${OP_SIGN[g.op]} ${g.op === "eq" ? (g.values.length ? g.values.join(", ") : "–") : g.value}`;
+}
+
+// --- the Box screen's sheets: Sort and Filter -------------------------------
+const sheetLabel = (key) => el("div", { class: "sheet-label" }, i18n.t(key));
+
+// Sort: the orders as a one-choice list, then the reverse switch. Applied at once.
+function openSortSheet() {
+  const { t } = i18n;
+  const body = el("div", { class: "sheet-section" });
+  const draw = () => {
+    const opts = el("div", { class: "opt-list" }, SORTS.map((k) => {
+      const b = el("button", { type: "button", class: "opt" + (boxView.sort === k ? " on" : ""), "aria-pressed": String(boxView.sort === k) },
+        el("span", { class: "opt-dot", "aria-hidden": "true" }), t("box.sort." + k));
+      b.addEventListener("click", () => { boxView.sort = k; refreshBox(); draw(); });
+      return b;
+    }));
+    const rev = el("button", { type: "button", class: "opt switch" + (boxView.reverse ? " on" : ""), "aria-pressed": String(boxView.reverse) },
+      el("span", { class: "switch-track", "aria-hidden": "true" }, el("span", { class: "switch-knob" })), t("box.reverse"));
+    rev.addEventListener("click", () => { boxView.reverse = !boxView.reverse; refreshBox(); draw(); });
+    body.replaceChildren(sheetLabel("box.orderBy"), opts, rev);
+  };
+  draw();
+  $("sheet-body").replaceChildren(body);
+  openSheet();
+}
+
+// Filter: Type (the 17 type badges, on/off: any of them, in either slot) and
+// Grade (the operator at least / exactly / at most, then a 4x4 grid of the
+// grades: at least / at most pick one, a tap on the picked one unpicks it;
+// exactly toggles any number). Applied as you choose; nothing picked = no filter.
+function typeSection() {
+  const types = boxView.snap?.catalog?.types ?? [];
+  const f = boxView.filters;
+  const buttons = types.map((name, id) => {
+    if (!name || name === "???") return null;
+    const b = el("button", { type: "button", class: "type-pick" + (f.types.includes(id) ? " on" : ""),
+      "aria-pressed": String(f.types.includes(id)) }, typeBadge(name));
+    b.addEventListener("click", () => {
+      f.types = f.types.includes(id) ? f.types.filter((x) => x !== id) : [...f.types, id];
+      b.className = "type-pick" + (f.types.includes(id) ? " on" : "");
+      b.setAttribute("aria-pressed", String(f.types.includes(id)));
+      refreshBox();
+    });
+    return b;
+  }).filter(Boolean);
+  return el("div", { class: "sheet-section" }, sheetLabel("box.sectionType"), el("div", { class: "type-grid" }, buttons));
+}
+function gradeSection() {
+  const { t } = i18n, f = boxView.filters;
+  const order = [...GRADES].reverse(); // S first
+  const state = { op: f.grade?.op ?? "gte", value: f.grade?.value ?? null, values: [...(f.grade?.values ?? [])] };
+  const apply = () => {
+    f.grade = state.op === "eq" ? (state.values.length ? { op: "eq", values: [...state.values] } : null)
+      : state.value ? { op: state.op, value: state.value } : null;
+    refreshBox();
+  };
+  const body = el("div", { class: "sheet-section grade-sheet" });
+  const draw = () => {
+    const ops = el("div", { class: "seg" }, GRADE_OPS.map((op) => {
+      const b = el("button", { type: "button", class: "seg-btn" + (state.op === op ? " on" : ""),
+        "aria-pressed": String(state.op === op) }, t("box.op." + op));
+      b.addEventListener("click", () => { state.op = op; apply(); draw(); });
+      return b;
+    }));
+    const picked = (g) => (state.op === "eq" ? state.values.includes(g) : state.value === g);
+    const grid = el("div", { class: "grade-grid" }, order.map((g) => {
+      const b = el("button", { type: "button", class: "grade-pick" + (picked(g) ? " on" : ""), "aria-pressed": String(picked(g)) },
+        el("span", { class: tierClass(g) }, g));
+      b.addEventListener("click", () => {
+        if (state.op === "eq") state.values = picked(g) ? state.values.filter((x) => x !== g) : [...state.values, g];
+        else state.value = picked(g) ? null : g;
+        apply();
+        draw();
+      });
+      return b;
+    }));
+    body.replaceChildren(sheetLabel("box.sectionGrade"), ops, grid);
+  };
+  draw();
+  return body;
+}
+function openFilterSheet() {
+  $("sheet-body").replaceChildren(typeSection(), gradeSection());
+  openSheet();
+}
+function clearFilters() {
+  boxView.filters.types = [];
+  boxView.filters.grade = null;
+  refreshBox();
+}
+
+// Bottom sheets: like the PC card, a swipe down (the panel follows the
+// finger, the backdrop fades), a tap on the backdrop or the back button
+// closes them; the bar at the top hints at the swipe.
+let sheetClosing = false;
+function setSheetPull(dy, fade) {
+  $("sheet-panel").style.transform = dy ? `translateY(${dy})` : "";
+  $("sheet").style.setProperty("--fade", String(fade));
+}
+function openSheet() {
+  setSheetPull(0, 1);
+  $("sheet").hidden = false;
+  globalThis.history?.pushState?.({ ivevSheet: true }, "");
+}
+function closeSheet(animated = true) {
+  const sh = $("sheet");
+  if (sh.hidden || sheetClosing) return;
+  const done = () => { sheetClosing = false; sh.hidden = true; sh.classList?.remove("dragging"); setSheetPull(0, 1); };
+  if (globalThis.history?.state?.ivevSheet) globalThis.history.back();
+  if (!animated || typeof requestAnimationFrame === "undefined") { done(); return; }
+  sheetClosing = true;
+  sh.classList?.remove("dragging");
+  requestAnimationFrame(() => setSheetPull("100%", 0));
+  setTimeout(done, 240);
+}
+// The panel has touch-action: none, so its gestures are ours: a drag down
+// with the content at its top closes it, any other vertical drag scrolls the
+// content (when it is taller than the panel).
+const sheetDrag = { id: null, y0: 0, x0: 0, dy: 0, t0: 0, mode: null, top: 0 };
+function onSheetDown(e) {
+  if (e.button > 0 || sheetClosing) return;
+  Object.assign(sheetDrag, { id: e.pointerId, x0: e.clientX, y0: e.clientY, dy: 0, t0: e.timeStamp, mode: null,
+    top: $("sheet-body").scrollTop ?? 0 });
+}
+function onSheetMove(e) {
+  if (e.pointerId !== sheetDrag.id) return;
+  const dx = e.clientX - sheetDrag.x0, dy = e.clientY - sheetDrag.y0;
+  if (!sheetDrag.mode) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    const vertical = Math.abs(dy) > Math.abs(dx);
+    sheetDrag.mode = !vertical ? "other" : dy > 0 && sheetDrag.top <= 0 ? "down" : "scroll";
+    if (sheetDrag.mode !== "other") $("sheet-panel").setPointerCapture?.(e.pointerId);
+    if (sheetDrag.mode === "down") $("sheet").classList.add("dragging");
+  }
+  if (sheetDrag.mode === "scroll") { $("sheet-body").scrollTop = sheetDrag.top - dy; return; }
+  if (sheetDrag.mode !== "down") return;
+  sheetDrag.dy = Math.max(0, dy);
+  setSheetPull(`${sheetDrag.dy}px`, Math.max(0, 1 - sheetDrag.dy / Math.max(1, $("sheet-panel").clientHeight)));
+}
+function onSheetUp(e) {
+  if (e.pointerId !== sheetDrag.id) return;
+  sheetDrag.id = null;
+  if (sheetDrag.mode !== "down") return;
+  $("sheet").classList.remove("dragging");
+  const flick = sheetDrag.dy > 40 && sheetDrag.dy / Math.max(1, e.timeStamp - sheetDrag.t0) > 0.6;
+  if (e.type !== "pointercancel" && (sheetDrag.dy > $("sheet-panel").clientHeight / 3 || flick)) closeSheet();
+  else setSheetPull(0, 1);
+}
+
+function setupBoxTools() {
+  $("box-sort").textContent = `${boxView.reverse ? "↑" : "↓"} ${i18n.t("box.sort." + boxView.sort)}`;
+}
+
+// --- the card overlay (Box screen) ------------------------------------------
+// Three slides at most (previous, current, next Pokemon of the filtered list);
+// after a swipe settles, the window moves and the current card is the middle one.
+let overlayTimer = null;
+function renderOverlay() {
+  const { t } = i18n, list = boxView.list, snap = boxView.snap;
+  if (!list.length || !snap) { closeBoxCard(false); return; }
+  boxView.index = Math.max(0, Math.min(boxView.index, list.length - 1));
+  const i = boxView.index;
+  const iconOf = (id) => (snap.game?.romId ? icons.get(snap.game.romId, id) : null);
+  // each card carries its own swipe-down hint (it moves with the card)
+  const card = (e) => {
+    const c = monCard(e.mon, `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf,
+      radarHidden: radarHidden.overlay, analysisGroup: "pc", analysisOpen: analysisOpen.pc,
+      onToggleAnalysis: () => toggleAnalysis("pc") });
+    c.append(el("span", { class: "card-handle", "aria-hidden": "true" }));
+    return c;
+  };
+  const slots = [i - 1, i, i + 1].filter((k) => k >= 0 && k < list.length);
+  const track = $("overlay-track");
+  track.replaceChildren(...slots.map((k) => card(list[k])));
+  showSlide(track, slots.indexOf(i), false);
+  watchRadarRoom();
+}
+function onOverlayScroll() {
+  clearTimeout(overlayTimer);
+  overlayTimer = setTimeout(() => {
+    const track = $("overlay-track"), at = slideIndex(track);
+    const center = boxView.index > 0 ? 1 : 0; // where the current card sits in the window
+    if (at !== center) { boxView.index += at - center; renderOverlay(); }
+  }, 120);
+}
+// The overlay covers the screen under the top bar and the nav bar (they stay
+// on top of it): its top padding follows the top bar's height, the rest is CSS.
+function placeOverlay() {
+  const bar = $("topbar")?.getBoundingClientRect?.();
+  if (bar) $("overlay").style.setProperty("--top", `${bar.bottom}px`);
+}
+// Only the cards move (swipe down, closing); the overlay's background fades
+// with them (--fade, 1 = opaque), uncovering the list.
+function setPull(dy, fade) {
+  $("overlay-track").style.transform = dy ? `translateY(${dy})` : "";
+  $("overlay").style.setProperty("--fade", String(fade));
+}
+function openBoxCard(i) {
+  boxView.index = i;
+  const ov = $("overlay");
+  placeOverlay();
+  setPull(0, 1);
+  ov.hidden = false;
+  renderOverlay();
+  // the phone's back button closes the card instead of leaving the page
+  globalThis.history?.pushState?.({ ivevCard: true }, "");
+}
+// Closes the card: animated = it slides down (swipe, back button), else at once
+// (e.g. another screen chosen). The history entry of the card is dropped.
+let overlayClosing = false;
+function closeBoxCard(animated = true) {
+  const ov = $("overlay");
+  if (ov.hidden || overlayClosing) return;
+  const done = () => {
+    overlayClosing = false;
+    ov.hidden = true;
+    ov.classList?.remove("dragging");
+    setPull(0, 1);
+    $("overlay-track").replaceChildren();
+  };
+  if (globalThis.history?.state?.ivevCard) { overlayClosing = true; globalThis.history.back(); overlayClosing = false; }
+  if (!animated || typeof requestAnimationFrame === "undefined") { done(); return; }
+  overlayClosing = true;
+  ov.classList?.remove("dragging");
+  requestAnimationFrame(() => setPull("100%", 0));
+  setTimeout(done, 240); // the CSS transition (0.22s)
+}
+// Swipe down to close: the card follows the finger; let go past a quarter of
+// its height (or with a quick flick) and it slides away, else it springs back.
+// Horizontal swipes are left to the carousel (touch-action: pan-x).
+const drag = { id: null, x0: 0, y0: 0, dy: 0, t0: 0, mode: null };
+function onDragStart(e) {
+  if (e.button > 0 || overlayClosing) return;
+  Object.assign(drag, { id: e.pointerId, x0: e.clientX, y0: e.clientY, dy: 0, t0: e.timeStamp, mode: null });
+}
+function onDragMove(e) {
+  if (e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0, ov = $("overlay");
+  if (!drag.mode) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    drag.mode = dy > 0 && Math.abs(dy) > Math.abs(dx) ? "down" : "other";
+    if (drag.mode === "down") { ov.setPointerCapture?.(e.pointerId); ov.classList.add("dragging"); }
+  }
+  if (drag.mode !== "down") return;
+  drag.dy = Math.max(0, dy);
+  setPull(`${drag.dy}px`, Math.max(0, 1 - drag.dy / Math.max(1, ov.clientHeight)));
+}
+function onDragEnd(e) {
+  if (e.pointerId !== drag.id) return;
+  drag.id = null;
+  if (drag.mode !== "down") return;
+  const ov = $("overlay");
+  ov.classList.remove("dragging");
+  const flick = drag.dy > 40 && drag.dy / Math.max(1, e.timeStamp - drag.t0) > 0.6; // px per ms
+  if (e.type !== "pointercancel" && (drag.dy > ov.clientHeight / 4 || flick)) closeBoxCard();
+  else setPull(0, 1); // springs back (CSS transitions)
 }
 
 function render() {
@@ -237,13 +548,18 @@ function render() {
   const ids = ["party", "rows", "battle", "box"];
   if (!snap || !isCompatible(snap)) {
     for (const id of ids) $(id).hidden = true;
-    $("status").hidden = !catalogState;
-    if (catalogState) $("status").textContent = t(catalogState === "loading" ? "status.loading" : "status.noCatalog");
-    $("hint").hidden = false;
+    // waiting for the ROM's data: the spinner; failed: a message
+    const loading = catalogState === "loading";
+    $("loading").hidden = !loading;
+    if (loading && !$("loading").children.length) $("loading").replaceChildren(spinner(t("loading")));
+    $("status").hidden = catalogState !== "failed";
+    if (catalogState === "failed") $("status").textContent = t("status.noCatalog");
+    $("hint").hidden = loading;
     $("game").textContent = "";
     return;
   }
   $("hint").hidden = true;
+  $("loading").hidden = true;
   $("game").textContent = snap.game?.name ?? snap.game?.code ?? "";
   $("info").textContent = t("info.backend", { name: snap.backend?.name ?? "?", version: snap.backend?.version ?? "",
     game: snap.game?.name ?? snap.game?.code ?? "?", profile: snap.game?.profile ?? "-" })
@@ -312,7 +628,7 @@ function render() {
           () => openCard(own ? "own" : "foe", a.slot)) : null;
       }).filter(Boolean);
       const half = (cls, list) => el("div", { class: "bhalf " + cls },
-        list.length ? list : el("p", { class: "muted" }, t("battle.waiting")));
+        list.length ? list : spinner(t("loading"))); // the field isn't known yet
       // between the halves a discreet divider: yours above, the opponent's below
       const divider = el("div", { class: "bdivider", "aria-hidden": "true" },
         el("span", {}, "▲ " + t("battle.yours") + " · " + t("battle.opponent") + " ▼"));
@@ -327,10 +643,7 @@ function render() {
 
     watchRadarRoom();
 
-    // the box last opened in the PC, from the cached boxes
-    const box = snap.save && snap.boxes ? data.boxesNow(snap.save.id, snap.boxes.hashes.length)[snap.boxes.current] : null;
-    if (box) section("box", box.name || t("section.box", { n: box.index + 1 }), boxTable(snap, box.mons, t));
-    else $("box").hidden = true;
+    renderBox(snap);
   }
 }
 
@@ -355,8 +668,9 @@ function updateView() {
     catalogState = "loading";
     lastSnap = null;
     render();
-    data.catalog(s.game.romId).then(() => { catalogState = null; updateView(); })
-      .catch((e) => { console.warn("catalog", e); catalogState = "failed"; render(); });
+    // (the second callback: only a failed catalog, not an error while drawing)
+    data.catalog(s.game.romId).then(() => { catalogState = null; updateView(); },
+      (e) => { console.warn("catalog", e); catalogState = "failed"; render(); });
     return;
   }
   catalogState = null;
@@ -396,6 +710,34 @@ async function main() {
   $("lang").value = i18n.lang;
   for (const b of $("nav").children) b.addEventListener?.("click", () => onNav(b.dataset.screen));
   $("rows").addEventListener?.("scroll", onRowsScroll, { passive: true });
+  // Box screen: filters, sorting, the card overlay
+  setupBoxTools();
+  $("box-search").addEventListener("input", () => { boxView.filters.text = $("box-search").value; refreshBox(); });
+  $("box-sort").addEventListener("click", openSortSheet);
+  $("box-filter").addEventListener("click", openFilterSheet);
+  $("box-clear").addEventListener("click", clearFilters);
+  $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeSheet(); }); // the backdrop
+  $("sheet-panel").addEventListener("pointerdown", onSheetDown);
+  $("sheet-panel").addEventListener("pointermove", onSheetMove);
+  $("sheet-panel").addEventListener("pointerup", onSheetUp);
+  $("sheet-panel").addEventListener("pointercancel", onSheetUp);
+  $("overlay-track").addEventListener("scroll", onOverlayScroll, { passive: true });
+  $("overlay").addEventListener("pointerdown", onDragStart);
+  $("overlay").addEventListener("pointermove", onDragMove);
+  $("overlay").addEventListener("pointerup", onDragEnd);
+  $("overlay").addEventListener("pointercancel", onDragEnd);
+  globalThis.addEventListener?.("resize", placeOverlay);
+  // the back button: the entry is already gone; the sheet first, then the card
+  globalThis.addEventListener?.("popstate", () => { if (!$("sheet").hidden) closeSheet(); else closeBoxCard(); });
+  globalThis.addEventListener?.("keydown", (e) => {
+    if (e.key === "Escape" && !$("sheet").hidden) { closeSheet(); return; }
+    if ($("overlay").hidden) return;
+    if (e.key === "Escape") closeBoxCard();
+    else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      const k = boxView.index + (e.key === "ArrowRight" ? 1 : -1);
+      if (k >= 0 && k < boxView.list.length) { boxView.index = k; renderOverlay(); }
+    }
+  });
   showScreen("party");
   $("settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -404,6 +746,7 @@ async function main() {
     i18n = createI18n(dicts, settings.lang);
     document.documentElement.lang = i18n.lang;
     translatePage(document, i18n.t);
+    setupBoxTools();
     start();
   });
   start();

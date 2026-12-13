@@ -1,7 +1,7 @@
 // Icons from the backend: pixel decoding and the per-game cache.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { iconPixels, createIconStore } from "../resources/js/lib/icons.js";
+import { iconPixels, iconBounds, centerOffset, createIconStore } from "../resources/js/lib/icons.js";
 import { memoryStore } from "../resources/js/lib/store.js";
 
 const palette = ["#000000", "#ff0000", "#00ff80", ...Array(13).fill("#ffffff")];
@@ -62,4 +62,23 @@ test("store: icons kept in the persistent store are not fetched again", async ()
   await tick();
   assert.equal(later.get("rom1", 16), "data:fake");
   assert.equal(calls, 1, "from the store, no request");
+});
+
+test("centered variant: the drawn part moved to the middle of the frame (the game draws it at the bottom)", () => {
+  // a 4x4 icon drawn in the bottom-left 2x2 corner
+  const small = { width: 4, height: 4, palette: icon.palette, pixels: "0000" + "0000" + "1100" + "1100" };
+  assert.deepEqual(iconBounds(small), { x0: 0, y0: 2, x1: 1, y1: 3 });
+  assert.deepEqual(centerOffset(small), { dx: 1, dy: -1 });
+  assert.equal(iconBounds({ width: 2, height: 1, palette: icon.palette, pixels: "00" }), null, "empty icon");
+});
+
+test("store: the centered variant is drawn from the same fetched icon", async () => {
+  let calls = 0;
+  const store = createIconStore({ base: () => "x", toUrl: (i, centered) => (centered ? "data:centered" : "data:plain"),
+    fetchFn: async () => { calls++; return { ok: true, json: async () => icon }; } });
+  store.get("g", 1, true);
+  await tick();
+  assert.equal(store.get("g", 1, true), "data:centered");
+  assert.equal(store.get("g", 1), "data:plain");
+  assert.equal(calls, 1, "one request for both");
 });

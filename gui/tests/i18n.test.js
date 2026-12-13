@@ -32,7 +32,7 @@ test("every key used by the page exists in the default language", () => {
   const used = new Set();
   for (const f of files) {
     const src = readFileSync(new URL(f, import.meta.url), "utf8");
-    for (const m of src.matchAll(/data-i18n(?:-title|-label)?="([\w.-]+)"/g)) used.add(m[1]);
+    for (const m of src.matchAll(/data-i18n(?:-title|-label|-placeholder)?="([\w.-]+)"/g)) used.add(m[1]);
     // t("prefix." + x) prefixes are skipped: those keys are listed below
     for (const m of src.matchAll(/\bt\("([\w.-]+)"/g)) if (!m[1].endsWith(".")) used.add(m[1]);
   }
@@ -43,7 +43,10 @@ test("every key used by the page exists in the default language", () => {
     "verdict.ideal", "verdict.good", "verdict.neutral", "verdict.poor", "verdict.harmful",
     "imp.0", "imp.1", "imp.2", "imp.3", "role.physical", "role.special", "role.mixed", "role.defensive",
     "cat.physical", "cat.special", "an.hp.defensive", "an.hp.strong", "an.hp.decent", "an.hp.weak",
-    "evs.physical", "evs.special", "evs.mixed", "evs.defensive"]) used.add(k);
+    "evs.physical", "evs.special", "evs.mixed", "evs.defensive",
+    // main.js: "box.sort." + key, "box.op." + op
+    "box.sort.position", "box.sort.grade", "box.sort.ivTotal", "box.sort.dex", "box.sort.level",
+    "box.op.gte", "box.op.eq", "box.op.lte"]) used.add(k);
   for (const key of used) assert.ok(key in dicts[DEFAULT_LANG], `missing en key: ${key}`);
   assert.ok(used.size > 20);
 });

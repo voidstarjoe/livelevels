@@ -9,7 +9,8 @@
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
 import { isCompatible, battleSummary, fieldOrder, CONTRACT_VERSION } from "./lib/model.js";
 import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass } from "./view.js";
-import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS } from "./lib/boxlist.js";
+import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
+import { STAT_LABELS } from "./lib/mechanics.js";
 import { loadSettings, saveSettings, inNeutralino } from "./lib/settings.js";
 import { connect, backendBase } from "./lib/connection.js";
 import { createIconStore } from "./lib/icons.js";
@@ -232,7 +233,8 @@ const battleNav = { ownOnField: [] };
 // Every PC Pokemon in one list (lib/boxlist.js) with filters and sorting; a
 // row opens the Pokemon's card in an overlay (the list stays as it was under
 // it). The list is rebuilt only when its inputs change.
-const boxView = { filters: { text: "", types: [], grade: null }, sort: "position", reverse: false,
+const boxView = { filters: { text: "", types: [], grade: null, natures: [], stat: null, hpTypes: [], boxes: [] },
+  sort: "position", reverse: false,
   list: [], index: -1, snap: null, key: null };
 let iconLoads = 0; // bumps when an icon arrives: the rows show icons too
 
@@ -271,7 +273,11 @@ function renderActiveFilters() {
   };
   const chips = [
     ...f.types.map((id) => chip(typeBadge(types[id]), () => { f.types = f.types.filter((x) => x !== id); })),
-    ...(f.grade ? [chip(gradeLabel(f.grade), () => { f.grade = null; })] : [])];
+    ...(f.grade ? [chip(gradeLabel(f.grade), () => { f.grade = null; })] : []),
+    ...f.natures.map((v) => chip(`${t("box.sectionNature")}: ${t("verdict." + v)}`, () => { f.natures = f.natures.filter((x) => x !== v); })),
+    ...(f.stat ? [chip(`${STAT_LABELS[f.stat.key]} ≥ ${f.stat.min}`, () => { f.stat = null; })] : []),
+    ...f.hpTypes.map((id) => chip(["HP ", typeBadge(types[id])], () => { f.hpTypes = f.hpTypes.filter((x) => x !== id); })),
+    ...f.boxes.map((i) => chip(`${t("box.colBox")} ${i + 1}`, () => { f.boxes = f.boxes.filter((x) => x !== i); }))];
   $("box-active").replaceChildren(...chips);
   $("box-active-line").hidden = !chips.length;
   $("box-filter-count").hidden = !chips.length;
@@ -309,68 +315,114 @@ function openSortSheet() {
   openSheet();
 }
 
-// Filter: Type (the 17 type badges, on/off: any of them, in either slot) and
-// Grade (the operator at least / exactly / at most, then a 4x4 grid of the
-// grades: at least / at most pick one, a tap on the picked one unpicks it;
-// exactly toggles any number). Applied as you choose; nothing picked = no filter.
-function typeSection() {
-  const types = boxView.snap?.catalog?.types ?? [];
-  const f = boxView.filters;
-  const buttons = types.map((name, id) => {
-    if (!name || name === "???") return null;
-    const b = el("button", { type: "button", class: "type-pick" + (f.types.includes(id) ? " on" : ""),
-      "aria-pressed": String(f.types.includes(id)) }, typeBadge(name));
-    b.addEventListener("click", () => {
-      f.types = f.types.includes(id) ? f.types.filter((x) => x !== id) : [...f.types, id];
-      b.className = "type-pick" + (f.types.includes(id) ? " on" : "");
-      b.setAttribute("aria-pressed", String(f.types.includes(id)));
-      refreshBox();
-    });
-    return b;
-  }).filter(Boolean);
-  return el("div", { class: "sheet-section" }, sheetLabel("box.sectionType"), el("div", { class: "type-grid" }, buttons));
+// Filter: collapsible sections (a section with active filters starts open,
+// then each keeps the state you leave it in), redrawn after every choice:
+// - Type: the 17 type badges (any of them, in either slot);
+// - Grade: the operator (at least / exactly / at most) and a 4x4 grid of the
+//   grades: at least / at most pick one (a tap on the picked one unpicks
+//   it), exactly toggles any number;
+// - Nature: its fit to the role (ideal … harmful), any of them;
+// - IV of one stat: pick the stat (again: unpick), then "at least N" on a slider;
+// - Hidden Power: its type (16), any of them;
+// - Box: the boxes by name, any of them.
+// Applied as you choose; nothing picked = no filter.
+const sectionOpen = {};
+const filterUi = { gradeOp: "gte", statMin: 21 };
+const toggleIn = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+function pickButton(cls, on, content, onClick) {
+  const b = el("button", { type: "button", class: cls + (on ? " on" : ""), "aria-pressed": String(on) }, content);
+  b.addEventListener("click", onClick);
+  return b;
 }
-function gradeSection() {
-  const { t } = i18n, f = boxView.filters;
-  const order = [...GRADES].reverse(); // S first
-  const state = { op: f.grade?.op ?? "gte", value: f.grade?.value ?? null, values: [...(f.grade?.values ?? [])] };
-  const apply = () => {
-    f.grade = state.op === "eq" ? (state.values.length ? { op: "eq", values: [...state.values] } : null)
-      : state.value ? { op: state.op, value: state.value } : null;
-    refreshBox();
-  };
-  const body = el("div", { class: "sheet-section grade-sheet" });
-  const draw = () => {
-    const ops = el("div", { class: "seg" }, GRADE_OPS.map((op) => {
-      const b = el("button", { type: "button", class: "seg-btn" + (state.op === op ? " on" : ""),
-        "aria-pressed": String(state.op === op) }, t("box.op." + op));
-      b.addEventListener("click", () => { state.op = op; apply(); draw(); });
-      return b;
-    }));
-    const picked = (g) => (state.op === "eq" ? state.values.includes(g) : state.value === g);
-    const grid = el("div", { class: "grade-grid" }, order.map((g) => {
-      const b = el("button", { type: "button", class: "grade-pick" + (picked(g) ? " on" : ""), "aria-pressed": String(picked(g)) },
-        el("span", { class: tierClass(g) }, g));
-      b.addEventListener("click", () => {
-        if (state.op === "eq") state.values = picked(g) ? state.values.filter((x) => x !== g) : [...state.values, g];
-        else state.value = picked(g) ? null : g;
-        apply();
-        draw();
-      });
-      return b;
-    }));
-    body.replaceChildren(sheetLabel("box.sectionGrade"), ops, grid);
-  };
-  draw();
-  return body;
+function sheetSection(key, labelKey, active, content) {
+  const open = sectionOpen[key] ?? active > 0;
+  const head = el("button", { type: "button", class: "sec-head", "aria-expanded": String(open) },
+    el("span", { class: "sheet-label" }, i18n.t(labelKey)),
+    active ? el("span", { class: "count-badge" }, String(active)) : null,
+    el("span", { class: "chev", "aria-hidden": "true" }, "▸"));
+  const sec = el("div", { class: "sheet-section collapsible" + (open ? " open" : "") }, head,
+    el("div", { class: "sec-body" }, el("div", { class: "sec-inner" }, content)));
+  head.addEventListener("click", () => {
+    sectionOpen[key] = !sec.classList.contains("open");
+    sec.classList.toggle("open", sectionOpen[key]);
+    head.setAttribute("aria-expanded", String(sectionOpen[key]));
+  });
+  return sec;
+}
+function renderFilterSheet() {
+  const { t } = i18n, f = boxView.filters, snap = boxView.snap;
+  const typeNames = snap?.catalog?.types ?? [];
+  const change = () => { refreshBox(); renderFilterSheet(); };
+  // Type
+  const types = typeNames.map((name, id) => (!name || name === "???" ? null
+    : pickButton("type-pick", f.types.includes(id), typeBadge(name), () => { f.types = toggleIn(f.types, id); change(); })))
+    .filter(Boolean);
+  // Grade
+  const op = f.grade?.op ?? filterUi.gradeOp;
+  const picked = (g) => (op === "eq" ? (f.grade?.values ?? []).includes(g) : f.grade?.value === g);
+  const gradeOps = el("div", { class: "seg" }, GRADE_OPS.map((o) => pickButton("seg-btn", op === o, t("box.op." + o), () => {
+    filterUi.gradeOp = o;
+    // the picks stay when it makes sense: one grade between at least / at most
+    f.grade = o !== "eq" && f.grade && f.grade.op !== "eq" ? { op: o, value: f.grade.value } : null;
+    change();
+  })));
+  const grades = el("div", { class: "grade-grid" }, [...GRADES].reverse().map((g) => pickButton("grade-pick", picked(g),
+    el("span", { class: tierClass(g) }, g), () => {
+      if (op === "eq") {
+        const values = toggleIn(f.grade?.values ?? [], g);
+        f.grade = values.length ? { op: "eq", values } : null;
+      } else f.grade = picked(g) ? null : { op, value: g };
+      change();
+    })));
+  // Nature
+  const FIT_CLASS = { ideal: "an-best", good: "an-good", neutral: "", poor: "an-warn", harmful: "an-bad" };
+  const natures = el("div", { class: "fit-grid" }, NATURE_FITS.map((v) => pickButton("grade-pick", f.natures.includes(v),
+    el("span", { class: FIT_CLASS[v] }, t("verdict." + v)), () => { f.natures = toggleIn(f.natures, v); change(); })));
+  // IV of one stat
+  const statKeys = el("div", { class: "seg six" }, STAT_KEYS.map((k) => pickButton("seg-btn", f.stat?.key === k, STAT_LABELS[k],
+    () => { f.stat = f.stat?.key === k ? null : { key: k, min: filterUi.statMin }; change(); })));
+  const slider = el("input", { type: "range", min: "0", max: "31", step: "1", class: "iv-slider",
+    "aria-label": t("box.sectionStat") });
+  slider.value = String(f.stat?.min ?? filterUi.statMin);
+  if (!f.stat) slider.setAttribute("disabled", "");
+  const sliderValue = el("span", { class: "iv-slider-value" }, t("box.atLeast", { n: slider.value }));
+  slider.addEventListener("input", () => {
+    filterUi.statMin = Number(slider.value);
+    sliderValue.textContent = t("box.atLeast", { n: slider.value });
+    if (f.stat) { f.stat = { ...f.stat, min: filterUi.statMin }; refreshBox(); }
+  });
+  slider.addEventListener("change", () => renderFilterSheet()); // the section's count/label, once released
+  // Hidden Power
+  const hp = HP_TYPES.map((id) => pickButton("type-pick", f.hpTypes.includes(id), typeBadge(typeNames[id]),
+    () => { f.hpTypes = toggleIn(f.hpTypes, id); change(); }));
+  // Box (the names the boxes have in the game)
+  const n = snap?.boxes?.hashes?.length ?? 0;
+  const cached = snap?.save ? data.boxesNow(snap.save.id, n) : [];
+  // a name only when the box was renamed (the defaults "BOX1".."BOX14" repeat the number)
+  const renamed = (i) => cached[i]?.name && !new RegExp(`^BOX ?${i + 1}$`).test(cached[i].name.trim());
+  const anyRenamed = Array.from({ length: n }, (_, i) => renamed(i)).some(Boolean);
+  const boxes = el("div", { class: "box-grid" + (anyRenamed ? "" : " numbers") }, Array.from({ length: n }, (_, i) =>
+    pickButton("grade-pick", f.boxes.includes(i),
+      el("span", {}, el("strong", {}, String(i + 1)), renamed(i) ? ` ${cached[i].name}` : ""),
+      () => { f.boxes = toggleIn(f.boxes, i); change(); })));
+
+  const body = $("sheet-body"), top = body.scrollTop;
+  body.replaceChildren(
+    sheetSection("type", "box.sectionType", f.types.length, el("div", { class: "type-grid" }, types)),
+    sheetSection("grade", "box.sectionGrade", f.grade ? 1 : 0, el("div", { class: "sec-stack" }, gradeOps, grades)),
+    sheetSection("nature", "box.sectionNature", f.natures.length, natures),
+    sheetSection("stat", "box.sectionStat", f.stat ? 1 : 0,
+      el("div", { class: "sec-stack" }, statKeys, el("div", { class: "iv-slider-row" + (f.stat ? "" : " off") }, slider, sliderValue))),
+    sheetSection("hp", "box.sectionHp", f.hpTypes.length, el("div", { class: "type-grid" }, hp)),
+    sheetSection("box", "box.sectionBox", f.boxes.length, boxes));
+  body.scrollTop = top;
 }
 function openFilterSheet() {
-  $("sheet-body").replaceChildren(typeSection(), gradeSection());
+  renderFilterSheet();
   openSheet();
 }
 function clearFilters() {
-  boxView.filters.types = [];
-  boxView.filters.grade = null;
+  Object.assign(boxView.filters, { types: [], grade: null, natures: [], stat: null, hpTypes: [], boxes: [] });
   refreshBox();
 }
 
@@ -408,7 +460,7 @@ function closeSheet(animated = true) {
 // content (when it is taller than the panel).
 const sheetDrag = { id: null, y0: 0, x0: 0, dy: 0, t0: 0, mode: null, top: 0 };
 function onSheetDown(e) {
-  if (e.button > 0 || sheetClosing) return;
+  if (e.button > 0 || sheetClosing || e.target?.closest?.("input")) return; // a slider keeps its drag
   Object.assign(sheetDrag, { id: e.pointerId, x0: e.clientX, y0: e.clientY, dy: 0, t0: e.timeStamp, mode: null,
     top: $("sheet-body").scrollTop ?? 0 });
 }

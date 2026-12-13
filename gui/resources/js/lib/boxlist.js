@@ -1,7 +1,7 @@
 // The Box screen's list: every Pokemon in the PC as one flat list, with
 // filters and sorting. Pure functions over the cached boxes (lib/data.js) and
 // the catalog: no DOM.
-import { TIERS } from "./mechanics.js";
+import { TIERS, STAT_KEYS, hiddenPower } from "./mechanics.js";
 import { analyze } from "./analysis.js";
 
 // Grades from worst to best: TIERS ends with "S".
@@ -10,7 +10,9 @@ const gradeIndex = (tier) => (tier ? GRADES.indexOf(tier) : -1);
 
 // boxes: the cached boxes (null = not fetched yet), snap: snapshot + catalog.
 // One entry per valid Pokemon: { mon, box (0-based), slot, name, types,
-// dex, level, grade (verdict tier or null: eggs, unknown species), ivTotal }.
+// dex, level, grade (verdict tier or null: eggs, unknown species), ivTotal,
+// natureFit (the nature's fit to the role: ideal…harmful, or null), hpType
+// (Hidden Power's type ID, or null for eggs) }.
 export function boxEntries(boxes, snap) {
   const catalog = snap.catalog, rules = snap.game?.rules;
   const out = [];
@@ -19,14 +21,17 @@ export function boxEntries(boxes, snap) {
     for (const mon of b.mons ?? []) {
       if (mon.invalid) continue;
       const sp = catalog.species[String(mon.speciesId)];
+      const a = mon.isEgg ? null : analyze(mon, catalog, rules);
       out.push({
         mon, box: b.index, slot: mon.slot,
         name: sp?.name ?? `#${mon.speciesId}`,
         types: mon.isEgg ? [] : sp?.types ?? [],
         dex: sp?.nationalDex ?? 9999,
         level: mon.level ?? 0,
-        grade: mon.isEgg ? null : analyze(mon, catalog, rules)?.verdict.tier ?? null,
-        ivTotal: Object.values(mon.ivs).reduce((a, v) => a + v, 0),
+        grade: a?.verdict.tier ?? null,
+        ivTotal: Object.values(mon.ivs).reduce((t, v) => t + v, 0),
+        natureFit: a?.nature.verdict ?? null,
+        hpType: mon.isEgg ? null : hiddenPower(mon.ivs).typeId,
       });
     }
   }
@@ -36,8 +41,13 @@ export function boxEntries(boxes, snap) {
 // filters: { text: species name contains (case-insensitive), types: type IDs
 // (a Pokemon matches if it has any of them, in either slot), grade: null or
 // { op: "gte" | "lte", value: tier } (at least / at most) or { op: "eq",
-// values: tiers } (any of them) }. Between different filters: all must match.
-// Pokemon without a grade (eggs) never match a grade filter.
+// values: tiers } (any of them), natures: fits (any of them), stat: null or
+// { key, min } (that stat's IV at least min), hpTypes: Hidden Power type IDs
+// (any), boxes: box indexes (any) }. Between different filters: all must
+// match. Eggs (no grade, nature fit or Hidden Power) never match those filters.
+export const NATURE_FITS = ["ideal", "good", "neutral", "poor", "harmful"];
+// Hidden Power can be any type but Normal (0) and ??? (9)
+export const HP_TYPES = [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17];
 export const GRADE_OPS = ["gte", "eq", "lte"];
 export function gradeMatches(grade, filter) {
   if (!filter) return true;
@@ -47,12 +57,18 @@ export function gradeMatches(grade, filter) {
   const v = gradeIndex(filter.value);
   return filter.op === "lte" ? g <= v : g >= v;
 }
-export function filterEntries(entries, { text = "", types = [], grade = null } = {}) {
+export function filterEntries(entries, { text = "", types = [], grade = null, natures = [], stat = null,
+  hpTypes = [], boxes = [] } = {}) {
   const q = text.trim().toLowerCase();
   return entries.filter((e) => (!q || e.name.toLowerCase().includes(q))
     && (!types.length || e.types.some((t) => types.includes(t)))
-    && gradeMatches(e.grade, grade));
+    && gradeMatches(e.grade, grade)
+    && (!natures.length || natures.includes(e.natureFit))
+    && (!stat || (!e.mon.isEgg && e.mon.ivs[stat.key] >= stat.min))
+    && (!hpTypes.length || hpTypes.includes(e.hpType))
+    && (!boxes.length || boxes.includes(e.box)));
 }
+export { STAT_KEYS };
 
 // Sort keys: position (as in the PC: box, then slot), grade and ivTotal (best
 // first), dex (Pokedex order), level (highest first). Ties: PC position.

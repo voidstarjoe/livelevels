@@ -140,5 +140,10 @@
   "box.sectionType": "Type",
   "box.sectionGrade": "Grade",
   "box.clearAll": "Clear all",
-  "box.clearSearch": "Clear the search"
+  "box.clearSearch": "Clear the search",
+  "box.sectionNature": "Nature",
+  "box.sectionStat": "IV of one stat",
+  "box.sectionHp": "Hidden Power",
+  "box.sectionBox": "Box",
+  "box.atLeast": "at least {n}"
 }

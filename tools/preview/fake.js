@@ -1,6 +1,6 @@
 // Preview: a fake backend (contract v2) for screenshots, from the dumped files.
 // Query: nobattle, trainer, down (backend unreachable), slowbox (the PC never
-// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter / sort (the sheets), search=<text>.
+// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>.
 (() => {
   const q = new URLSearchParams(location.search);
   const realFetch = window.fetch.bind(window);
@@ -40,7 +40,13 @@
       if (q.has("openrow")) setTimeout(() => document.querySelectorAll(".box-row")[Number(q.get("openrow")) || 0]?.click(), 500);
       if (q.has("search")) setTimeout(() => { const i = document.getElementById("box-search");
         i.value = q.get("search"); i.dispatchEvent(new Event("input")); }, 500);
-      if (q.has("filter")) setTimeout(() => document.getElementById("box-filter")?.click(), 500);
+      if (q.has("filter")) setTimeout(() => {
+        document.getElementById("box-filter")?.click();
+        // sections=<i,j>: open those Filter sections (0-based)
+        for (const i of (q.get("sections") ?? "").split(",").filter(Boolean)) {
+          document.querySelectorAll("#sheet-body .sec-head")[Number(i)]?.click();
+        }
+      }, 500);
       if (q.has("sort")) setTimeout(() => document.getElementById("box-sort")?.click(), 500);
     }
   };

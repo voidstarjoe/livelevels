@@ -5,7 +5,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { installFakeDom, FakeElement } from "./fakedom.js";
-import { rawSnap as snap, fakeFetch } from "./example.js";
+import { rawSnap as snap, fakeFetch, catalog, boxExample } from "./example.js";
+import { analyze } from "../resources/js/lib/analysis.js";
+import { hiddenPower } from "../resources/js/lib/mechanics.js";
+// the example box's Pokemon: its nature fit, IVs and Hidden Power type name
+function boxExampleMon() {
+  const m = boxExample.mons[0];
+  return { fit: analyze(m, catalog, snap.game.rules).nature.verdict, ivs: m.ivs, hp: catalog.types[hiddenPower(m.ivs).typeId] };
+}
 
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings",
@@ -154,15 +161,21 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   assert.equal(dom["box-sort"].textContent, "↓ PC order");
   assert.equal(dom["box-filter-count"].hidden, true);
   assert.equal(dom["box-active-line"].hidden, true, "no active filters: no line");
-  // the Filter sheet: TYPE then GRADE; opening it filters nothing
+  // the Filter sheet: six collapsible sections, all closed (no active filter);
+  // it is redrawn after every choice, so elements are looked up again
   dom["box-filter"].listeners.click[0]();
   assert.equal(dom.sheet.hidden, false);
   assert.equal(rowsNow(), 1, "just opened: no filter yet");
-  const [typeSec, gradeSec] = dom["sheet-body"].children;
-  assert.deepEqual([typeSec.children[0].textContent, gradeSec.children[0].textContent], ["Type", "Grade"]);
+  const secs = () => dom["sheet-body"].children;
+  const content = (i) => secs()[i].children[1].children[0].children[0]; // section > body > inner > content
+  assert.deepEqual(secs().map((x) => x.children[0].textContent),
+    ["Type▸", "Grade▸", "Nature▸", "IV of one stat▸", "Hidden Power▸", "Box▸"]);
+  assert.ok(secs().every((x) => x.className === "sheet-section collapsible"), "all closed");
+  secs()[1].children[0].listeners.click[0](); // open Grade
+  assert.equal(secs()[1].className, "sheet-section collapsible open");
   // grade: the operator, then the grid (S first); at least / at most: one
   // grade, a second tap unpicks it
-  const ops = () => gradeSec.children[1], grid = () => gradeSec.children[2];
+  const ops = () => content(1).children[0], grid = () => content(1).children[1];
   const pick = (g) => grid().children.find((b) => b.textContent === g).listeners.click[0]();
   const lit = () => grid().children.filter((b) => b.className.includes(" on")).length;
   assert.deepEqual(ops().children.map((b) => b.textContent), ["At least", "Exactly", "At most"]);
@@ -173,6 +186,8 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   assert.equal(rowsNow(), 0, "at least S");
   assert.equal(dom["box-active"].children[0].textContent, "≥ S ×");
   assert.equal(dom["box-filter-count"].textContent, "1");
+  assert.equal(secs()[1].children[0].textContent, "Grade1▸", "the section shows its count");
+  assert.equal(secs()[1].className, "sheet-section collapsible open", "redrawn: still open");
   pick("E-");
   assert.equal(lit(), 1, "at least: one grade only");
   assert.equal(rowsNow(), 1, "at least E-");
@@ -183,6 +198,7 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   assert.equal(rowsNow(), 1, "at most S");
   ops().children[1].listeners.click[0](); // exactly: starts empty, not from the grade picked before
   assert.equal(lit(), 0);
+  assert.equal(ops().children[1].className, "seg-btn on", "exactly stays chosen with nothing picked");
   assert.equal(dom["box-active"].children.length, 0, "exactly nothing = no filter");
   pick("S");
   assert.equal(rowsNow(), 0, "exactly S");
@@ -190,21 +206,55 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   assert.equal(rowsNow(), 1, "exactly S or its grade");
   assert.equal(dom["box-active"].children[0].textContent, `= S, ${own} ×`);
   // types: the 17 badges (not ???), any of them
-  const picks = typeSec.children[1].children;
-  assert.equal(picks.length, 17);
-  picks.find((b) => b.textContent === "Water").listeners.click[0]();
+  secs()[0].children[0].listeners.click[0]();
+  const typePick = (name) => content(0).children.find((b) => b.textContent === name).listeners.click[0]();
+  assert.equal(content(0).children.length, 17);
+  typePick("Water");
   assert.equal(rowsNow(), 0, "PIDGEY is not WATER");
-  picks.find((b) => b.textContent === "Flying").listeners.click[0]();
+  typePick("Flying");
   assert.equal(rowsNow(), 1, "WATER or FLYING");
   assert.equal(dom["box-filter-count"].textContent, "3", "two types + the grade");
-  assert.equal(dom["box-active-line"].hidden, false);
-  // the backdrop closes the sheet; reopened, it shows the active filters
+  // nature fit, a stat's IV, Hidden Power, box
+  const mon = boxExampleMon();
+  secs()[2].children[0].listeners.click[0]();
+  assert.deepEqual(content(2).children.map((b) => b.textContent), ["ideal", "good", "neutral", "poor", "harmful"]);
+  content(2).children.find((b) => b.textContent !== mon.fit).listeners.click[0]();
+  assert.equal(rowsNow(), 0, "another nature fit");
+  content(2).children.find((b) => b.textContent === mon.fit).listeners.click[0]();
+  assert.equal(rowsNow(), 1, "or its own");
+  secs()[3].children[0].listeners.click[0]();
+  const statRow = () => content(3).children[0], slider = () => content(3).children[1].children[0];
+  assert.equal(slider().attrs.disabled, "", "no stat picked: the slider is off");
+  statRow().children[3].listeners.click[0](); // Spe, at least 21 (the default)
+  assert.equal(dom["box-active"].children.at(-1).textContent, "Spe ≥ 21 ×");
+  slider().value = String(mon.ivs.spe + 1);
+  slider().listeners.input[0]();
+  assert.equal(rowsNow(), 0, "Spe above its IV");
+  slider().value = String(mon.ivs.spe);
+  slider().listeners.input[0]();
+  assert.equal(rowsNow(), 1, "Spe at least its IV");
+  statRow().children[3].listeners.click[0](); // again: unpicked
+  assert.ok(!dom["box-active"].textContent.includes("Spe ≥"));
+  secs()[4].children[0].listeners.click[0]();
+  assert.equal(content(4).children.length, 16, "Hidden Power: 16 types");
+  content(4).children.find((b) => b.textContent !== mon.hp).listeners.click[0]();
+  assert.equal(rowsNow(), 0);
+  content(4).children.find((b) => b.textContent === mon.hp).listeners.click[0]();
+  assert.equal(rowsNow(), 1);
+  secs()[5].children[0].listeners.click[0]();
+  assert.equal(content(5).children.length, 14, "the 14 boxes");
+  assert.equal(content(5).children[0].textContent, "1", "default names (BOX 1…) are left out");
+  assert.equal(content(5).className, "box-grid numbers");
+  content(5).children[1].listeners.click[0]();
+  assert.equal(rowsNow(), 0, "box 2 only");
+  content(5).children[0].listeners.click[0]();
+  assert.equal(rowsNow(), 1, "box 1 or 2");
+  // the backdrop closes the sheet; reopened, the sections with filters are open
   dom.sheet.listeners.click[0]({ target: dom.sheet });
   assert.equal(dom.sheet.hidden, true);
   dom["box-filter"].listeners.click[0]();
-  const gradeAgain = dom["sheet-body"].children[1];
-  assert.equal(gradeAgain.children[1].children[1].className, "seg-btn on", "exactly, as left");
-  assert.equal(gradeAgain.children[2].children.filter((b) => b.className.includes(" on")).length, 2);
+  assert.equal(ops().children[1].className, "seg-btn on", "exactly, as left");
+  assert.equal(lit(), 2);
   // a swipe down on the panel closes it (the content is at its top)
   const panel = dom["sheet-panel"];
   panel.clientHeight = 300;
@@ -219,8 +269,9 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   onPanel("pointerdown", 100, 0); onPanel("pointermove", 250, 500); onPanel("pointerup", 250, 1000);
   assert.equal(dom.sheet.hidden, true, "150px: closed");
   // a chip's × removes one filter; Clear all removes every filter
+  const chipsBefore = dom["box-active"].children.length;
   dom["box-active"].children[0].listeners.click[0]();
-  assert.equal(dom["box-active"].children.length, 2);
+  assert.equal(dom["box-active"].children.length, chipsBefore - 1);
   dom["box-clear"].listeners.click[0]();
   assert.equal(dom["box-active-line"].hidden, true);
   assert.equal(rowsNow(), 1);

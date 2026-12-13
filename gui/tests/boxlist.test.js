@@ -5,13 +5,18 @@ import assert from "node:assert/strict";
 import { boxEntries, filterEntries, sortEntries } from "../resources/js/lib/boxlist.js";
 import { snap, boxExample } from "./example.js";
 
-const e = (name, box, slot, { types = [], grade = null, ivTotal = 0, dex = 1, level = 5 } = {}) =>
-  ({ name, box, slot, types, grade, ivTotal, dex, level });
+const e = (name, box, slot, { types = [], grade = null, ivTotal = 0, dex = 1, level = 5, natureFit = null,
+  hpType = null, ivs = { hp: 0, atk: 0, def: 0, spe: 0, spa: 0, spd: 0 }, isEgg = false } = {}) =>
+  ({ name, box, slot, types, grade, ivTotal, dex, level, natureFit, hpType, mon: { ivs, isEgg } });
 const list = [
-  e("PIDGEY", 0, 4, { types: [0, 2], grade: "B+", ivTotal: 120, dex: 16, level: 12 }),
-  e("SQUIRTLE", 0, 1, { types: [11], grade: "A", ivTotal: 140, dex: 7, level: 8 }),
-  e("GYARADOS", 2, 3, { types: [11, 2], grade: "C", ivTotal: 80, dex: 130, level: 30 }),
-  e("EGG", 1, 9, { types: [], grade: null, ivTotal: 90, dex: 9999, level: 5 }),
+  e("PIDGEY", 0, 4, { types: [0, 2], grade: "B+", ivTotal: 120, dex: 16, level: 12, natureFit: "good", hpType: 10,
+    ivs: { hp: 20, atk: 25, def: 10, spe: 31, spa: 5, spd: 29 } }),
+  e("SQUIRTLE", 0, 1, { types: [11], grade: "A", ivTotal: 140, dex: 7, level: 8, natureFit: "ideal", hpType: 13,
+    ivs: { hp: 30, atk: 20, def: 25, spe: 24, spa: 31, spd: 10 } }),
+  e("GYARADOS", 2, 3, { types: [11, 2], grade: "C", ivTotal: 80, dex: 130, level: 30, natureFit: "harmful", hpType: 10,
+    ivs: { hp: 9, atk: 31, def: 8, spe: 12, spa: 10, spd: 10 } }),
+  e("EGG", 1, 9, { types: [], grade: null, ivTotal: 90, dex: 9999, level: 5, isEgg: true,
+    ivs: { hp: 31, atk: 31, def: 31, spe: 31, spa: 31, spd: 31 } }),
 ];
 const names = (l) => l.map((x) => x.name);
 
@@ -22,6 +27,8 @@ test("entries from the cached boxes: every valid Pokemon, with what the list sho
   assert.deepEqual([x.box, x.slot, x.name], [0, 3, "PIDGEY"]);
   assert.match(x.grade, /^[A-ES][+-]?$/);
   assert.equal(x.ivTotal, Object.values(x.mon.ivs).reduce((a, v) => a + v, 0));
+  assert.ok(["ideal", "good", "neutral", "poor", "harmful"].includes(x.natureFit));
+  assert.ok(Number.isInteger(x.hpType) && x.hpType !== 0 && x.hpType !== 9);
 });
 
 test("filters: species text, types (OR: either slot), minimum grade; AND between them", () => {
@@ -34,6 +41,12 @@ test("filters: species text, types (OR: either slot), minimum grade; AND between
   assert.deepEqual(names(filterEntries(list, { grade: { op: "eq", values: [] } })), [], "exactly nothing");
   assert.deepEqual(names(filterEntries(list, { types: [11], grade: { op: "gte", value: "B" } })), ["SQUIRTLE"], "WATER and at least B");
   assert.equal(filterEntries(list, {}).length, 4, "no filters: everything");
+  assert.deepEqual(names(filterEntries(list, { natures: ["ideal", "good"] })), ["PIDGEY", "SQUIRTLE"], "nature fit: any of them");
+  assert.deepEqual(names(filterEntries(list, { stat: { key: "spe", min: 24 } })), ["PIDGEY", "SQUIRTLE"], "Spe at least 24 (not the egg)");
+  assert.deepEqual(names(filterEntries(list, { stat: { key: "atk", min: 31 } })), ["GYARADOS"]);
+  assert.deepEqual(names(filterEntries(list, { hpTypes: [10] })), ["PIDGEY", "GYARADOS"], "Hidden Power Fire");
+  assert.deepEqual(names(filterEntries(list, { boxes: [0, 1] })), ["PIDGEY", "SQUIRTLE", "EGG"], "boxes 1 or 2");
+  assert.deepEqual(names(filterEntries(list, { boxes: [0], natures: ["good"], hpTypes: [10] })), ["PIDGEY"], "all together");
 });
 
 test("sorting: PC order, best grade, IV total, Pokedex, level; ties keep the PC order", () => {

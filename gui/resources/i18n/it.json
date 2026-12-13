@@ -113,5 +113,10 @@
   "box.sectionType": "Tipo",
   "box.sectionGrade": "Voto",
   "box.clearAll": "Azzera tutto",
-  "box.clearSearch": "Cancella la ricerca"
+  "box.clearSearch": "Cancella la ricerca",
+  "box.sectionNature": "Natura",
+  "box.sectionStat": "IV di una statistica",
+  "box.sectionHp": "Hidden Power",
+  "box.sectionBox": "Box",
+  "box.atLeast": "almeno {n}"
 }

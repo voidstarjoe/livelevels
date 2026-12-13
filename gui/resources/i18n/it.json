@@ -119,5 +119,9 @@
   "box.sectionHp": "Hidden Power",
   "box.sectionBox": "Box",
   "box.atLeast": "almeno {n}",
-  "box.off": "spento"
+  "box.off": "spento",
+  "drawer.toggle": "Elenco della squadra",
+  "settings.drawerSide": "Lato dell'elenco",
+  "settings.left": "Sinistra",
+  "settings.right": "Destra"
 }

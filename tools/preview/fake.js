@@ -1,6 +1,6 @@
 // Preview: a fake backend (contract v2) for screenshots, from the dumped files.
 // Query: nobattle, trainer, down (backend unreachable), slowbox (the PC never
-// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>.
+// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>, drawer (open the party drawer), right (drawer on the right).
 (() => {
   const q = new URLSearchParams(location.search);
   const realFetch = window.fetch.bind(window);
@@ -37,6 +37,8 @@
       this.h.snapshot?.({ data: JSON.stringify({ ...snap, seq: 1 }) });
       const scr = q.get("screen");
       if (scr) setTimeout(() => document.querySelector(`#nav [data-screen="${scr}"]`)?.click(), 100);
+      if (q.has("drawer")) setTimeout(() => document.querySelector(".drawer:not([hidden]) .drawer-tab")?.click(), 500);
+      if (q.has("right")) document.documentElement.classList.add("drawer-right");
       if (q.has("openrow")) setTimeout(() => document.querySelectorAll(".box-row")[Number(q.get("openrow")) || 0]?.click(), 500);
       if (q.has("search")) setTimeout(() => { const i = document.getElementById("box-search");
         i.value = q.get("search"); i.dispatchEvent(new Event("input")); }, 500);

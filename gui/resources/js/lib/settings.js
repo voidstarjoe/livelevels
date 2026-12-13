@@ -1,9 +1,10 @@
-// GUI settings (port, language), persisted with Neutralino.storage when running
+// GUI settings (port, language, drawer side), persisted with Neutralino.storage when running
 // in Neutralino, otherwise with localStorage (useful when opening the page in a
 // normal browser during development).
 
 const KEY = "settings";
-export const DEFAULTS = { port: 8642, lang: "en" };
+// drawerSide: the Party screen's drawer (list of icons) on the "left" or "right" edge
+export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left" };
 
 // True inside the Neutralino app. neutralino.js also loads in a normal browser
 // (`mise run gui-web`), but only the app injects the NL_* globals.

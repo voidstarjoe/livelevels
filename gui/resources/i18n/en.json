@@ -146,5 +146,9 @@
   "box.sectionHp": "Hidden Power",
   "box.sectionBox": "Box",
   "box.atLeast": "at least {n}",
-  "box.off": "off"
+  "box.off": "off",
+  "drawer.toggle": "Party list",
+  "settings.drawerSide": "Party list side",
+  "settings.left": "Left",
+  "settings.right": "Right"
 }

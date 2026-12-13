@@ -17,7 +17,7 @@ function boxExampleMon() {
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
-  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading"];
+  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side"];
 const dom = installFakeDom(IDS);
 // the nav buttons (index.html): one per screen
 for (const name of ["box", "main", "settings"]) {
@@ -41,6 +41,9 @@ globalThis.fetch = fakeFetch({ requests });
 const store = {};
 globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
 let source;
+// the page's own listeners (document.addEventListener), e.g. the drawers' outside tap
+const pageListeners = {};
+document.addEventListener = (ev, fn) => { (pageListeners[ev] ??= []).push(fn); };
 globalThis.EventSource = class {
   static CLOSED = 2;
   constructor(url) { this.url = url; this.readyState = 0; this.handlers = {}; source = this; }
@@ -110,6 +113,10 @@ test("a battle snapshot draws the battle cards", () => {
   const [foe, own] = dom.rows.children; // as in the game: the opponent above, you below
   assert.deepEqual([foe.className, own.className], ["row foe", "row own"]);
   const ownSlides = own.children[0].children, foeSlides = foe.children[0].children;
+  // each row has its own drawer: its Pokemon, the one on the field marked
+  const drawerMons = (row) => row.children[1].children[0].children[0].children;
+  assert.deepEqual(drawerMons(own).map((b) => b.className.includes("on-field")), snap.party.map((m) => m.slot === 1));
+  assert.deepEqual(drawerMons(foe).map((b) => b.className), ["drawer-mon on-field current"], "the wild one: on the field, shown");
   assert.equal(ownSlides.length, snap.party.length, "the whole party, in party order");
   assert.deepEqual(ownSlides.map((s) => s.className), snap.party.map((m) => (m.slot === 1 ? "slide active" : "slide")),
     "the Pokemon on the field are marked");
@@ -343,12 +350,48 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
 });
 
 test("party carousel: the scrolling track is kept across snapshots (scroll position survives)", () => {
-  assert.equal(dom.party.children.length, 1, "no 'Party' title");
+  assert.deepEqual(dom.party.children.map((c) => c.className), ["carousel", "drawer"], "no 'Party' title; the drawer");
   const track = dom.party.children[0];
-  assert.equal(track.className, "carousel");
   source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 77 }) });
   assert.equal(dom.party.children[0], track, "same element");
+  assert.equal(dom.party.children.length, 2, "one drawer, kept");
   assert.ok(track.children.length >= 1 && track.children[0].className.startsWith("card"));
+});
+
+test("Settings: the drawer's side applies and is saved at once", async () => {
+  dom["drawer-side"].value = "right";
+  dom["drawer-side"].listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(JSON.parse(store["ivev.settings"]).drawerSide, "right");
+  dom["drawer-side"].value = "left";
+  dom["drawer-side"].listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(JSON.parse(store["ivev.settings"]).drawerSide, "left");
+});
+
+test("party drawer: the tab opens a column of the party's icons; a tap scrolls the cards there and keeps it open", () => {
+  const drawer = dom.party.children[1], track = dom.party.children[0];
+  const [slideEl] = drawer.children, [panel, tab] = slideEl.children;
+  assert.equal(drawer.className, "drawer", "closed");
+  assert.equal(panel.children.length, snap.party.length, "one icon per party Pokemon, in order");
+  assert.equal(panel.children[0].className, "drawer-mon current", "the card shown has the border");
+  tab.listeners.click[0]();
+  assert.equal(drawer.className, "drawer open");
+  assert.equal(tab.attrs["aria-expanded"], "true");
+  panel.children[1].listeners.click[0]();
+  assert.equal(track.scrollLeft, 100, "the cards scroll to the second Pokemon");
+  assert.equal(panel.children[1].className, "drawer-mon current", "the border moves at once");
+  assert.equal(panel.children[0].className, "drawer-mon");
+  track.listeners.scroll[0](); // still on its way (the fake viewport jumped already: done)
+  assert.equal(panel.children[1].className, "drawer-mon current");
+  assert.equal(drawer.className, "drawer open", "still open");
+  // a tap elsewhere closes it (the page's pointerdown listener)
+  drawer.contains = (x) => x === panel; // the fake DOM has no contains()
+  pageListeners.pointerdown[0]({ target: panel });
+  assert.equal(drawer.className, "drawer open", "a tap inside: still open");
+  pageListeners.pointerdown[0]({ target: dom.party });
+  assert.equal(drawer.className, "drawer", "a tap outside: closed");
+  track.scrollLeft = 0;
 });
 
 test("nav: switches screens; a new snapshot doesn't move away", () => {

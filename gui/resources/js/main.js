@@ -7,7 +7,7 @@
 // starting while you are on Party opens Battle; a battle ending while you are
 // on Battle goes back to Party. Anywhere else the screen stays.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
-import { isCompatible, battleSummary, fieldOrder, CONTRACT_VERSION } from "./lib/model.js";
+import { isCompatible, battleSummary, fieldOrder, speciesName, CONTRACT_VERSION } from "./lib/model.js";
 import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass } from "./view.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
@@ -129,7 +129,9 @@ function battleRows(ownSlides, foeSlides, ownSlots, foeSlots) {
     rowsView.own = el("div", { class: "carousel" });
     rowsView.foe = el("div", { class: "carousel" });
     // as in the game: the opponent above, you below
-    $("rows").replaceChildren(el("div", { class: "row foe" }, rowsView.foe), el("div", { class: "row own" }, rowsView.own));
+    rowsView.foeRow = el("div", { class: "row foe" }, rowsView.foe);
+    rowsView.ownRow = el("div", { class: "row own" }, rowsView.own);
+    $("rows").replaceChildren(rowsView.foeRow, rowsView.ownRow);
   }
   rowsView.own.replaceChildren(...ownSlides);
   rowsView.slots = { own: ownSlots, foe: foeSlots };
@@ -150,6 +152,72 @@ function slide(card, onField, row) {
 }
 // the scroll position of a row: the opponent's on top, yours at the bottom
 const rowTop = (which, rows) => (which === "foe" ? 0 : rows.scrollHeight);
+
+// --- party drawer -------------------------------------------------------------
+// Phones: on the edge of every card carousel of the Party screen (the party out
+// of battle; in battle your row and the opponent's) a small tab; tapping it
+// slides out, over the card, a column with the icons
+// of that carousel's Pokemon: the one shown has a border, fainted ones are
+// grey, the ones on the field have a mark. A tap on an icon scrolls the cards
+// to it (the border moves there at once); the drawer stays open until the tab
+// is tapped again (its arrow turns once the drawer is out) or something else
+// is tapped. The side (left/right) is a setting (html.drawer-right).
+const drawers = new Map(); // host element -> drawer
+function setDrawer(d, open) {
+  d.root.classList.toggle("open", open);
+  d.tab.setAttribute("aria-expanded", String(open));
+}
+// the border: on the card shown (the nearest one while swiping, so it moves
+// as soon as the next card is past the middle), or on the icon just tapped
+// while the cards scroll there (d.target)
+function markCurrent(d, i = slideIndex(d.track)) {
+  [...d.panel.children].forEach((b, k) => b.classList?.toggle("current", k === i));
+}
+function drawerFor(host, track) {
+  let d = drawers.get(host);
+  if (d) { d.track = track; return d; }
+  const panel = el("div", { class: "drawer-panel" });
+  const tab = el("button", { type: "button", class: "drawer-tab", "aria-expanded": "false",
+    "aria-label": i18n.t("drawer.toggle") }, el("span", { class: "drawer-chev", "aria-hidden": "true" }));
+  const slideEl = el("div", { class: "drawer-slide" }, panel, tab);
+  const root = el("div", { class: "drawer" }, slideEl);
+  host.append(root); // hosts: #party and the battle rows (position: relative in styles.css)
+  d = { root, slideEl, panel, tab, track, target: null };
+  tab.addEventListener("click", () => setDrawer(d, !root.classList.contains("open")));
+  track.addEventListener("scroll", () => {
+    const i = slideIndex(d.track);
+    if (d.target != null) { if (i === d.target) d.target = null; return; } // on its way to the tapped one
+    markCurrent(d, i);
+  }, { passive: true });
+  // a finger on the cards (or a scroll that never got there) cancels the target
+  track.addEventListener("pointerdown", () => { d.target = null; });
+  drawers.set(host, d);
+  return d;
+}
+// items: one per Pokemon of the carousel, in its order: { url, label, fainted, onField }
+function fillDrawer(host, track, items) {
+  const d = drawerFor(host, track);
+  d.panel.replaceChildren(...items.map((it, i) => {
+    const b = el("button", { type: "button", "aria-label": it.label,
+      class: "drawer-mon" + (it.fainted ? " fainted" : "") + (it.onField ? " on-field" : "") },
+    it.url ? el("img", { class: "icon", src: it.url, alt: "" }) : el("span", { class: "icon" }));
+    b.addEventListener("click", () => { // the drawer stays open
+      d.target = i === slideIndex(d.track) ? null : i;
+      clearTimeout(d.targetTimer);
+      d.targetTimer = setTimeout(() => { d.target = null; markCurrent(d); }, 1000);
+      markCurrent(d, i); // the border moves at once
+      showSlide(d.track, i, true);
+    });
+    return b;
+  }));
+  markCurrent(d, d.target ?? slideIndex(d.track));
+}
+// a tap anywhere else closes the open drawers
+function closeDrawersOutside(e) {
+  for (const d of drawers.values()) {
+    if (d.root.classList.contains("open") && !d.root.contains?.(e.target)) setDrawer(d, false);
+  }
+}
 
 // --- radar room ---------------------------------------------------------------
 // In the fitted carousels (out of battle, battle rows) the charts row shrinks
@@ -687,6 +755,13 @@ function render() {
       battleRows(party.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, true)), !!activeOf("player", m.slot), "own")),
         foes.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, false)), !!activeOf("opponent", m.slot), "foe")),
         party.map((m) => m.slot), foes.map((m) => m.slot));
+      const drawerItems = (list, side) => list.map((m) => {
+        const a = activeOf(side, m.slot), hp = a?.hp ?? m.hp;
+        return { url: icons.get(game, m.isEgg ? "egg" : m.speciesId, true), label: m.nickname || speciesName(snap, m.speciesId),
+          fainted: !m.isEgg && hp?.current === 0, onField: !!a };
+      });
+      fillDrawer(rowsView.ownRow, rowsView.own, drawerItems(party, "player"));
+      fillDrawer(rowsView.foeRow, rowsView.foe, drawerItems(foes, "opponent"));
       if (started) {
         // the Party screen shows your row first (below the opponent's), on
         // the card the party carousel was showing
@@ -716,6 +791,9 @@ function render() {
     } else {
       cardSection("party", t("section.party"),
         party.length ? party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, true))) : [el("p", { class: "muted" }, t("empty"))]);
+      fillDrawer($("party"), carousels.party.track, party.map((m) => ({
+        url: icons.get(game, m.isEgg ? "egg" : m.speciesId, true), label: m.nickname || speciesName(snap, m.speciesId),
+        fainted: !m.isEgg && m.hp?.current === 0, onField: false })));
       $("battle").replaceChildren();
       if (ended) showSlide(carousels.party?.track, endIndex, false);
     }
@@ -785,6 +863,15 @@ async function main() {
   translatePage(document, i18n.t);
 
   $("port").value = settings.port;
+  $("drawer-side").value = settings.drawerSide;
+  document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
+  document.addEventListener?.("pointerdown", closeDrawersOutside);
+  // the drawer's side applies (and is saved) at once, no need for Apply
+  $("drawer-side").addEventListener("change", async () => {
+    settings = { ...settings, drawerSide: $("drawer-side").value };
+    document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
+    await saveSettings(settings);
+  });
   for (const lang of Object.keys(dicts)) $("lang").append(el("option", { value: lang }, lang));
   $("lang").value = i18n.lang;
   for (const b of $("nav").children) b.addEventListener?.("click", () => onNav(b.dataset.screen));
@@ -827,7 +914,8 @@ async function main() {
   showScreen("party");
   $("settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    settings = { ...settings, port: Number($("port").value), lang: $("lang").value };
+    settings = { ...settings, port: Number($("port").value), lang: $("lang").value, drawerSide: $("drawer-side").value };
+    document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
     await saveSettings(settings);
     i18n = createI18n(dicts, settings.lang);
     document.documentElement.lang = i18n.lang;

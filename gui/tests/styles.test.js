@@ -27,3 +27,4 @@ test("swipe down on a bottom sheet: the panel and its scrolling body leave every
 test("no pull-to-refresh while a card or a sheet is open", () => {
   assert.match(rule("html.modal, html.modal body"), /overscroll-behavior-y: none/);
 });
+

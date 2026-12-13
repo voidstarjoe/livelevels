@@ -11,7 +11,7 @@ import { rawSnap, fakeFetch } from "./example.js";
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
-  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading"];
+  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side"];
 const dom = installFakeDom(IDS);
 for (const name of ["box", "main", "settings"]) {
   const b = new FakeElement("button");

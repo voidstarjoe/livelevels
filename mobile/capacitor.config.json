@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.voidstarjoe.ivev",
+  "appName": "ivev",
+  "webDir": "../gui/resources",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}

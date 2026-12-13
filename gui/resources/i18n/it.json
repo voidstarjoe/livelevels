@@ -123,5 +123,22 @@
   "drawer.toggle": "Elenco della squadra",
   "settings.drawerSide": "Lato dell'elenco",
   "settings.left": "Sinistra",
-  "settings.right": "Destra"
+  "settings.right": "Destra",
+  "connect.title": "Collegati al PC",
+  "connect.first": "Il gioco gira in mGBA sul tuo PC: inquadra il QR code che mostra, oppure inserisci il suo indirizzo.",
+  "connect.failed": "Non riesco a raggiungere {addr}.",
+  "connect.connecting": "Connessione a {addr}…",
+  "connect.checkWifi": "Il telefono è sulla stessa Wi-Fi del PC.",
+  "connect.checkScript": "mGBA è aperto con ivev.lua caricato.",
+  "connect.checkLan": "ivev-config.lua (accanto a ivev.lua) ha lan = true.",
+  "connect.scan": "Inquadra il QR code",
+  "connect.pairHint": "Per mostrarlo, scrivi pair() nella console di scripting di mGBA.",
+  "connect.address": "Indirizzo del PC",
+  "connect.go": "Collegati",
+  "connect.badAddress": "Inserisci un indirizzo come 192.168.1.20 e una porta tra 1 e 65535.",
+  "settings.keepAwake": "Tieni lo schermo acceso mentre è collegato",
+  "scan.aim": "Inquadra il QR code sullo schermo del PC.",
+  "scan.cancel": "Annulla",
+  "scan.notOurs": "Questo QR code non è un codice di collegamento ivev.",
+  "scan.noCamera": "Non riesco ad aprire la fotocamera: {message}"
 }

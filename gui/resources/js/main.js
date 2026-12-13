@@ -11,8 +11,10 @@ import { isCompatible, battleSummary, fieldOrder, speciesName, CONTRACT_VERSION 
 import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass } from "./view.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
-import { loadSettings, saveSettings, inNeutralino } from "./lib/settings.js";
+import { loadSettings, saveSettings, inNeutralino, inApp } from "./lib/settings.js";
 import { connect, backendBase } from "./lib/connection.js";
+import { parsePairLink, parseAddress } from "./lib/pairing.js";
+import { canScan, startScan } from "./scanner.js";
 import { createIconStore } from "./lib/icons.js";
 import { openStore } from "./lib/store.js";
 import { createData } from "./lib/data.js";
@@ -35,7 +37,11 @@ function toggleAnalysis(group) {
   }
 }
 let wasInBattle = false;
-const backend = () => backendBase(settings.port, globalThis.location, inNeutralino());
+// the Android app (Capacitor): the PC's address comes from the settings
+// (typed, or the pairing QR code), see the connect panel below
+const appMode = inApp();
+const plugin = (name) => globalThis.Capacitor?.Plugins?.[name];
+const backend = () => backendBase(settings.port, globalThis.location, inNeutralino(), appMode ? settings.host : "");
 // caches (lib/data.js): the ROM's catalog, icons and PC boxes are fetched once
 // and kept; the latest snapshot too, shown while the backend is not reachable
 const store = openStore();
@@ -525,11 +531,19 @@ function setSheetPull(dy, fade) {
 function updateModal() {
   document.documentElement?.classList?.toggle("modal", !$("overlay").hidden || !$("sheet").hidden);
 }
+// In a browser the phone's back button closes a card or sheet through a
+// history entry (popstate). Not in the Android app: there the WebView ignored
+// the first tap for about a second after every history.back() (seen on a
+// Xiaomi, Android WebView), and the app's own back button handler
+// (setupApp) closes them directly.
+function pushBackEntry(state) {
+  if (!appMode) globalThis.history?.pushState?.(state, "");
+}
 function openSheet() {
   setSheetPull(0, 1);
   $("sheet").hidden = false;
   updateModal();
-  globalThis.history?.pushState?.({ ivevSheet: true }, "");
+  pushBackEntry({ ivevSheet: true });
 }
 function closeSheet(animated = true) {
   const sh = $("sheet");
@@ -633,7 +647,7 @@ function openBoxCard(i) {
   updateModal();
   renderOverlay();
   // the phone's back button closes the card instead of leaving the page
-  globalThis.history?.pushState?.({ ivevCard: true }, "");
+  pushBackEntry({ ivevCard: true });
 }
 // Closes the card: animated = it slides down (swipe, back button), else at once
 // (e.g. another screen chosen). The history entry of the card is dropped.
@@ -645,6 +659,7 @@ function closeBoxCard(animated = true) {
     overlayClosing = false;
     ov.hidden = true;
     ov.classList?.remove("dragging");
+    ov.classList?.remove("closing");
     setPull(0, 1);
     $("overlay-track").replaceChildren();
     updateModal();
@@ -653,6 +668,9 @@ function closeBoxCard(animated = true) {
   if (!animated || typeof requestAnimationFrame === "undefined") { done(); return; }
   overlayClosing = true;
   ov.classList?.remove("dragging");
+  // while it slides away the screen underneath already takes the taps (a
+  // tap on the list or the nav right after the swipe used to be lost)
+  ov.classList?.add("closing");
   requestAnimationFrame(() => setPull("100%", 0));
   setTimeout(done, 240); // the CSS transition (0.22s)
 }
@@ -700,11 +718,13 @@ function render() {
     if (loading && !$("loading").children.length) $("loading").replaceChildren(spinner(t("loading")));
     $("status").hidden = catalogState !== "failed";
     if (catalogState === "failed") $("status").textContent = t("status.noCatalog");
-    $("hint").hidden = loading;
+    $("hint").hidden = loading || appMode;
     $("game").textContent = "";
+    renderConnect(loading);
     return;
   }
   $("hint").hidden = true;
+  $("connect").hidden = true;
   $("loading").hidden = true;
   $("game").textContent = snap.game?.name ?? snap.game?.code ?? "";
   $("info").textContent = t("info.backend", { name: snap.backend?.name ?? "?", version: snap.backend?.version ?? "",
@@ -804,6 +824,80 @@ function render() {
   }
 }
 
+// Phone app with nothing to show yet: which PC to connect to. No address yet →
+// the connect panel (scan / type it); connecting → the spinner; the PC can't
+// be reached → the panel again, with what to check. (With data kept from a
+// previous session that data shows instead, with the "Offline" pill: a tap
+// on it opens Settings, where the address can be changed.)
+const addr = () => `${settings.host}:${settings.port}`;
+function renderConnect(loading) {
+  const { t } = i18n;
+  const connecting = appMode && settings.host && connState === "connecting" && !loading;
+  if (connecting) {
+    const label = t("connect.connecting", { addr: addr() });
+    if ($("loading").dataset.label !== label) {
+      $("loading").dataset.label = label;
+      $("loading").replaceChildren(spinner(label));
+    }
+    $("loading").hidden = false;
+  }
+  const show = appMode && !loading && !connecting;
+  $("connect").hidden = !show;
+  if (!show) return;
+  const failed = !!settings.host;
+  $("connect-msg").textContent = failed ? t("connect.failed", { addr: addr() }) : t("connect.first");
+  $("connect-checks").hidden = !failed;
+  $("connect-scan").hidden = !canScan();
+}
+
+// Use this PC from now on (connect panel, Settings, QR code, link).
+async function usePc({ host, port }) {
+  settings = { ...settings, host, port };
+  await saveSettings(settings);
+  $("host").value = host;
+  $("port").value = port;
+  $("connect-host").value = host;
+  $("connect-port").value = port;
+  showScreen("party");
+  start();
+}
+
+// The QR scanner, full screen; a pairing code read → use that PC.
+let scan = null;
+async function openScanner() {
+  const { t } = i18n;
+  $("scanner-msg").textContent = t("scan.aim");
+  $("scanner").hidden = false;
+  try {
+    const s = await startScan($("scanner-video"), (text) => {
+      const pc = parsePairLink(text);
+      if (!pc) { $("scanner-msg").textContent = t("scan.notOurs"); return; }
+      closeScanner();
+      usePc(pc);
+    });
+    if ($("scanner").hidden) s.stop(); // cancelled while the camera was starting
+    else scan = s;
+  } catch (e) {
+    $("scanner-msg").textContent = t("scan.noCamera", { message: e?.message ?? String(e) });
+  }
+}
+function closeScanner() {
+  scan?.stop();
+  scan = null;
+  $("scanner").hidden = true;
+}
+
+// Phone app: keep the screen on while connected (setting; Android applies it
+// only while the app is in the foreground).
+let awake = false;
+function updateKeepAwake() {
+  const want = appMode && settings.keepAwake && connState === "open";
+  if (want === awake) return;
+  awake = want;
+  const k = plugin("KeepAwake");
+  (want ? k?.keepAwake?.() : k?.allowSleep?.())?.catch?.(() => {});
+}
+
 // A snapshot from the backend, or (savedAt set) the one kept in the store.
 // The ROM's catalog is merged in (fetched first if needed); offline there is
 // no battle (it was going on when the data was saved).
@@ -838,15 +932,20 @@ function updateView() {
   render();
 }
 
-function start() {
+function openConnection() {
   connection?.close();
-  raw = lastSnap = null;
-  icons.clear();
+  connection = null;
+  if (appMode && !settings.host) { connState = "closed"; updateKeepAwake(); render(); return; } // no PC yet
   connection = connect(settings.port, {
     base: backend(),
-    onState: (s) => { connState = s; render(); },
+    onState: (s) => { connState = s; updateKeepAwake(); render(); },
     onSnapshot: (snap) => onSnapshot(snap),
   });
+}
+function start() {
+  raw = lastSnap = null;
+  icons.clear();
+  openConnection();
   // until the backend answers: the data kept from the last session
   data.loadLast().then((last) => { if (last && !raw) onSnapshot(last.snap, last.savedAt); });
 }
@@ -864,6 +963,29 @@ async function main() {
 
   $("port").value = settings.port;
   $("drawer-side").value = settings.drawerSide;
+  // phone app only: the PC's address, the QR scanner, keep the screen on
+  for (const e of document.querySelectorAll(".app-only")) e.hidden = !appMode || (e.id === "settings-scan" && !canScan());
+  $("host").value = settings.host;
+  $("keep-awake").checked = settings.keepAwake;
+  $("connect-host").value = settings.host;
+  $("connect-port").value = settings.port;
+  $("connect-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const pc = parseAddress($("connect-host").value, Number($("connect-port").value));
+    if (!pc) { $("connect-msg").textContent = i18n.t("connect.badAddress"); return; }
+    usePc(pc);
+  });
+  $("connect-scan").addEventListener("click", openScanner);
+  $("settings-scan").addEventListener("click", openScanner);
+  $("scanner-cancel").addEventListener("click", closeScanner);
+  // the pill: offline or failing in the app → Settings (change the PC)
+  $("conn").addEventListener("click", () => { if (appMode) showScreen("settings"); });
+  $("conn").classList.toggle("tappable", appMode);
+  $("keep-awake").addEventListener("change", async () => {
+    settings = { ...settings, keepAwake: $("keep-awake").checked };
+    updateKeepAwake();
+    await saveSettings(settings);
+  });
   document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
   document.addEventListener?.("pointerdown", closeDrawersOutside);
   // the drawer's side applies (and is saved) at once, no need for Apply
@@ -899,10 +1021,27 @@ async function main() {
   $("overlay").addEventListener("pointermove", onDragMove);
   $("overlay").addEventListener("pointerup", onDragEnd);
   $("overlay").addEventListener("pointercancel", onDragEnd);
+  // Chrome/Android WebView: a quick drag starts a scroll "fling" in the
+  // browser even where nothing can scroll (touch-action), and the first tap
+  // during that fling (about a second) only stops it: no click. Measured on
+  // the phone after closing a card or a sheet with a swipe. Our own drags
+  // tell the browser the gesture is ours, so no fling starts.
+  // (the card: vertical drags are ours, sideways ones scroll the cards; the
+  // sheet: everything is ours, scrolling included, except its slider)
+  $("overlay").addEventListener("touchmove", (e) => {
+    const p = e.touches?.[0];
+    const down = drag.mode === "down" || (drag.mode == null && drag.id != null && p
+      && p.clientY - drag.y0 > Math.abs(p.clientX - drag.x0));
+    if (down && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  $("sheet-panel").addEventListener("touchmove", (e) => {
+    if (e.cancelable && !e.target?.closest?.("input")) e.preventDefault();
+  }, { passive: false });
   globalThis.addEventListener?.("resize", placeOverlay);
   // the back button: the entry is already gone; the sheet first, then the card
   globalThis.addEventListener?.("popstate", () => { if (!$("sheet").hidden) closeSheet(); else closeBoxCard(); });
   globalThis.addEventListener?.("keydown", (e) => {
+    if (e.key === "Escape" && !$("scanner").hidden) { closeScanner(); return; }
     if (e.key === "Escape" && !$("sheet").hidden) { closeSheet(); return; }
     if ($("overlay").hidden) return;
     if (e.key === "Escape") closeBoxCard();
@@ -914,7 +1053,18 @@ async function main() {
   showScreen("party");
   $("settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    settings = { ...settings, port: Number($("port").value), lang: $("lang").value, drawerSide: $("drawer-side").value };
+    let host = settings.host, port = Number($("port").value);
+    if (appMode) {
+      const pc = $("host").value.trim() ? parseAddress($("host").value, port) : { host: "", port };
+      $("settings-error").hidden = !!pc;
+      if (!pc) { $("settings-error").textContent = i18n.t("connect.badAddress"); return; }
+      ({ host, port } = pc);
+      $("host").value = host;
+      $("port").value = port;
+      $("connect-host").value = host;
+      $("connect-port").value = port;
+    }
+    settings = { ...settings, host, port, lang: $("lang").value, drawerSide: $("drawer-side").value };
     document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
     await saveSettings(settings);
     i18n = createI18n(dicts, settings.lang);
@@ -923,7 +1073,32 @@ async function main() {
     setupBoxTools();
     start();
   });
+  if (appMode) setupApp();
   start();
+}
+
+// Android app: pairing links (ivev://connect?…, from the camera app or any
+// link) open the app and set the PC; back from the background → reconnect
+// at once (Android may have closed the connection meanwhile).
+function setupApp() {
+  const app = plugin("App");
+  if (!app) return;
+  const onLink = (url) => {
+    const pc = parsePairLink(url);
+    if (pc) { closeScanner(); usePc(pc); }
+  };
+  app.getLaunchUrl?.().then((r) => { if (r?.url) onLink(r.url); }).catch?.(() => {});
+  app.addListener?.("appUrlOpen", (e) => onLink(e.url));
+  app.addListener?.("resume", () => { if (connState !== "open") openConnection(); });
+  // the hardware back button: closes the scanner, the sheet or the card
+  // (no history entries in the app, see pushBackEntry), else leaves the app
+  app.addListener?.("backButton", ({ canGoBack }) => {
+    if (!$("scanner").hidden) closeScanner();
+    else if (!$("sheet").hidden) closeSheet();
+    else if (!$("overlay").hidden) closeBoxCard();
+    else if (canGoBack) history.back();
+    else app.exitApp?.();
+  });
 }
 
 main();

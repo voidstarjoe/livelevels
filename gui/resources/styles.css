@@ -23,6 +23,9 @@
   scrollbar-color: #3a404c transparent;
 }
 * { box-sizing: border-box; }
+/* Chrome / Android WebView flash a box over whatever is tapped: off (the
+   controls show their own state) */
+html { -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 /* body = column: top bar, then main filling the rest, so the Party screen can
    center its card vertically (when it is shorter than the screen) */
@@ -32,6 +35,8 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 #topbar {
   position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
   gap: 0.8rem; padding: 0.5rem 0.7rem; background: var(--panel); border-bottom: 1px solid var(--border);
+  /* the Android app draws under the system status bar: keep clear of it */
+  padding-top: calc(0.5rem + env(safe-area-inset-top));
 }
 .topbar-right { display: grid; justify-items: end; gap: 0.2rem; min-width: 0; }
 #game { font-size: 0.75rem; text-align: right; }
@@ -421,7 +426,7 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 /* wider screens */
 @media (min-width: 600px) {
   :root { font-size: 15px; }
-  #topbar { padding: 0.6rem 1rem; }
+  #topbar { padding: calc(0.6rem + env(safe-area-inset-top)) 1rem 0.6rem; }
   main { padding: 1rem 1rem calc(4.5rem + env(safe-area-inset-bottom)); gap: 1rem; }
   .screen { gap: 1rem; }
   section { padding: 0.8rem 1rem; }
@@ -574,6 +579,8 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
   padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
   transition: background-color 0.22s ease-out; touch-action: pan-x;
 }
+/* closing (sliding away): taps already go to what is underneath */
+.overlay.closing { pointer-events: none; }
 .overlay > .carousel { transition: transform 0.22s ease-out; animation: slide-up 0.22s ease-out; }
 /* touch-action is decided by the nearest scroll container: the track (it
    scrolls sideways) must say it too, or the browser takes the vertical drag
@@ -724,3 +731,28 @@ html.drawer-right #party > .drawer { left: auto; right: -0.5rem; }
 }
 /* desktop: every card is visible, no drawer */
 @media (min-width: 760px) { .drawer { display: none; } }
+
+/* phone app: connect to the PC (first start / PC not reachable) */
+.connect { display: grid; gap: 0.8rem; padding: 1rem; }
+.connect h2 { margin: 0; font-size: 1.15rem; }
+.connect p, .connect ul { margin: 0; }
+.connect ul { padding-left: 1.2rem; display: grid; gap: 0.2rem; }
+.connect form { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: end; }
+.connect label, #screen-settings label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--muted); }
+#connect-host, #host { width: 12rem; }
+#connect-port { width: 6rem; }
+button.primary { background: var(--accent); color: #0b0d10; border-color: var(--accent); font-weight: 600; min-height: 2.8rem; }
+#screen-settings label.check { display: flex; align-items: center; gap: 0.5rem; color: var(--text); font-size: 1rem; }
+#screen-settings label.check input { min-height: 0; width: 1.2rem; height: 1.2rem; }
+#settings-scan { margin-top: 0.8rem; }
+#settings-error { flex-basis: 100%; }
+#conn.tappable { cursor: pointer; }
+
+/* QR scanner: the camera full screen, a frame to aim, Cancel at the bottom */
+.scanner { position: fixed; inset: 0; z-index: 30; background: #000; display: grid; place-items: center; }
+.scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scanner-frame { position: relative; width: min(70vw, 18rem); aspect-ratio: 1; border-radius: 12px;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45); outline: 3px solid rgb(255 255 255 / 0.85); }
+.scanner p { position: absolute; top: calc(env(safe-area-inset-top) + 1.5rem); left: 1rem; right: 1rem;
+  margin: 0; text-align: center; color: #fff; }
+.scanner button { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 1.5rem); min-width: 8rem; }

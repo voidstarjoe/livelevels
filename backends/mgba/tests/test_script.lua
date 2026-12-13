@@ -124,6 +124,27 @@ assert(box.index == cur and box.hash == live0.boxes.hashes[cur + 1] and #box.mon
 assert(get("/box/14"):find("^HTTP/1.1 404") and get("/box/x"):find("^HTTP/1.1 404"), "no such box: 404")
 print("OK: /icon/<id>, /catalog, /box/<n>")
 
+-- phone pairing: hint at startup, /pair page, pair() in the console opens it
+assert(said("To connect a phone, set lan = true in ivev-config.lua"), "pairing hint (lan off)")
+local pairRes = get("/pair")
+assert(pairRes:find("^HTTP/1.1 200") and pairRes:find("Content-Type: text/html", 1, true)
+  and pairRes:find("lan = true", 1, true), "/pair served (lan off: explains how to open it)")
+local realExecute, opened = os.execute, nil
+os.execute = function(cmd) opened = cmd; return true end
+assert(type(pair) == "function", "pair() is a global for the console")
+pair()
+os.execute = realExecute
+assert(opened and opened:find("http://127.0.0.1:8642/pair", 1, true), "pair() opens the page")
+assert(said("pairing page: http://127.0.0.1:8642/pair"), "pair() prints the URL")
+-- no game loaded: mGBA doesn't poll the sockets, the page would hang
+local realEmu = emu
+emu, opened = nil, nil
+os.execute = function(cmd) opened = cmd; return true end
+pair()
+os.execute, emu = realExecute, realEmu
+assert(not opened and said("load the game first"), "pair() without a game: says to load it, opens nothing")
+print("OK: phone pairing (hint, /pair, pair())")
+
 ------------------------------------------------------------------------
 -- debug logs: snapshots as JSON
 ------------------------------------------------------------------------

@@ -12,8 +12,8 @@ local MAX_REQUEST = 8192          -- bytes of request headers we accept
 local MAX_PENDING = 1024 * 1024   -- outgoing bytes before a slow client is dropped
 local PING_FRAMES = 900           -- ~15 s at 60 fps
 
-local S = { sock = nil, clients = {}, latest = nil, seq = 0, frames = 0, log = function() end,
-  onEvents = function() end, -- onEvents(count): number of /events clients changed
+local S = { sock = nil, clients = {}, latest = nil, seq = 0, frames = 0, log = function() end, seenWhy = {},
+  onEvents = function() end, -- onEvents(count, joined): number of /events clients changed (joined: one connected)
   handle = function() end }  -- handle(path) -> status, contentType, body (or nil: 404)
 
 local CORS = "Access-Control-Allow-Origin: *\r\nCache-Control: no-cache\r\n"
@@ -30,7 +30,26 @@ local function drop(c)
     if x == c then table.remove(S.clients, i); found = true; break end
   end
   pcall(function() c.sock:close() end)
-  if found and c.sse then S.onEvents(eventClients()) end
+  if found and c.sse then S.onEvents(eventClients(), false) end
+end
+
+-- mGBA 0.10.5's socket wrapper reports some transient conditions as errors:
+-- its poll turns a failed select() (e.g. interrupted by a signal) into an
+-- "error" event, and receive() returns the socket's last error code, which
+-- can be stale ("temporary failure" from an earlier send). Seen with mGBA
+-- in the background: the phone's connection dropped every few seconds.
+-- So a client is dropped only when the trouble lasts STRIKES frames in a
+-- row; a dead connection keeps failing on every frame, a hiccup doesn't.
+local STRIKES = 3
+local function strike(c, why)
+  if c.strikeFrame == S.frames - 1 or c.strikeFrame == S.frames then
+    if c.strikeFrame ~= S.frames then c.strikes = c.strikes + 1 end
+  else
+    c.strikes = 1
+  end
+  c.strikeFrame = S.frames
+  if not S.seenWhy[why] then S.seenWhy[why] = true; S.log("GUI connection: " .. why .. " (ignored unless it lasts)") end
+  if c.strikes >= STRIKES then drop(c) end
 end
 
 local function flush(c)
@@ -74,7 +93,7 @@ local function route(c)
     flush(c)
   elseif method == "GET" and path == "/events" then
     c.sse = true
-    S.onEvents(eventClients())
+    S.onEvents(eventClients(), true)
     write(c, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n" .. CORS .. "Connection: keep-alive\r\n\r\n")
     if S.latest then write(c, event(S.latest, S.seq)) end
   elseif method == "GET" and path == "/snapshot" then
@@ -95,8 +114,12 @@ local function route(c)
 end
 
 local function onData(c)
-  local data = c.sock:receive(4096)
-  if not data then drop(c); return end -- disconnected or error
+  local data, err = c.sock:receive(4096)
+  if not data then
+    if err == "disconnected" then drop(c) else strike(c, "receive: " .. tostring(err)) end
+    return
+  end
+  c.strikes = 0
   if c.sse or c.routed then return end -- nothing more to read from these clients
   c.request = c.request .. data
   if #c.request > MAX_REQUEST then drop(c); return end
@@ -109,10 +132,11 @@ end
 local function accept()
   local sock = S.sock:accept()
   if not sock then return end
-  local c = { sock = sock, request = "", out = "", sse = false, routed = false, closeAfter = false }
+  local c = { sock = sock, request = "", out = "", sse = false, routed = false, closeAfter = false,
+    strikes = 0, strikeFrame = -10 }
   S.clients[#S.clients + 1] = c
   sock:add("received", function() onData(c) end)
-  sock:add("error", function() drop(c) end)
+  sock:add("error", function(_, err) strike(c, "error: " .. tostring(err)) end)
 end
 
 -- Returns true, or nil plus an error message.

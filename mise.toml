@@ -1,10 +1,20 @@
 [tools]
 lua = "5.4"
 node = "24"
+# Android app (mobile/): JDK for Gradle, the SDK's command-line tools
+# (sdkmanager installs the rest into the same folder, ANDROID_HOME)
+java = "temurin-21"
+# 20.0: the last version with the classic sdkmanager; from 21.0 it hands over to
+# Google's new "Android CLI", which installs itself in ~/.android and sends usage data
+android-sdk = "20.0"
 
 [env]
 # keep npm's cache inside the project instead of ~/.npm
 npm_config_cache = "{{config_root}}/.cache/npm"
+# Gradle's downloads (Gradle itself, Maven libraries) inside the project too
+GRADLE_USER_HOME = "{{config_root}}/.cache/gradle"
+# Capacitor CLI: no usage statistics
+CAP_TELEMETRY_DISABLED = "1"
 
 # The mGBA backend lives in backends/mgba (tests and tools run from there).
 [tasks.fixture]
@@ -42,3 +52,26 @@ run = "node tools/serve-gui.mjs --lan"
 [tasks.explain]
 description = "Print the mGBA backend's latest snapshot (or --seen N) as text, with the GUI's logic"
 run = "node tools/explain.mjs"
+
+[tasks.app-setup]
+description = "Android app: install the JS deps, the Android SDK packages (asks you to accept the SDK licenses) and make the debug key (network)"
+dir = "mobile"
+run = [
+  "npm install --no-fund --no-audit",
+  "sdkmanager --licenses",
+  "sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'", # adb: the system one (apt)
+  "mkdir -p .keystore && test -f .keystore/debug.keystore || keytool -genkeypair -keystore .keystore/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'",
+]
+
+[tasks.app]
+description = "Android app: build the debug APK with the current GUI and copy it to the phone's Download folder (adb); install it by tapping it in the Files app"
+dir = "mobile"
+# No `adb install`: Xiaomi phones allow it only with "Install via USB", which
+# needs a Xiaomi account (the user chose not to). Updates keep the app's data:
+# every build is signed with the same key (mobile/.keystore).
+run = [
+  "npx cap sync android",
+  "cd android && ./gradlew --console=plain assembleDebug",
+  "adb push android/app/build/outputs/apk/debug/app-debug.apk /sdcard/Download/ivev.apk",
+  "echo 'On the phone: Files -> Download -> ivev.apk -> Install (or Update)'",
+]

@@ -17,7 +17,9 @@ function boxExampleMon() {
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
-  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side"];
+  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side",
+  "connect", "connect-msg", "connect-checks", "connect-scan", "connect-form", "connect-host", "connect-port",
+  "host", "keep-awake", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
 // the nav buttons (index.html): one per screen
 for (const name of ["box", "main", "settings"]) {
@@ -25,7 +27,7 @@ for (const name of ["box", "main", "settings"]) {
   b.dataset.screen = name;
   dom.nav.append(b);
 }
-dom.overlay.hidden = dom.sheet.hidden = true; // hidden in index.html
+dom.overlay.hidden = dom.sheet.hidden = dom.scanner.hidden = dom.connect.hidden = true; // hidden in index.html
 const click = (name) => dom.nav.children.find((b) => b.dataset.screen === name).listeners.click[0]();
 // every id used by main.js must exist in index.html
 const html = readFileSync(new URL("../resources/index.html", import.meta.url), "utf8");

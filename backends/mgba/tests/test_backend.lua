@@ -349,9 +349,71 @@ do
   server.publish('{"n":3}', 3)
   assert(sse.sent:find("id: 3", 1, true), "remaining client still served")
 
+  -- mGBA 0.10.5 reports transient trouble (an interrupted select, a stale
+  -- error code) as errors: isolated ones keep the client, the same trouble on
+  -- 3 frames in a row drops it (a dead connection fails every frame)
+  local flaky = connect("GET /events HTTP/1.1\r\n\r\n")
+  local m = server.clientCount()
+  flaky.cbs.error(flaky, "unknown error")
+  server.tick(); server.tick()
+  flaky.receive = function() return nil, "temporary failure" end
+  flaky:fire("received")
+  server.tick(); server.tick()
+  flaky.cbs.error(flaky, "unknown error")
+  assert(server.clientCount() == m and not flaky.closed, "isolated hiccups keep the client")
+  server.publish('{"n":4}', 4)
+  assert(flaky.sent:find("id: 4", 1, true), "and it still gets the snapshots")
+  server.tick(); server.tick()
+  for _ = 1, 3 do flaky.cbs.error(flaky, "unknown error"); server.tick() end
+  assert(server.clientCount() == m - 1 and flaky.closed, "lasting errors drop it")
+
   server.stop()
   assert(sse.closed and not server.running(), "stop closes everything")
   socket = nil
   assert(not server.start(8642), "no socket API -> server not started")
   print("OK: SSE server")
+end
+
+------------------------------------------------------------------------
+-- phone pairing: LAN addresses and the QR page
+------------------------------------------------------------------------
+do
+  local net, pair = M.net, M.pair
+  local fib = table.concat({
+    "Main:", "  +-- 0.0.0.0/0 3 0 5", "     |-- 0.0.0.0", "        /0 universe UNICAST",
+    "     +-- 10.64.0.0/16 2 0 2", "        |-- 10.64.12.7", "           /32 host LOCAL",
+    "     +-- 127.0.0.0/8 2 0 2", "        |-- 127.0.0.1", "           /32 host LOCAL",
+    "     +-- 192.168.1.0/24 2 0 2", "        |-- 192.168.1.0", "           /32 link UNICAST",
+    "        |-- 192.168.1.20", "           /32 host LOCAL",
+    "        |-- 192.168.1.255", "           /32 link BROADCAST",
+    "Local:", "        |-- 192.168.1.20", "           /32 host LOCAL", "",
+  }, "\n")
+  local a = net.parseFibTrie(fib)
+  assert(#a == 2 and a[1] == "192.168.1.20" and a[2] == "10.64.12.7",
+    "fib_trie: local addresses, no loopback/broadcast/duplicates, 192.168 first: " .. table.concat(a, ","))
+  local win = "Ethernet adapter:\r\n   IPv4 Address. . . . . . . . . . . : 192.168.0.5\r\n"
+    .. "   Indirizzo IPv4. . . . . . . . . . : 172.20.1.2\r\n   Subnet Mask . . . : 255.255.255.0\r\n"
+  local w = net.parseCommand(win)
+  assert(#w == 2 and w[1] == "192.168.0.5" and w[2] == "172.20.1.2", "ipconfig parsed")
+  local mac = net.parseCommand("lo0: flags\n\tinet 127.0.0.1 netmask 0xff000000\nen0: flags\n\tinet 192.168.1.9 netmask 0xffffff00 broadcast\n")
+  assert(#mac == 1 and mac[1] == "192.168.1.9", "ifconfig parsed")
+  assert(type(net.addresses()) == "table", "addresses() never fails")
+
+  assert(pair.link("192.168.1.20", 8642) == "ivev://connect?host=192.168.1.20&port=8642", "pairing link")
+  local svg = assert(pair.svg(pair.link("192.168.1.20", 8642)))
+  assert(svg:find("^<svg") and svg:find('viewBox="0 0 37 37"', 1, true), "QR SVG: version 3 (29 modules) + quiet zone")
+  -- docs/examples/pair-qr.svg is this exact output; gui/tests/pair.test.js decodes it with jsQR
+  local example = assert(io.open("../../docs/examples/pair-qr.svg")):read("a")
+  assert(example == svg .. "\n", "QR SVG == docs/examples/pair-qr.svg (decoded by the GUI tests)")
+  local page = pair.page({ port = 8642, lan = true, addresses = { "192.168.1.20", "10.64.12.7" } })
+  local _, codes = page:gsub("<svg", "")
+  assert(codes == 2 and page:find("192.168.1.20:8642", 1, true) and page:find("several addresses", 1, true),
+    "one QR per address, with the address in plain text")
+  assert(not page:find("src=", 1, true) and not page:find("<link", 1, true) and not page:find("<script", 1, true),
+    "self-contained page")
+  local closed = pair.page({ port = 8642, lan = false, addresses = { "192.168.1.20" } })
+  assert(not closed:find("<svg", 1, true) and closed:find("lan = true", 1, true), "lan off: how to open it, no QR")
+  local none = pair.page({ port = 9000, lan = true, addresses = {} })
+  assert(not none:find("<svg", 1, true) and none:find("9000", 1, true), "no address found: enter it by hand")
+  print("OK: phone pairing (addresses, QR page)")
 end

@@ -11,7 +11,9 @@ import { rawSnap, fakeFetch } from "./example.js";
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
-  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side"];
+  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side",
+  "connect", "connect-msg", "connect-checks", "connect-scan", "connect-form", "connect-host", "connect-port",
+  "host", "keep-awake", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
 for (const name of ["box", "main", "settings"]) {
   const b = new FakeElement("button");
@@ -21,7 +23,7 @@ for (const name of ["box", "main", "settings"]) {
 // the middle button holds both icons (index.html)
 const icon = (cls) => Object.assign(new FakeElement("svg"), { className: cls });
 dom.nav.children[1].append(icon("ico-party"), icon("ico-battle"));
-dom.overlay.hidden = dom.sheet.hidden = true; // hidden in index.html
+dom.overlay.hidden = dom.sheet.hidden = dom.scanner.hidden = dom.connect.hidden = true; // hidden in index.html
 const navBtn = (name) => dom.nav.children.find((b) => b.dataset.screen === name);
 const click = (name) => navBtn(name).listeners.click[0]();
 

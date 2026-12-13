@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ivev</string>
+    <string name="title_activity_main">ivev</string>
+    <string name="package_name">io.github.voidstarjoe.ivev</string>
+    <string name="custom_url_scheme">io.github.voidstarjoe.ivev</string>
+</resources>

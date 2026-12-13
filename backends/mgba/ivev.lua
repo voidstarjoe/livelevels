@@ -24,6 +24,8 @@ local dto = require("ivev.dto")
 local json = require("ivev.json")
 local server = require("ivev.server")
 local logs = require("ivev.logs")
+local net = require("ivev.net")
+local pair = require("ivev.pair")
 
 local VERSION = "0.3.0"
 local DEFAULT_PORT = 8642
@@ -32,7 +34,8 @@ local REFRESH_FRAMES = 30 -- ~0.5 s at 60 fps
 -- When loaded by the tests: FRLG+ profile, no mGBA APIs.
 if IVEV_TEST then
   ctx.use(detect.byId("frlgplus"))
-  return { ADDR = ctx.addr, readMon = pokemon.read, dto = dto, json = json, server = server, logs = logs }
+  return { ADDR = ctx.addr, readMon = pokemon.read, dto = dto, json = json, server = server, logs = logs,
+    net = net, pair = pair }
 end
 
 local function log(msg) console:log("ivev: " .. msg) end
@@ -179,9 +182,15 @@ else
   local ok, err = server.start(port, {
     lan = lan,
     log = warn,
-    onEvents = function(n) log(n > 0 and ("GUI connected (" .. n .. " open)") or "GUI disconnected") end,
+    onEvents = function(n, joined)
+      if joined then log("GUI connected (" .. n .. " open)")
+      else log(n > 0 and ("GUI disconnected (" .. n .. " still open)") or "GUI disconnected") end
+    end,
     -- static data and boxes on request (docs/contract.md): /catalog, /box/<n>, /icon/<id>
     handle = function(path)
+      if path == "/pair" then
+        return "200 OK", "text/html; charset=utf-8", pair.page({ port = port, lan = lan, addresses = net.addresses() })
+      end
       local icon, box = path:match("^/icon/(%w+)$"), path:match("^/box/(%d+)$")
       if path ~= "/catalog" and not icon and not box then return nil end
       if not ctx.profile then return "503 Service Unavailable", "text/plain", "no supported game\n" end
@@ -204,7 +213,25 @@ end
 
 IVEV_INSTANCE = { callbacks = { cbStart, cbFrame }, server = server }
 
+-- pair(): typed in mGBA's scripting console, opens the phone pairing page
+-- (QR codes, ivev/pair.lua) in the browser.
+local pairUrl = "http://127.0.0.1:" .. port .. "/pair"
+_G.pair = function() -- a global: the console sees globals (the module `pair` is a local)
+  if not server.running() then warn("the GUI server is not running: no pairing page"); return end
+  -- mGBA polls the sockets only while a game runs: without one the page
+  -- would never load
+  if not emu then warn("load the game first: the server answers only while a game is running (not paused)"); return end
+  log("pairing page: " .. pairUrl .. (pair.open(pairUrl) and "" or " (open it in a browser)"))
+  if not lan then return end
+  local addrs = net.addresses()
+  log(#addrs > 0 and ("on the phone: scan the QR code, or enter " .. table.concat(addrs, " or ") .. ", port " .. port)
+    or "this PC's address was not found: look it up and enter it on the phone, port " .. port)
+end
+
 log(VERSION .. " loaded. " .. serverMsg .. ".")
+if server.running() then
+  log(lan and "To connect a phone, type pair()" or "To connect a phone, set lan = true in ivev-config.lua")
+end
 refresh()
 -- Deliberately return nothing here. mGBA 0.10.5 converts a script's return
 -- values; a table it can't convert (e.g. one with nested tables) makes it pop

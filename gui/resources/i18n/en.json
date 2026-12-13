@@ -150,5 +150,22 @@
   "drawer.toggle": "Party list",
   "settings.drawerSide": "Party list side",
   "settings.left": "Left",
-  "settings.right": "Right"
+  "settings.right": "Right",
+  "connect.title": "Connect to the PC",
+  "connect.first": "The game runs in mGBA on your PC: scan the QR code it shows, or enter its address.",
+  "connect.failed": "Cannot reach {addr}.",
+  "connect.connecting": "Connecting to {addr}…",
+  "connect.checkWifi": "The phone is on the same Wi-Fi as the PC.",
+  "connect.checkScript": "mGBA is open with ivev.lua loaded.",
+  "connect.checkLan": "ivev-config.lua (next to ivev.lua) has lan = true.",
+  "connect.scan": "Scan the QR code",
+  "connect.pairHint": "To show it, type pair() in mGBA's scripting console.",
+  "connect.address": "PC address",
+  "connect.go": "Connect",
+  "connect.badAddress": "Enter an address like 192.168.1.20 and a port between 1 and 65535.",
+  "settings.keepAwake": "Keep the screen on while connected",
+  "scan.aim": "Aim at the QR code on the PC screen.",
+  "scan.cancel": "Cancel",
+  "scan.notOurs": "This QR code is not an ivev pairing code.",
+  "scan.noCamera": "Cannot open the camera: {message}"
 }

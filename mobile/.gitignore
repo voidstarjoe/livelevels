@@ -1,0 +1,3 @@
+node_modules/
+# the debug signing key (made by `mise run app`): personal, never in git
+.keystore/

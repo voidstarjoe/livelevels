@@ -3,13 +3,19 @@
 // normal browser during development).
 
 const KEY = "settings";
-// drawerSide: the Party screen's drawer (list of icons) on the "left" or "right" edge
-export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left" };
+// drawerSide: the Party screen's drawer (list of icons) on the "left" or "right" edge.
+// host: the PC running the backend (phone app only: elsewhere the page knows it).
+// keepAwake: phone app, keep the screen on while connected (in the foreground only).
+export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left", host: "", keepAwake: true };
 
 // True inside the Neutralino app. neutralino.js also loads in a normal browser
 // (`mise run gui-web`), but only the app injects the NL_* globals.
 export function inNeutralino() {
   return typeof Neutralino !== "undefined" && typeof NL_PORT !== "undefined";
+}
+// True inside the Android app (Capacitor injects its bridge into the page).
+export function inApp() {
+  return globalThis.Capacitor?.isNativePlatform?.() === true;
 }
 const hasNeutralino = () => inNeutralino() && Neutralino.storage;
 

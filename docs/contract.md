@@ -39,6 +39,7 @@ on the host the page came from.
 | `GET /snapshot` | The latest snapshot as `application/json` (debugging, `curl`). |
 | `GET /catalog` | The ROM's whole [catalog](#catalog) as `application/json`. 503 while no supported game is loaded. |
 | `GET /box/<n>` | PC box `n` (0-based, below the number of box hashes in the snapshot) as `application/json` (see [Box](#box)). 404 for no such box or while the PC data is not readable, 503 while no supported game is loaded. |
+| `GET /pair` | The phone pairing page (`text/html`, for a person, not the GUI): one QR code per LAN address of the PC (see [Pairing](#pairing)). |
 | `GET /icon/<speciesId>`, `GET /icon/egg` | The species' menu icon as `application/json` (see [Icon](#icon)). 404 for an unknown species, 503 while no supported game is loaded. |
 
 All responses carry `Access-Control-Allow-Origin: *` and `Cache-Control: no-cache`.
@@ -54,6 +55,20 @@ data: {"type":"snapshot","v":2,"seq":42,...}
 
 The JSON is on a single `data:` line (no newlines inside). `EventSource` reconnects by
 itself, so the GUI survives emulator restarts.
+
+## Pairing
+
+A phone app finds the backend through a link, shown as a QR code by `GET /pair`
+(mGBA backend: type `pair()` in the scripting console to open it):
+
+```
+ivev://connect?host=<IPv4>&port=<port>
+```
+
+The phone's camera app opens the ivev app with it (the app registers the `ivev` scheme),
+and the app's own scanner reads the same text. Unknown query parameters are ignored, so
+more (e.g. a pairing token) can be added later. Example QR:
+[`examples/pair-qr.svg`](examples/pair-qr.svg) (`192.168.1.20`, port 8642).
 
 ## Versioning
 

@@ -27,8 +27,15 @@ export class FakeElement extends FakeNode {
     };
   }
   scrollTo({ top, left } = {}) { if (top != null) this.scrollTop = Math.min(top, this.scrollHeight - this.clientHeight); if (left != null) this.scrollLeft = left; }
-  append(...nodes) { this.children.push(...nodes); }
-  replaceChildren(...nodes) { this.children = [...nodes]; }
+  append(...nodes) { for (const n of nodes) if (n && typeof n === "object") n.parentNode = this; this.children.push(...nodes); }
+  replaceChildren(...nodes) { for (const n of nodes) if (n && typeof n === "object") n.parentNode = this; this.children = [...nodes]; }
+  insertBefore(node, ref) {
+    node.parentNode = this;
+    const i = this.children.indexOf(ref);
+    if (i < 0) this.children.push(node); else this.children.splice(i, 0, node);
+    return node;
+  }
+  remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((c) => c !== this); this.parentNode = null; }
   addEventListener(ev, fn) { (this.listeners[ev] ??= []).push(fn); }
   get textContent() { return this.children.map((c) => c.textContent).join(""); }
   set textContent(v) { this.children = [new FakeText(v)]; }

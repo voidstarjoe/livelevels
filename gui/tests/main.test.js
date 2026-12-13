@@ -191,7 +191,9 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   assert.equal(grid().children.length, 16);
   assert.equal(grid().children[0].textContent, "S", "S first");
   assert.equal(lit(), 0, "nothing picked");
+  const gridBefore = grid();
   pick("S");
+  assert.equal(grid(), gridBefore, "a pick updates the sheet in place (rebuilding it cost a frame on the phone)");
   assert.equal(rowsNow(), 0, "at least S");
   assert.equal(dom["box-active"].children[0].textContent, "≥ S ×");
   assert.equal(dom["box-filter-count"].textContent, "1");
@@ -246,9 +248,9 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   assert.equal(statBox(3).children[1].textContent, `≥ ${mon.ivs.spe + 1}`, "the box shows its threshold live");
   slider().value = String(mon.ivs.spe);
   slider().listeners.input[0]();
-  slider().listeners.change[0](); // released: the sheet is redrawn
+  slider().listeners.change[0](); // released: the counts are updated
   assert.equal(rowsNow(), 1, "Spe at least its IV");
-  assert.equal(statBox(3).className, "seg-btn set on", "set and picked");
+  assert.deepEqual(statBox(3).className.split(" ").sort(), ["on", "seg-btn", "set"], "set and picked");
   statBox(1).listeners.click[0](); // pick Atk: Spe stays set
   assert.equal(statBox(3).className, "seg-btn set", "set, not picked");
   assert.equal(statBox(1).className, "seg-btn on");

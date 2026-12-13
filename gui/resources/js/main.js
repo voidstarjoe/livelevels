@@ -403,21 +403,43 @@ function openSortSheet() {
 //   shows its threshold, the picked one is highlighted;
 // - Hidden Power: its type (16), any of them;
 // - Box: the boxes by name, any of them.
-// Applied as you choose; nothing picked = no filter.
+// Applied as you choose; nothing picked = no filter. A choice updates the
+// sheet in place (buttons' state, the sections' counts): rebuilding all of it
+// (about 80 buttons) after every tap cost 40-80 ms on a mid-range phone, one
+// visibly dropped frame. Only the grade operator and the picked stat, which
+// change what the controls mean, rebuild it.
 const sectionOpen = {};
 const filterUi = { gradeOp: "gte", statKey: "hp" };
 const toggleIn = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
-function pickButton(cls, on, content, onClick) {
+// what syncFilterSheet() refreshes in place (filled by renderFilterSheet)
+let sheetUpdaters = [];
+function syncFilterSheet() { for (const u of sheetUpdaters) u(); }
+// isOn: a function (re-read by syncFilterSheet) or a fixed value
+function pickButton(cls, isOn, content, onClick) {
+  const on = typeof isOn === "function" ? isOn() : isOn;
   const b = el("button", { type: "button", class: cls + (on ? " on" : ""), "aria-pressed": String(on) }, content);
   b.addEventListener("click", onClick);
+  if (typeof isOn === "function") sheetUpdaters.push(() => {
+    const now = !!isOn();
+    b.classList.toggle("on", now);
+    b.setAttribute("aria-pressed", String(now));
+  });
   return b;
 }
-function sheetSection(key, labelKey, active, content) {
+// count: the number of active filters in the section (a function, re-read by syncFilterSheet)
+function sheetSection(key, labelKey, count, content) {
+  const active = count();
   const open = sectionOpen[key] ?? active > 0;
+  const chev = el("span", { class: "chev", "aria-hidden": "true" }, "▸");
+  let badge = active ? el("span", { class: "count-badge" }, String(active)) : null;
   const head = el("button", { type: "button", class: "sec-head", "aria-expanded": String(open) },
-    el("span", { class: "sheet-label" }, i18n.t(labelKey)),
-    active ? el("span", { class: "count-badge" }, String(active)) : null,
-    el("span", { class: "chev", "aria-hidden": "true" }, "▸"));
+    el("span", { class: "sheet-label" }, i18n.t(labelKey)), badge, chev);
+  sheetUpdaters.push(() => {
+    const n = count();
+    if (n && !badge) { badge = el("span", { class: "count-badge" }, String(n)); head.insertBefore(badge, chev); }
+    else if (!n && badge) { badge.remove(); badge = null; }
+    else if (badge) badge.textContent = String(n);
+  });
   const sec = el("div", { class: "sheet-section collapsible" + (open ? " open" : "") }, head,
     el("div", { class: "sec-body" }, el("div", { class: "sec-inner" }, content)));
   head.addEventListener("click", () => {
@@ -430,10 +452,11 @@ function sheetSection(key, labelKey, active, content) {
 function renderFilterSheet() {
   const { t } = i18n, f = boxView.filters, snap = boxView.snap;
   const typeNames = snap?.catalog?.types ?? [];
-  const change = () => { refreshBox(); renderFilterSheet(); };
+  sheetUpdaters = [];
+  const change = () => { refreshBox(); syncFilterSheet(); };
   // Type
   const types = typeNames.map((name, id) => (!name || name === "???" ? null
-    : pickButton("type-pick", f.types.includes(id), typeBadge(name), () => { f.types = toggleIn(f.types, id); change(); })))
+    : pickButton("type-pick", () => f.types.includes(id), typeBadge(name), () => { f.types = toggleIn(f.types, id); change(); })))
     .filter(Boolean);
   // Grade
   const op = f.grade?.op ?? filterUi.gradeOp;
@@ -442,9 +465,10 @@ function renderFilterSheet() {
     filterUi.gradeOp = o;
     // the picks stay when it makes sense: one grade between at least / at most
     f.grade = o !== "eq" && f.grade && f.grade.op !== "eq" ? { op: o, value: f.grade.value } : null;
-    change();
+    refreshBox();
+    renderFilterSheet(); // the grid's meaning changes: rebuilt
   })));
-  const grades = el("div", { class: "grade-grid" }, [...GRADES].reverse().map((g) => pickButton("grade-pick", picked(g),
+  const grades = el("div", { class: "grade-grid" }, [...GRADES].reverse().map((g) => pickButton("grade-pick", () => picked(g),
     el("span", { class: tierClass(g) }, g), () => {
       if (op === "eq") {
         const values = toggleIn(f.grade?.values ?? [], g);
@@ -454,7 +478,7 @@ function renderFilterSheet() {
     })));
   // Nature
   const FIT_CLASS = { ideal: "an-best", good: "an-good", neutral: "", poor: "an-warn", harmful: "an-bad" };
-  const natures = el("div", { class: "fit-grid" }, NATURE_FITS.map((v) => pickButton("grade-pick", f.natures.includes(v),
+  const natures = el("div", { class: "fit-grid" }, NATURE_FITS.map((v) => pickButton("grade-pick", () => f.natures.includes(v),
     el("span", { class: FIT_CLASS[v] }, t("verdict." + v)), () => { f.natures = toggleIn(f.natures, v); change(); })));
   // Minimum IVs: one threshold per stat; the picked stat is the one the slider sets
   const minOf = (k) => f.stats[k] ?? 0;
@@ -484,9 +508,11 @@ function renderFilterSheet() {
     statButtons[key].button.classList?.toggle("set", n > 0);
     refreshBox();
   });
-  slider.addEventListener("change", () => renderFilterSheet()); // the section's count, once released
+  const sliderRow = el("div", { class: "iv-slider-row" + (minOf(key) > 0 ? "" : " off") }, slider, sliderValue);
+  sheetUpdaters.push(() => sliderRow.classList.toggle("off", !(minOf(key) > 0)));
+  slider.addEventListener("change", () => syncFilterSheet()); // the section's count, once released
   // Hidden Power
-  const hp = HP_TYPES.map((id) => pickButton("type-pick", f.hpTypes.includes(id), typeBadge(typeNames[id]),
+  const hp = HP_TYPES.map((id) => pickButton("type-pick", () => f.hpTypes.includes(id), typeBadge(typeNames[id]),
     () => { f.hpTypes = toggleIn(f.hpTypes, id); change(); }));
   // Box (the names the boxes have in the game)
   const n = snap?.boxes?.hashes?.length ?? 0;
@@ -495,19 +521,19 @@ function renderFilterSheet() {
   const renamed = (i) => cached[i]?.name && !new RegExp(`^BOX ?${i + 1}$`).test(cached[i].name.trim());
   const anyRenamed = Array.from({ length: n }, (_, i) => renamed(i)).some(Boolean);
   const boxes = el("div", { class: "box-grid" + (anyRenamed ? "" : " numbers") }, Array.from({ length: n }, (_, i) =>
-    pickButton("grade-pick", f.boxes.includes(i),
+    pickButton("grade-pick", () => f.boxes.includes(i),
       el("span", {}, el("strong", {}, String(i + 1)), renamed(i) ? ` ${cached[i].name}` : ""),
       () => { f.boxes = toggleIn(f.boxes, i); change(); })));
 
   const body = $("sheet-body"), top = body.scrollTop;
   body.replaceChildren(
-    sheetSection("type", "box.sectionType", f.types.length, el("div", { class: "type-grid" }, types)),
-    sheetSection("grade", "box.sectionGrade", f.grade ? 1 : 0, el("div", { class: "sec-stack" }, gradeOps, grades)),
-    sheetSection("nature", "box.sectionNature", f.natures.length, natures),
-    sheetSection("stat", "box.sectionStat", STAT_KEYS.filter((k) => minOf(k) > 0).length,
-      el("div", { class: "sec-stack" }, statKeys, el("div", { class: "iv-slider-row" + (minOf(key) > 0 ? "" : " off") }, slider, sliderValue))),
-    sheetSection("hp", "box.sectionHp", f.hpTypes.length, el("div", { class: "type-grid" }, hp)),
-    sheetSection("box", "box.sectionBox", f.boxes.length, boxes));
+    sheetSection("type", "box.sectionType", () => f.types.length, el("div", { class: "type-grid" }, types)),
+    sheetSection("grade", "box.sectionGrade", () => (f.grade ? 1 : 0), el("div", { class: "sec-stack" }, gradeOps, grades)),
+    sheetSection("nature", "box.sectionNature", () => f.natures.length, natures),
+    sheetSection("stat", "box.sectionStat", () => STAT_KEYS.filter((k) => minOf(k) > 0).length,
+      el("div", { class: "sec-stack" }, statKeys, sliderRow)),
+    sheetSection("hp", "box.sectionHp", () => f.hpTypes.length, el("div", { class: "type-grid" }, hp)),
+    sheetSection("box", "box.sectionBox", () => f.boxes.length, boxes));
   body.scrollTop = top;
 }
 function openFilterSheet() {

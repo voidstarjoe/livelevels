@@ -1,6 +1,7 @@
 // Battle navigation (main.js): the Battle screen and the Party screen's rows,
-// with the fake DOM's fixed 100x100 scrolling viewport: rows.scrollTop 0 =
-// your row, 100 = the opponent's; in a row, slide i is at scrollLeft i * 100.
+// with the fake DOM's fixed 100x100 scrolling viewport (the opponent's row on
+// top, yours below, as in the game): rows.scrollTop 0 = the opponent's row,
+// 100 = yours; in a row, slide i is at scrollLeft i * 100.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -52,7 +53,9 @@ function send({ battle = null } = {}) {
 const battle = (own, foe) => ({ kind: "trainer", double: false, pending: !own,
   active: own ? [field("player", own), field("opponent", foe)] : [] });
 const rows = () => dom.rows;
-const tracks = () => rows().children.map((r) => r.children[0]);
+// [your row's track, the opponent's] (on screen the opponent's row is above yours)
+const tracks = () => ["own", "foe"].map((k) => rows().children.find((r) => r.className === "row " + k).children[0]);
+const OWN = 100, FOE = 0; // rows.scrollTop of each row
 const partyTrack = () => dom.party.children[0];
 
 const shown = () => ["box", "party", "battle", "settings"].find((n) => !dom["screen-" + n].hidden);
@@ -81,25 +84,25 @@ test("battle start on the Party screen: switches to Battle; your row keeps the c
   assert.equal(mainIcon(), "ico-party", "on Battle: the (lit) ball, to go to Party");
   assert.equal(halves()[0].children[0].children[0].className, "spinner", "waiting for the field: the spinner");
   assert.equal(tracks()[0].scrollLeft, 200, "your row starts on the same card");
-  assert.equal(rows().scrollTop, 0);
+  assert.equal(rows().scrollTop, OWN, "your row first (it is below the opponent's)");
   send({ battle: battle(1, 2) });
   assert.equal(shown(), "battle");
-  assert.deepEqual(halves().map((h) => h.className), ["bhalf own", "bhalf foe"]);
+  assert.deepEqual(halves().map((h) => h.className), ["bhalf foe", "bhalf own"], "as in the game: the opponent above");
   assert.deepEqual(halves().map((h) => h.children.length), [1, 1], "one tile per Pokemon on the field");
   assert.equal(dom.battle.children[1].className, "bdivider", "a divider between yours and the opponent's");
-  assert.equal(rows().scrollTop, 0, "the Party rows don't jump by themselves");
+  assert.equal(rows().scrollTop, OWN, "the Party rows don't jump by themselves");
 });
 
 test("a tile opens the full card on the Party screen", () => {
-  tile(1, 0).listeners.click[0]();
+  tile(0, 0).listeners.click[0](); // the opponent's (top half)
   assert.equal(shown(), "party");
-  assert.equal(rows().scrollTop, 100, "the opponent's row");
+  assert.equal(rows().scrollTop, FOE, "the opponent's row");
   assert.equal(tracks()[1].scrollLeft, 100, "on its slot 2 (slide 2)");
   assert.equal(mainIcon(), "ico-battle", "on Party: the swords, to go back to Battle");
   click("main");
   assert.equal(shown(), "battle");
-  tile(0, 0).listeners.click[0]();
-  assert.deepEqual([shown(), rows().scrollTop, tracks()[0].scrollLeft], ["party", 0, 0], "your slot 1");
+  tile(1, 0).listeners.click[0](); // yours (bottom half)
+  assert.deepEqual([shown(), rows().scrollTop, tracks()[0].scrollLeft], ["party", OWN, 0], "your slot 1");
   click("box");
   assert.equal(mainIcon(), "ico-battle", "from Box in a battle: to Battle");
   click("main");
@@ -107,7 +110,7 @@ test("a tile opens the full card on the Party screen", () => {
 });
 
 test("the opponent switches: the Party rows don't follow", () => {
-  rows().scrollTop = 100;
+  rows().scrollTop = FOE;
   tracks()[1].scrollLeft = 100;
   send({ battle: battle(1, 3) });
   assert.equal(tracks()[1].scrollLeft, 100);
@@ -126,7 +129,7 @@ test("the battle ends on the Battle screen: back to Party, on your Pokemon that 
 test("the battle ends on the Party screen, your row: the party shows the card you were on", () => {
   send({ battle: battle(2, 1) });
   click("main"); // from Battle to Party
-  rows().scrollTop = 0;
+  rows().scrollTop = OWN;
   tracks()[0].scrollLeft = 300;
   send();
   assert.equal(shown(), "party");

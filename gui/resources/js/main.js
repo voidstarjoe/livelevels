@@ -128,26 +128,28 @@ function battleRows(ownSlides, foeSlides, ownSlots, foeSlots) {
   if (!rowsView.own) {
     rowsView.own = el("div", { class: "carousel" });
     rowsView.foe = el("div", { class: "carousel" });
-    $("rows").replaceChildren(el("div", { class: "row own" }, rowsView.own), el("div", { class: "row foe" }, rowsView.foe));
+    // as in the game: the opponent above, you below
+    $("rows").replaceChildren(el("div", { class: "row foe" }, rowsView.foe), el("div", { class: "row own" }, rowsView.own));
   }
   rowsView.own.replaceChildren(...ownSlides);
   rowsView.slots = { own: ownSlots, foe: foeSlots };
   rowsView.foe.replaceChildren(...foeSlides);
 }
-// Under every card of your row a discreet arrow bounces down (the opponent's
-// row is below), above every card of the opponent's row one bounces up;
-// tapping it goes to the other row's Pokemon on the field.
-function slide(card, onField, arrow = null) {
+// The opponent's row is above yours (as in the game): under every card of the
+// opponent's row a discreet arrow bounces down (your row is below), above
+// every card of your row one bounces up; tapping it goes to the other row's
+// Pokemon on the field. row: the row the card is in ("own" | "foe").
+function slide(card, onField, row) {
   const s = el("div", { class: "slide" + (onField ? " active" : "") }, card);
-  if (arrow) {
-    const down = arrow === "down";
-    const b = el("button", { type: "button", class: "row-hint " + arrow,
-      "aria-label": i18n.t(down ? "nav.toOpponent" : "nav.toYours") }, el("span", { class: "chev-line" }));
-    b.addEventListener("click", () => goToRow(down ? "foe" : "own"));
-    s.append(b);
-  }
+  const own = row === "own";
+  const b = el("button", { type: "button", class: "row-hint " + (own ? "up" : "down"),
+    "aria-label": i18n.t(own ? "nav.toOpponent" : "nav.toYours") }, el("span", { class: "chev-line" }));
+  b.addEventListener("click", () => goToRow(own ? "foe" : "own"));
+  s.append(b);
   return s;
 }
+// the scroll position of a row: the opponent's on top, yours at the bottom
+const rowTop = (which, rows) => (which === "foe" ? 0 : rows.scrollHeight);
 
 // --- radar room ---------------------------------------------------------------
 // In the fitted carousels (out of battle, battle rows) the charts row shrinks
@@ -193,7 +195,7 @@ function showSlide(track, i, smooth) {
 }
 function currentRow() {
   const r = $("rows");
-  return r.clientHeight && r.scrollTop > r.clientHeight / 2 ? "foe" : "own";
+  return r.clientHeight && r.scrollTop > r.clientHeight / 2 ? "own" : "foe";
 }
 // Goes to a row, landing on its Pokemon on the field (nearest one in doubles).
 // The target row is positioned first, instantly: it is off screen.
@@ -201,7 +203,7 @@ function goToRow(which, smooth = true) {
   const rows = $("rows"), track = rowsView[which];
   if (!track) return;
   showSlide(track, nearestOf(onFieldIndexes(track), slideIndex(track)), false);
-  rows.scrollTo?.({ top: which === "own" ? 0 : rows.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  rows.scrollTo?.({ top: rowTop(which, rows), behavior: smooth ? "smooth" : "auto" });
 }
 // A vertical swipe lands on the other row's Pokemon on the field too: when the
 // rows start scrolling, the row being revealed is positioned (off screen).
@@ -222,7 +224,7 @@ function openCard(which, slot) {
   showScreen("party");
   const rows = $("rows"), track = rowsView[which];
   if (!track) return;
-  rows.scrollTo?.({ top: which === "own" ? 0 : rows.scrollHeight, behavior: "auto" });
+  rows.scrollTo?.({ top: rowTop(which, rows), behavior: "auto" });
   showSlide(track, rowsView.slots[which].indexOf(slot), false);
 }
 // At the end of a battle the party carousel shows the card you were on in
@@ -233,7 +235,7 @@ const battleNav = { ownOnField: [] };
 // Every PC Pokemon in one list (lib/boxlist.js) with filters and sorting; a
 // row opens the Pokemon's card in an overlay (the list stays as it was under
 // it). The list is rebuilt only when its inputs change.
-const boxView = { filters: { text: "", types: [], grade: null, natures: [], stat: null, hpTypes: [], boxes: [] },
+const boxView = { filters: { text: "", types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [] },
   sort: "position", reverse: false,
   list: [], index: -1, snap: null, key: null };
 let iconLoads = 0; // bumps when an icon arrives: the rows show icons too
@@ -275,7 +277,7 @@ function renderActiveFilters() {
     ...f.types.map((id) => chip(typeBadge(types[id]), () => { f.types = f.types.filter((x) => x !== id); })),
     ...(f.grade ? [chip(gradeLabel(f.grade), () => { f.grade = null; })] : []),
     ...f.natures.map((v) => chip(`${t("box.sectionNature")}: ${t("verdict." + v)}`, () => { f.natures = f.natures.filter((x) => x !== v); })),
-    ...(f.stat ? [chip(`${STAT_LABELS[f.stat.key]} ≥ ${f.stat.min}`, () => { f.stat = null; })] : []),
+    ...STAT_KEYS.filter((k) => f.stats[k] > 0).map((k) => chip(`${STAT_LABELS[k]} ≥ ${f.stats[k]}`, () => { delete f.stats[k]; })),
     ...f.hpTypes.map((id) => chip(["HP ", typeBadge(types[id])], () => { f.hpTypes = f.hpTypes.filter((x) => x !== id); })),
     ...f.boxes.map((i) => chip(`${t("box.colBox")} ${i + 1}`, () => { f.boxes = f.boxes.filter((x) => x !== i); }))];
   $("box-active").replaceChildren(...chips);
@@ -322,12 +324,14 @@ function openSortSheet() {
 //   grades: at least / at most pick one (a tap on the picked one unpicks
 //   it), exactly toggles any number;
 // - Nature: its fit to the role (ideal … harmful), any of them;
-// - IV of one stat: pick the stat (again: unpick), then "at least N" on a slider;
+// - Minimum IVs: a threshold per stat (0 = no filter on it; all the set ones
+//   must hold): pick a stat, set "at least N" on the slider; each stat's box
+//   shows its threshold, the picked one is highlighted;
 // - Hidden Power: its type (16), any of them;
 // - Box: the boxes by name, any of them.
 // Applied as you choose; nothing picked = no filter.
 const sectionOpen = {};
-const filterUi = { gradeOp: "gte", statMin: 21 };
+const filterUi = { gradeOp: "gte", statKey: "hp" };
 const toggleIn = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
 function pickButton(cls, on, content, onClick) {
   const b = el("button", { type: "button", class: cls + (on ? " on" : ""), "aria-pressed": String(on) }, content);
@@ -378,20 +382,35 @@ function renderFilterSheet() {
   const FIT_CLASS = { ideal: "an-best", good: "an-good", neutral: "", poor: "an-warn", harmful: "an-bad" };
   const natures = el("div", { class: "fit-grid" }, NATURE_FITS.map((v) => pickButton("grade-pick", f.natures.includes(v),
     el("span", { class: FIT_CLASS[v] }, t("verdict." + v)), () => { f.natures = toggleIn(f.natures, v); change(); })));
-  // IV of one stat
-  const statKeys = el("div", { class: "seg six" }, STAT_KEYS.map((k) => pickButton("seg-btn", f.stat?.key === k, STAT_LABELS[k],
-    () => { f.stat = f.stat?.key === k ? null : { key: k, min: filterUi.statMin }; change(); })));
+  // Minimum IVs: one threshold per stat; the picked stat is the one the slider sets
+  const minOf = (k) => f.stats[k] ?? 0;
+  const statValue = (k) => (minOf(k) > 0 ? `≥ ${minOf(k)}` : "–");
+  const statButtons = {};
+  const statKeys = el("div", { class: "seg six stat-pick" }, STAT_KEYS.map((k) => {
+    const value = el("span", { class: "stat-min" }, statValue(k));
+    statButtons[k] = { value };
+    const b = pickButton("seg-btn" + (minOf(k) > 0 ? " set" : ""), filterUi.statKey === k,
+      [el("span", {}, STAT_LABELS[k]), value], () => { filterUi.statKey = k; renderFilterSheet(); });
+    statButtons[k].button = b;
+    return b;
+  }));
+  const key = filterUi.statKey;
   const slider = el("input", { type: "range", min: "0", max: "31", step: "1", class: "iv-slider",
-    "aria-label": t("box.sectionStat") });
-  slider.value = String(f.stat?.min ?? filterUi.statMin);
-  if (!f.stat) slider.setAttribute("disabled", "");
-  const sliderValue = el("span", { class: "iv-slider-value" }, t("box.atLeast", { n: slider.value }));
+    "aria-label": `${t("box.sectionStat")}: ${STAT_LABELS[key]}` });
+  slider.value = String(minOf(key));
+  const sliderText = () => (minOf(key) > 0 ? `${STAT_LABELS[key]} ${t("box.atLeast", { n: minOf(key) })}` : `${STAT_LABELS[key]}: ${t("box.off")}`);
+  const sliderValue = el("span", { class: "iv-slider-value" }, sliderText());
   slider.addEventListener("input", () => {
-    filterUi.statMin = Number(slider.value);
-    sliderValue.textContent = t("box.atLeast", { n: slider.value });
-    if (f.stat) { f.stat = { ...f.stat, min: filterUi.statMin }; refreshBox(); }
+    const n = Number(slider.value);
+    if (n > 0) f.stats = { ...f.stats, [key]: n };
+    else { f.stats = { ...f.stats }; delete f.stats[key]; }
+    // live: the slider's text and the stat's box; the rest once released
+    sliderValue.textContent = sliderText();
+    statButtons[key].value.textContent = statValue(key);
+    statButtons[key].button.classList?.toggle("set", n > 0);
+    refreshBox();
   });
-  slider.addEventListener("change", () => renderFilterSheet()); // the section's count/label, once released
+  slider.addEventListener("change", () => renderFilterSheet()); // the section's count, once released
   // Hidden Power
   const hp = HP_TYPES.map((id) => pickButton("type-pick", f.hpTypes.includes(id), typeBadge(typeNames[id]),
     () => { f.hpTypes = toggleIn(f.hpTypes, id); change(); }));
@@ -411,8 +430,8 @@ function renderFilterSheet() {
     sheetSection("type", "box.sectionType", f.types.length, el("div", { class: "type-grid" }, types)),
     sheetSection("grade", "box.sectionGrade", f.grade ? 1 : 0, el("div", { class: "sec-stack" }, gradeOps, grades)),
     sheetSection("nature", "box.sectionNature", f.natures.length, natures),
-    sheetSection("stat", "box.sectionStat", f.stat ? 1 : 0,
-      el("div", { class: "sec-stack" }, statKeys, el("div", { class: "iv-slider-row" + (f.stat ? "" : " off") }, slider, sliderValue))),
+    sheetSection("stat", "box.sectionStat", STAT_KEYS.filter((k) => minOf(k) > 0).length,
+      el("div", { class: "sec-stack" }, statKeys, el("div", { class: "iv-slider-row" + (minOf(key) > 0 ? "" : " off") }, slider, sliderValue))),
     sheetSection("hp", "box.sectionHp", f.hpTypes.length, el("div", { class: "type-grid" }, hp)),
     sheetSection("box", "box.sectionBox", f.boxes.length, boxes));
   body.scrollTop = top;
@@ -422,7 +441,7 @@ function openFilterSheet() {
   openSheet();
 }
 function clearFilters() {
-  Object.assign(boxView.filters, { types: [], grade: null, natures: [], stat: null, hpTypes: [], boxes: [] });
+  Object.assign(boxView.filters, { types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [] });
   refreshBox();
 }
 
@@ -665,19 +684,20 @@ function render() {
     $("rows").hidden = !inBattle;
     if (inBattle) {
       $("party").hidden = true;
-      battleRows(party.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, true)), !!activeOf("player", m.slot), "down")),
-        foes.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, false)), !!activeOf("opponent", m.slot), "up")),
+      battleRows(party.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, true)), !!activeOf("player", m.slot), "own")),
+        foes.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, false)), !!activeOf("opponent", m.slot), "foe")),
         party.map((m) => m.slot), foes.map((m) => m.slot));
       if (started) {
-        // your row starts on the card the party carousel was showing
-        $("rows").scrollTo?.({ top: 0, behavior: "auto" });
+        // the Party screen shows your row first (below the opponent's), on
+        // the card the party carousel was showing
+        $("rows").scrollTo?.({ top: rowTop("own", $("rows")), behavior: "auto" });
         showSlide(rowsView.own, startIndex, false);
         battleNav.ownOnField = [];
         if (screen === "party") showScreen("battle");
       }
       const ownNow = onFieldIndexes(rowsView.own);
       if (ownNow.length) battleNav.ownOnField = ownNow;
-      // the Battle screen: yours on top, the opponent's below; singles: a
+      // the Battle screen: as in the game, the opponent's above, yours below; singles: a
       // stripped-down card each, doubles: compact tiles side by side
       const tiles = (side) => fieldOrder(active, side).map((a) => {
         const own = side === "player";
@@ -688,10 +708,10 @@ function render() {
       }).filter(Boolean);
       const half = (cls, list) => el("div", { class: "bhalf " + cls },
         list.length ? list : spinner(t("loading"))); // the field isn't known yet
-      // between the halves a discreet divider: yours above, the opponent's below
+      // between the halves a discreet divider: the opponent's above, yours below
       const divider = el("div", { class: "bdivider", "aria-hidden": "true" },
-        el("span", {}, "▲ " + t("battle.yours") + " · " + t("battle.opponent") + " ▼"));
-      $("battle").replaceChildren(half("own", tiles("player")), divider, half("foe", tiles("opponent")));
+        el("span", {}, "▲ " + t("battle.opponent") + " · " + t("battle.yours") + " ▼"));
+      $("battle").replaceChildren(half("foe", tiles("opponent")), divider, half("own", tiles("player")));
       $("battle").hidden = false;
     } else {
       cardSection("party", t("section.party"),

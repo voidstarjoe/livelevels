@@ -82,11 +82,12 @@ main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)
      the vertical swipe that switches rows */
   .row > .carousel { gap: 0; }
   .row > .carousel:has(.viz.battle, .viz.stages-only) { --viz-min: 10.5rem; }
-  /* side padding only: your cards start as high as out of battle and the
-     opponent's end as low; the other side leaves room for the arrow */
+  /* side padding only: the opponent's cards (top row) start as high as out
+     of battle and yours (bottom row) end as low; the other side leaves room
+     for the arrow */
   .slide { padding: 0 0.5rem; }
-  .row.own .slide { padding-bottom: 2rem; }
-  .row.foe .slide { padding-top: 2rem; }
+  .row.foe .slide { padding-bottom: 2rem; }
+  .row.own .slide { padding-top: 2rem; }
   .slide > .card { min-height: 0; }
 
   /* out of battle the party carousel fills the room between the bars too */
@@ -169,8 +170,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .card.no-radar .iv-tier { display: block; }
 
 /* battle: a slide wraps each card (a subgrid too, so the sections still line
-   up). Under your cards a discreet arrow bounces down: the opponent's row is
-   below (tap: go there) */
+   up). The opponent's row is above yours (as in the game): under its cards a
+   discreet arrow bounces down, above yours one bounces up (tap: go there) */
 .slide { position: relative; display: grid; grid-row: span 5; grid-template-rows: subgrid; min-width: 0; }
 .row-hint {
   position: absolute; left: 50%; transform: translateX(-50%); display: grid; place-items: center;
@@ -649,6 +650,12 @@ html.modal, html.modal body { overscroll-behavior-y: none; }
 .box-grid.numbers .grade-pick { text-align: center; padding-left: 0; }
 .seg.six { grid-template-columns: repeat(6, 1fr); }
 .iv-slider-row { display: flex; align-items: center; gap: 0.8rem; }
-.iv-slider-row.off { opacity: 0.4; }
+.iv-slider-row.off .iv-slider { opacity: 0.5; }
+.iv-slider-row.off .iv-slider-value { color: var(--muted); }
+/* minimum IVs: each stat's box shows its threshold ("–" = no filter); set ones
+   in green, the picked one (the slider's) highlighted like a chosen option */
+.stat-pick .seg-btn { display: grid; gap: 0.1rem; padding: 0.4rem 0.1rem; }
+.stat-min { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stat-pick .seg-btn.set .stat-min { color: var(--ok); font-weight: 700; }
 .iv-slider { flex: 1; accent-color: var(--accent); touch-action: pan-x; }
-.iv-slider-value { min-width: 6.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+.iv-slider-value { min-width: 9rem; text-align: right; font-variant-numeric: tabular-nums; }

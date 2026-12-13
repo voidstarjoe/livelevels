@@ -41,8 +41,9 @@ export function boxEntries(boxes, snap) {
 // filters: { text: species name contains (case-insensitive), types: type IDs
 // (a Pokemon matches if it has any of them, in either slot), grade: null or
 // { op: "gte" | "lte", value: tier } (at least / at most) or { op: "eq",
-// values: tiers } (any of them), natures: fits (any of them), stat: null or
-// { key, min } (that stat's IV at least min), hpTypes: Hidden Power type IDs
+// values: tiers } (any of them), natures: fits (any of them), stats: minimum
+// IV per stat key (0 or missing = no filter on that stat; all the others must
+// hold), hpTypes: Hidden Power type IDs
 // (any), boxes: box indexes (any) }. Between different filters: all must
 // match. Eggs (no grade, nature fit or Hidden Power) never match those filters.
 export const NATURE_FITS = ["ideal", "good", "neutral", "poor", "harmful"];
@@ -57,14 +58,15 @@ export function gradeMatches(grade, filter) {
   const v = gradeIndex(filter.value);
   return filter.op === "lte" ? g <= v : g >= v;
 }
-export function filterEntries(entries, { text = "", types = [], grade = null, natures = [], stat = null,
+export function filterEntries(entries, { text = "", types = [], grade = null, natures = [], stats = {},
   hpTypes = [], boxes = [] } = {}) {
   const q = text.trim().toLowerCase();
+  const mins = Object.entries(stats).filter(([, min]) => min > 0);
   return entries.filter((e) => (!q || e.name.toLowerCase().includes(q))
     && (!types.length || e.types.some((t) => types.includes(t)))
     && gradeMatches(e.grade, grade)
     && (!natures.length || natures.includes(e.natureFit))
-    && (!stat || (!e.mon.isEgg && e.mon.ivs[stat.key] >= stat.min))
+    && (!mins.length || (!e.mon.isEgg && mins.every(([k, min]) => e.mon.ivs[k] >= min)))
     && (!hpTypes.length || hpTypes.includes(e.hpType))
     && (!boxes.length || boxes.includes(e.box)));
 }

@@ -42,8 +42,11 @@ test("filters: species text, types (OR: either slot), minimum grade; AND between
   assert.deepEqual(names(filterEntries(list, { types: [11], grade: { op: "gte", value: "B" } })), ["SQUIRTLE"], "WATER and at least B");
   assert.equal(filterEntries(list, {}).length, 4, "no filters: everything");
   assert.deepEqual(names(filterEntries(list, { natures: ["ideal", "good"] })), ["PIDGEY", "SQUIRTLE"], "nature fit: any of them");
-  assert.deepEqual(names(filterEntries(list, { stat: { key: "spe", min: 24 } })), ["PIDGEY", "SQUIRTLE"], "Spe at least 24 (not the egg)");
-  assert.deepEqual(names(filterEntries(list, { stat: { key: "atk", min: 31 } })), ["GYARADOS"]);
+  assert.deepEqual(names(filterEntries(list, { stats: { spe: 24 } })), ["PIDGEY", "SQUIRTLE"], "Spe at least 24 (not the egg)");
+  assert.deepEqual(names(filterEntries(list, { stats: { atk: 31 } })), ["GYARADOS"]);
+  assert.deepEqual(names(filterEntries(list, { stats: { atk: 20, spe: 24 } })), ["PIDGEY", "SQUIRTLE"], "every stat set must hold");
+  assert.deepEqual(names(filterEntries(list, { stats: { atk: 21, spe: 24 } })), ["PIDGEY"]);
+  assert.equal(filterEntries(list, { stats: { hp: 0, atk: 0 } }).length, 4, "0 = no filter on that stat");
   assert.deepEqual(names(filterEntries(list, { hpTypes: [10] })), ["PIDGEY", "GYARADOS"], "Hidden Power Fire");
   assert.deepEqual(names(filterEntries(list, { boxes: [0, 1] })), ["PIDGEY", "SQUIRTLE", "EGG"], "boxes 1 or 2");
   assert.deepEqual(names(filterEntries(list, { boxes: [0], natures: ["good"], hpTypes: [10] })), ["PIDGEY"], "all together");

@@ -107,14 +107,14 @@ test("a battle snapshot draws the battle cards", () => {
   assert.equal(dom.rows.hidden, false);
   assert.equal(dom.party.hidden, true, "in battle the two rows replace the party carousel");
   assert.equal(dom["screen-party"].className, "screen battle");
-  const [own, foe] = dom.rows.children;
-  assert.deepEqual([own.className, foe.className], ["row own", "row foe"]);
+  const [foe, own] = dom.rows.children; // as in the game: the opponent above, you below
+  assert.deepEqual([foe.className, own.className], ["row foe", "row own"]);
   const ownSlides = own.children[0].children, foeSlides = foe.children[0].children;
   assert.equal(ownSlides.length, snap.party.length, "the whole party, in party order");
   assert.deepEqual(ownSlides.map((s) => s.className), snap.party.map((m) => (m.slot === 1 ? "slide active" : "slide")),
     "the Pokemon on the field are marked");
-  assert.ok(ownSlides.every((s) => s.children[1]?.className === "row-hint down"), "an arrow down under every own card");
-  assert.ok(foeSlides.every((s) => s.children[1]?.className === "row-hint up"), "an arrow up on every opponent card");
+  assert.ok(ownSlides.every((s) => s.children[1]?.className === "row-hint up"), "an arrow up on every own card");
+  assert.ok(foeSlides.every((s) => s.children[1]?.className === "row-hint down"), "an arrow down under every opponent card");
   // analysis: the wild opponent's is open, yours closed; separate states
   const an = (slides) => slides[0].findAll((e) => (e.className ?? "").startsWith("analysis"))[0];
   assert.equal(an(foeSlides).className, "analysis open");
@@ -125,20 +125,20 @@ test("a battle snapshot draws the battle cards", () => {
   an(foeSlides).children[0].listeners.click[0]();
   source.handlers.snapshot({ data: JSON.stringify({ ...battle, seq: 45 }) });
   const rowsNow = dom.rows.children;
-  assert.equal(an(rowsNow[1].children[0].children).className, "analysis", "wild: closed now");
-  assert.equal(an(rowsNow[0].children[0].children).className, "analysis", "yours: still closed");
-  an(rowsNow[0].children[0].children).children[0].listeners.click[0]();
+  assert.equal(an(rowsNow[0].children[0].children).className, "analysis", "wild: closed now");
+  assert.equal(an(rowsNow[1].children[0].children).className, "analysis", "yours: still closed");
+  an(rowsNow[1].children[0].children).children[0].listeners.click[0]();
   source.handlers.snapshot({ data: JSON.stringify({ ...battle, seq: 46 }) });
-  assert.equal(an(dom.rows.children[0].children[0].children).className, "analysis open", "yours: open");
-  assert.equal(an(dom.rows.children[1].children[0].children).className, "analysis", "wild: still closed");
-  an(dom.rows.children[0].children[0].children).children[0].listeners.click[0](); // back to closed
+  assert.equal(an(dom.rows.children[1].children[0].children).className, "analysis open", "yours: open");
+  assert.equal(an(dom.rows.children[0].children[0].children).className, "analysis", "wild: still closed");
+  an(dom.rows.children[1].children[0].children).children[0].listeners.click[0](); // back to closed
   assert.deepEqual(foeSlides.map((s) => s.className), ["slide active"]);
   assert.ok(foeSlides[0].findAll((e) => e.className.startsWith("stage-row")).length > 0, "foe stage chart");
   // a fainted opponent is greyed out
   const ko = { ...battle, seq: 44, opponent: { lastBattle: false, party: [snap.party[1], { ...snap.party[0], slot: 1, hp: { current: 0, max: 35 } }] } };
   source.handlers.snapshot({ data: JSON.stringify(ko) });
-  assert.ok(dom.rows.children[1].children[0].children[1].children[0].className.includes("fainted"));
-  assert.equal(dom.rows.children[0], own, "rows kept across snapshots");
+  assert.ok(dom.rows.children[0].children[0].children[1].children[0].className.includes("fainted"));
+  assert.equal(dom.rows.children[1], own, "rows kept across snapshots");
 });
 
 test("Box screen: filters, then a row opens the card over the list; a swipe down closes it", () => {
@@ -169,7 +169,7 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   const secs = () => dom["sheet-body"].children;
   const content = (i) => secs()[i].children[1].children[0].children[0]; // section > body > inner > content
   assert.deepEqual(secs().map((x) => x.children[0].textContent),
-    ["Type▸", "Grade▸", "Nature▸", "IV of one stat▸", "Hidden Power▸", "Box▸"]);
+    ["Type▸", "Grade▸", "Nature▸", "Minimum IVs▸", "Hidden Power▸", "Box▸"]);
   assert.ok(secs().every((x) => x.className === "sheet-section collapsible"), "all closed");
   secs()[1].children[0].listeners.click[0](); // open Grade
   assert.equal(secs()[1].className, "sheet-section collapsible open");
@@ -222,18 +222,40 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   assert.equal(rowsNow(), 0, "another nature fit");
   content(2).children.find((b) => b.textContent === mon.fit).listeners.click[0]();
   assert.equal(rowsNow(), 1, "or its own");
+  // minimum IVs: a threshold per stat (0 = off); every set one must hold
   secs()[3].children[0].listeners.click[0]();
   const statRow = () => content(3).children[0], slider = () => content(3).children[1].children[0];
-  assert.equal(slider().attrs.disabled, "", "no stat picked: the slider is off");
-  statRow().children[3].listeners.click[0](); // Spe, at least 21 (the default)
-  assert.equal(dom["box-active"].children.at(-1).textContent, "Spe ≥ 21 ×");
+  const statBox = (i) => statRow().children[i];
+  assert.deepEqual(statRow().children.map((b) => b.textContent), ["HP–", "Atk–", "Def–", "Spe–", "SpA–", "SpD–"], "all off");
+  assert.equal(statBox(0).className, "seg-btn on", "HP picked first");
+  statBox(3).listeners.click[0](); // pick Spe
+  assert.equal(statBox(3).className, "seg-btn on");
+  assert.equal(slider().value, "0");
   slider().value = String(mon.ivs.spe + 1);
   slider().listeners.input[0]();
   assert.equal(rowsNow(), 0, "Spe above its IV");
+  assert.equal(statBox(3).children[1].textContent, `≥ ${mon.ivs.spe + 1}`, "the box shows its threshold live");
   slider().value = String(mon.ivs.spe);
   slider().listeners.input[0]();
+  slider().listeners.change[0](); // released: the sheet is redrawn
   assert.equal(rowsNow(), 1, "Spe at least its IV");
-  statRow().children[3].listeners.click[0](); // again: unpicked
+  assert.equal(statBox(3).className, "seg-btn set on", "set and picked");
+  statBox(1).listeners.click[0](); // pick Atk: Spe stays set
+  assert.equal(statBox(3).className, "seg-btn set", "set, not picked");
+  assert.equal(statBox(1).className, "seg-btn on");
+  slider().value = String(mon.ivs.atk);
+  slider().listeners.input[0]();
+  slider().listeners.change[0]();
+  assert.equal(rowsNow(), 1, "Atk and Spe at least their IVs");
+  assert.equal(secs()[3].children[0].textContent, "Minimum IVs2▸", "two stats set");
+  assert.ok(dom["box-active"].textContent.includes(`Atk ≥ ${mon.ivs.atk} ×`) && dom["box-active"].textContent.includes(`Spe ≥ ${mon.ivs.spe} ×`));
+  slider().value = "0"; // Atk back to 0: off
+  slider().listeners.input[0]();
+  slider().listeners.change[0]();
+  assert.equal(statBox(1).children[1].textContent, "–");
+  assert.ok(!dom["box-active"].textContent.includes("Atk ≥"));
+  // the chip's × turns Spe off
+  dom["box-active"].children.find((c) => c.textContent.startsWith("Spe ≥")).listeners.click[0]();
   assert.ok(!dom["box-active"].textContent.includes("Spe ≥"));
   secs()[4].children[0].listeners.click[0]();
   assert.equal(content(4).children.length, 16, "Hidden Power: 16 types");

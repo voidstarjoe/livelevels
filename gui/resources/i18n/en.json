@@ -139,5 +139,6 @@
   "box.orderBy": "Order by",
   "box.sectionType": "Type",
   "box.sectionGrade": "Grade",
-  "box.clearAll": "Clear all"
+  "box.clearAll": "Clear all",
+  "box.clearSearch": "Clear the search"
 }

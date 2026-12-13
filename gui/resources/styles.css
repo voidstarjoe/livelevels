@@ -462,7 +462,14 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 /* --- Box screen: every PC Pokemon in one list --------------------------- */
 .box-tools { display: grid; gap: 0.45rem; }
 .bx-line { display: flex; gap: 0.5rem; align-items: center; }
-#box-search { flex: 1; min-width: 0; }
+/* the search field with its own × (the browsers' native one differs or is missing) */
+.search-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
+#box-search { flex: 1; min-width: 0; padding-right: 2rem; }
+#box-search::-webkit-search-cancel-button { display: none; }
+.search-clear {
+  position: absolute; right: 0.2rem; top: 50%; translate: 0 -50%; width: 1.8rem; height: 1.8rem; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 1.3rem; line-height: 1;
+}
 #box-count { margin-left: auto; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .chip, .filter-chip {
   padding: 0.3rem 0.8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--panel);
@@ -501,7 +508,7 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 .sheet-panel { position: relative; touch-action: none; transition: transform 0.22s ease-out; }
 .sheet.dragging, .sheet.dragging .sheet-panel { transition: none; }
 /* the swipe-down hint, as on the PC card */
-#sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: grid; gap: 1.2rem; }
+#sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: grid; gap: 1.2rem; touch-action: none; }
 #sheet-body::-webkit-scrollbar { display: none; }
 .sheet-section { display: grid; gap: 0.6rem; }
 .sheet-label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
@@ -567,6 +574,10 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
   transition: background-color 0.22s ease-out; touch-action: pan-x;
 }
 .overlay > .carousel { transition: transform 0.22s ease-out; animation: slide-up 0.22s ease-out; }
+/* touch-action is decided by the nearest scroll container: the track (it
+   scrolls sideways) must say it too, or the browser takes the vertical drag
+   (page scroll / pull-to-refresh) and the card never moves */
+.overlay > .carousel, .overlay .card { touch-action: pan-x; }
 .overlay.dragging, .overlay.dragging > .carousel { transition: none; }
 /* the swipe-down hint: a light bar centered at the top of each card */
 .overlay .card { position: relative; }
@@ -606,3 +617,7 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 .box-list.loading { flex: 1; display: flex; }
 #loading { flex: 1; }
 .bhalf > .loading-area { grid-column: 1 / -1; }
+
+/* while a card or a sheet is open, a drag down must never reload the page
+   (mobile browsers' pull-to-refresh) */
+html.modal, html.modal body { overscroll-behavior-y: none; }

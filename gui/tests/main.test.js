@@ -9,7 +9,7 @@ import { rawSnap as snap, fakeFetch } from "./example.js";
 
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings",
-  "box-search", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
+  "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading"];
 const dom = installFakeDom(IDS);
 // the nav buttons (index.html): one per screen
@@ -142,6 +142,11 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   dom["box-search"].listeners.input[0]();
   assert.equal(rowsNow(), 0);
   assert.equal(dom.box.textContent, "No Pokémon matches the filters.");
+  assert.equal(dom["box-search-clear"].hidden, false, "text: the × shows");
+  dom["box-search-clear"].listeners.click[0]();
+  assert.equal(dom["box-search"].value, "");
+  assert.equal(dom["box-search-clear"].hidden, true);
+  assert.equal(rowsNow(), 1, "cleared: everything again");
   dom["box-search"].value = "pidg";
   dom["box-search"].listeners.input[0]();
   assert.equal(rowsNow(), 1);

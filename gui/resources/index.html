@@ -33,7 +33,10 @@
            number of active filters); under it the active filters + Clear all -->
       <div class="box-tools">
         <div class="bx-line">
-          <input id="box-search" type="search" autocomplete="off" data-i18n-placeholder="box.search">
+          <span class="search-wrap">
+            <input id="box-search" type="search" autocomplete="off" data-i18n-placeholder="box.search">
+            <button id="box-search-clear" type="button" class="search-clear" data-i18n-label="box.clearSearch" hidden>×</button>
+          </span>
           <button id="box-sort" type="button" class="chip" data-i18n-label="box.sortLabel"></button>
           <button id="box-filter" type="button" class="chip"><span data-i18n="box.filter">Filter</span><span id="box-filter-count" class="count-badge" hidden></span></button>
         </div>

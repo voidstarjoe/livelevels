@@ -112,5 +112,6 @@
   "box.orderBy": "Ordina per",
   "box.sectionType": "Tipo",
   "box.sectionGrade": "Voto",
-  "box.clearAll": "Azzera tutto"
+  "box.clearAll": "Azzera tutto",
+  "box.clearSearch": "Cancella la ricerca"
 }

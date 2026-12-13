@@ -382,15 +382,20 @@ function setSheetPull(dy, fade) {
   $("sheet-panel").style.transform = dy ? `translateY(${dy})` : "";
   $("sheet").style.setProperty("--fade", String(fade));
 }
+// html.modal (styles.css): no pull-to-refresh while a card or a sheet is open
+function updateModal() {
+  document.documentElement?.classList?.toggle("modal", !$("overlay").hidden || !$("sheet").hidden);
+}
 function openSheet() {
   setSheetPull(0, 1);
   $("sheet").hidden = false;
+  updateModal();
   globalThis.history?.pushState?.({ ivevSheet: true }, "");
 }
 function closeSheet(animated = true) {
   const sh = $("sheet");
   if (sh.hidden || sheetClosing) return;
-  const done = () => { sheetClosing = false; sh.hidden = true; sh.classList?.remove("dragging"); setSheetPull(0, 1); };
+  const done = () => { sheetClosing = false; sh.hidden = true; sh.classList?.remove("dragging"); setSheetPull(0, 1); updateModal(); };
   if (globalThis.history?.state?.ivevSheet) globalThis.history.back();
   if (!animated || typeof requestAnimationFrame === "undefined") { done(); return; }
   sheetClosing = true;
@@ -486,6 +491,7 @@ function openBoxCard(i) {
   placeOverlay();
   setPull(0, 1);
   ov.hidden = false;
+  updateModal();
   renderOverlay();
   // the phone's back button closes the card instead of leaving the page
   globalThis.history?.pushState?.({ ivevCard: true }, "");
@@ -502,6 +508,7 @@ function closeBoxCard(animated = true) {
     ov.classList?.remove("dragging");
     setPull(0, 1);
     $("overlay-track").replaceChildren();
+    updateModal();
   };
   if (globalThis.history?.state?.ivevCard) { overlayClosing = true; globalThis.history.back(); overlayClosing = false; }
   if (!animated || typeof requestAnimationFrame === "undefined") { done(); return; }
@@ -712,7 +719,14 @@ async function main() {
   $("rows").addEventListener?.("scroll", onRowsScroll, { passive: true });
   // Box screen: filters, sorting, the card overlay
   setupBoxTools();
-  $("box-search").addEventListener("input", () => { boxView.filters.text = $("box-search").value; refreshBox(); });
+  // the search: the × inside the field (shown when there is text) empties it
+  const onSearch = () => {
+    boxView.filters.text = $("box-search").value;
+    $("box-search-clear").hidden = !$("box-search").value;
+    refreshBox();
+  };
+  $("box-search").addEventListener("input", onSearch);
+  $("box-search-clear").addEventListener("click", () => { $("box-search").value = ""; onSearch(); $("box-search").focus?.(); });
   $("box-sort").addEventListener("click", openSortSheet);
   $("box-filter").addEventListener("click", openFilterSheet);
   $("box-clear").addEventListener("click", clearFilters);

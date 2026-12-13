@@ -413,10 +413,16 @@ dl dd { margin: 0; min-width: 0; }
 }
 .an-header .chev { flex: none; transition: transform 0.25s ease; }
 .analysis.open .an-header .chev { transform: rotate(90deg); }
-.an-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.25s ease; }
-.analysis.open .an-body { grid-template-rows: 1fr; }
-.an-inner { min-height: 0; overflow: hidden; }
-@media (prefers-reduced-motion: reduce) { .an-body, .an-header .chev { transition: none; } }
+/* Opening: the block takes its full height at once (the radar shrinks in one
+   step) and the text fades in; closing: the text fades out, then the block
+   collapses at once. Growing the height frame by frame (and the radar with
+   it) dropped many frames on a mid-range phone; opacity/transform are cheap. */
+.an-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0s linear 0.15s; }
+.analysis.open .an-body { grid-template-rows: 1fr; transition-delay: 0s; }
+.an-inner { min-height: 0; overflow: hidden; opacity: 0; transform: translateY(6px);
+  transition: opacity 0.15s ease-in, transform 0.15s ease-in; }
+.analysis.open .an-inner { opacity: 1; transform: none; transition: opacity 0.2s ease-out, transform 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .an-body, .an-inner, .an-header .chev { transition: none; } }
 .an-best { color: hsl(280 80% 72%); font-weight: 600; } /* = tier S */
 .an-good { color: var(--ok); font-weight: 600; }
 .an-warn { color: #e8c830; font-weight: 600; }
@@ -641,11 +647,15 @@ html.modal, html.modal body { overscroll-behavior-y: none; }
 .sec-head .count-badge { margin-left: 0; }
 .sec-head .chev { margin-left: auto; color: var(--muted); transition: rotate 0.2s; }
 .collapsible.open .sec-head .chev { rotate: 90deg; }
-.sec-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.22s ease-out; }
+/* opens at once and the content fades in; closes at once (as the Analysis:
+   growing the height frame by frame dropped frames on the phone). A
+   transition, not an animation: the sheet is redrawn after every choice and
+   the open sections must not fade in again. */
+.sec-body { display: grid; grid-template-rows: 0fr; }
 .collapsible.open .sec-body { grid-template-rows: 1fr; }
-.sec-inner { min-height: 0; overflow: hidden; }
-.collapsible.open .sec-inner { padding: 0.2rem 0 0.6rem; }
-@media (prefers-reduced-motion: reduce) { .sec-body, .sec-head .chev { transition: none; } }
+.sec-inner { min-height: 0; overflow: hidden; opacity: 0; }
+.collapsible.open .sec-inner { padding: 0.2rem 0 0.6rem; opacity: 1; transition: opacity 0.15s ease-out; }
+@media (prefers-reduced-motion: reduce) { .sec-inner, .sec-head .chev { transition: none; } }
 .collapsible + .collapsible { border-top: 1px solid var(--border); }
 #sheet-body:has(.collapsible) { gap: 0; }
 .sec-stack { display: grid; gap: 0.7rem; }

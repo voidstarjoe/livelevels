@@ -1,0 +1,129 @@
+// Several games kept (lib/data.js) and the Games page: startup with no live
+// game shows the Games page; a row views a game offline; another game going
+// live doesn't move you; delete asks first. Fake DOM, fetch, EventSource and
+// a small fake IndexedDB holding two games.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { installFakeDom, FakeElement } from "./fakedom.js";
+import { rawSnap, fakeFetch } from "./example.js";
+
+const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
+  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "games", "games-btn", "view-title",
+  "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
+  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
+  "connect", "connect-msg", "connect-checks", "connect-scan", "connect-form", "connect-host", "connect-port",
+  "host", "keep-awake", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
+const dom = installFakeDom(IDS);
+for (const name of ["box", "main", "settings"]) {
+  const b = new FakeElement("button");
+  b.dataset.screen = name;
+  dom.nav.append(b);
+}
+dom.overlay.hidden = dom.sheet.hidden = dom.scanner.hidden = dom.connect.hidden = true;
+
+// a minimal IndexedDB: one database, one object store "kv"
+function fakeIndexedDB(kv) {
+  const later = (fn) => setTimeout(fn, 0);
+  const request = (fn) => { const r = {}; later(() => { r.result = fn(); r.onsuccess?.(); }); return r; };
+  const db = {
+    transaction() {
+      const tx = {};
+      let pending = 0;
+      const done = () => { if (--pending === 0) later(() => tx.oncomplete?.()); };
+      tx.objectStore = () => {
+        const op = (fn) => { pending++; const r = request(fn); later(() => later(done)); return r; };
+        return {
+          get: (k) => op(() => (kv.has(k) ? structuredClone(kv.get(k)) : undefined)),
+          put: (v, k) => op(() => { kv.set(k, structuredClone(v)); }),
+          delete: (k) => op(() => { kv.delete(k); }),
+          getAllKeys: () => op(() => [...kv.keys()]),
+        };
+      };
+      return tx;
+    },
+  };
+  return { open: () => { const r = {}; later(() => { r.result = db; r.onsuccess?.(); }); return r; } };
+}
+const game = (save, name, seenAt) => ({
+  snap: { ...rawSnap, save: { id: save, playerName: name, trainerId: 7 }, battle: null },
+  entry: { key: `frlgplus_${save}`, family: "frlgplus", saveId: save, name: "Pokemon FRLG+", playerName: name, trainerId: 7,
+    romId: rawSnap.game.romId, party: [], boxCount: 14, seenAt },
+});
+const A = game("aaaa0001", "ASH", 100), B = game("bbbb0002", "MISTY", 200);
+const kv = new Map([
+  ["games", [A.entry, B.entry]],
+  [`last-${A.entry.key}`, { snap: A.snap, savedAt: 100 }],
+  [`last-${B.entry.key}`, { snap: B.snap, savedAt: 200 }],
+  ["last", { snap: rawSnap, savedAt: 1 }], // from before games: dropped
+]);
+globalThis.indexedDB = fakeIndexedDB(kv);
+globalThis.ivevStartupWaitMs = 30;
+globalThis.fetch = fakeFetch({ requests: [] });
+const ls = {};
+globalThis.localStorage = { getItem: (k) => ls[k] ?? null, setItem: (k, v) => { ls[k] = v; } };
+let source = null;
+globalThis.EventSource = class {
+  static CLOSED = 2;
+  constructor(url) { this.url = url; this.readyState = 0; this.handlers = {}; source = this; }
+  addEventListener(ev, fn) { this.handlers[ev] = fn; }
+  close() { this.readyState = 2; }
+};
+globalThis.history = { state: null, pushState() {}, back() {} };
+
+await import("../resources/js/main.js");
+const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+const rows = () => dom.games.children.filter((c) => c.className?.startsWith("game-row"));
+const text = (e) => e.textContent;
+
+test("startup: no live game, several kept → after the wait, the Games page (most recent first)", async () => {
+  assert.equal(dom["screen-games"].hidden, true, "not before the wait");
+  assert.equal(dom.loading.hidden, false, "waiting for the backend: the spinner");
+  await settle(80);
+  assert.equal(dom["screen-games"].hidden, false);
+  assert.deepEqual(rows().map((r) => text(r).includes("MISTY") ? "B" : "A"), ["B", "A"]);
+  assert.ok(text(rows()[0]).includes("00007"));
+  assert.ok(!kv.has("last"), "the key from before games is dropped");
+});
+
+test("a row views that game offline, on Party", async () => {
+  const open = rows()[1].children.find((c) => c.className === "game-open");
+  open.listeners.click[0]();
+  await settle();
+  assert.equal(dom["screen-party"].hidden, false);
+  assert.equal(dom.conn.textContent, "offline");
+  assert.equal(dom.party.hidden, false);
+});
+
+test("another game going live doesn't move you; it shows live on the Games page", async () => {
+  source.readyState = 1;
+  source.onopen?.();
+  source.handlers.snapshot({ data: JSON.stringify({ ...B.snap, seq: 9 }) });
+  await settle();
+  assert.equal(dom["screen-party"].hidden, false, "still on ASH's game");
+  assert.equal(dom.conn.textContent, "offline", "the pill is about the game viewed");
+  dom["games-btn"].listeners.click[0]();
+  const misty = rows().find((r) => text(r).includes("MISTY"));
+  assert.ok(misty.children.some((c) => c.className.includes("pill live")), "the live pill");
+  assert.ok(!misty.children.some((c) => c.className?.includes("game-delete")), "the live game can't be deleted");
+  const ash = rows().find((r) => text(r).includes("ASH"));
+  assert.ok(ash.className.includes("current"), "the game viewed is marked");
+  // the live game: a tap views it live
+  misty.children.find((c) => c.className === "game-open").listeners.click[0]();
+  await settle();
+  assert.equal(dom.conn.textContent, "live");
+});
+
+test("delete: asks in the row, then removes the game's kept data", async () => {
+  dom["games-btn"].listeners.click[0]();
+  const ash = () => rows().find((r) => text(r).includes("ASH"));
+  ash().children.find((c) => c.className?.includes("game-delete")).listeners.click[0]();
+  assert.ok(ash().className.includes("confirm"));
+  ash().children.find((c) => text(c) === "Cancel").listeners.click[0]();
+  assert.ok(!ash().className.includes("confirm"), "cancel: back to the row");
+  ash().children.find((c) => c.className?.includes("game-delete")).listeners.click[0]();
+  ash().children.find((c) => c.className === "danger").listeners.click[0]();
+  await settle(50);
+  assert.equal(ash(), undefined);
+  assert.ok(!kv.has("last-frlgplus_aaaa0001"));
+  assert.equal(kv.get("games").length, 1);
+});

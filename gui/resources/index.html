@@ -8,10 +8,19 @@
 </head>
 <body>
   <header id="topbar">
-    <h1 data-i18n="app.title">ivev</h1>
+    <h1 id="view-title"></h1>
     <div class="topbar-right">
       <span id="conn" class="pill"></span>
-      <span id="game" class="muted"></span>
+      <span class="game-line">
+        <span id="game" class="muted"></span>
+        <!-- the Games page: every game seen, live or kept -->
+        <button type="button" id="games-btn" data-i18n-label="games.open" aria-label="Games">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><!-- switch: two opposite arrows -->
+            <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </span>
     </div>
   </header>
 
@@ -78,6 +87,10 @@
     <div id="screen-battle" class="screen" hidden>
       <div id="battle"></div>
     </div>
+    <div id="screen-games" class="screen" hidden>
+      <div id="games" class="games"></div>
+    </div>
+
     <div id="screen-settings" class="screen" hidden>
       <section>
         <h2 data-i18n="settings.title">Settings</h2>

@@ -147,7 +147,8 @@
   "battle": null,
   "save": {
     "id": "1a2b3c4d",
-    "playerName": "RED"
+    "playerName": "RED",
+    "trainerId": 12345
   },
   "boxes": {
     "current": 0,

@@ -2,7 +2,8 @@
 // Inside the Neutralino app: Neutralino.storage (files next to the app; the
 // app's page origin changes at every launch, so browser storage wouldn't
 // last). In a normal browser (e.g. a phone): IndexedDB. Without either (tests)
-// or when they fail: memory only. Every method is async and never throws.
+// or when they fail: memory only. Every method is async and never throws:
+// get(key) (null if missing), put(key, value), del(key), keys().
 import { inNeutralino } from "./settings.js";
 
 // Neutralino keys: letters, digits, - and _, at most 50 characters
@@ -14,6 +15,8 @@ export function memoryStore() {
     kind: "memory",
     async get(key) { return m.has(key) ? structuredClone(m.get(key)) : null; },
     async put(key, value) { m.set(key, structuredClone(value)); },
+    async del(key) { m.delete(key); },
+    async keys() { return [...m.keys()]; },
   };
 }
 
@@ -25,6 +28,13 @@ function neutralinoStore(storage) {
     },
     async put(key, value) {
       try { await storage.setData(safeKey(key), JSON.stringify(value)); } catch (e) { console.warn("storage", e); }
+    },
+    async del(key) {
+      try { await storage.removeData(safeKey(key)); } catch { /* not there */ }
+    },
+    // (Neutralino keys are the safeKey() of the original ones)
+    async keys() {
+      try { return await storage.getKeys(); } catch { return []; }
     },
   };
 }
@@ -49,6 +59,12 @@ function idbStore(idb, name = "ivev") {
     },
     async put(key, value) {
       try { await run("readwrite", (s) => s.put(value, key)); } catch (e) { console.warn("storage", e); }
+    },
+    async del(key) {
+      try { await run("readwrite", (s) => s.delete(key)); } catch (e) { console.warn("storage", e); }
+    },
+    async keys() {
+      try { return (await run("readonly", (s) => s.getAllKeys())).map(String); } catch { return []; }
     },
   };
 }

@@ -136,7 +136,8 @@ end
 -- Identity of the save (docs/contract.md: opaque to the GUI, unique within
 -- game.family): the player's trainer ID (SaveBlock2 +0x0A, u32: TID + SID) as
 -- 8 hex digits; nil before a game is loaded or started. Also the player's
--- name (SaveBlock2 +0, 7 characters + terminator).
+-- name (SaveBlock2 +0, 7 characters + terminator) and the trainer ID the game
+-- shows (the low 16 bits).
 local function saveBlock2()
   local ptr = ctx.addr.saveBlock2Ptr and ctx.r32(ctx.addr.saveBlock2Ptr) or 0
   if ptr < 0x02000000 or ptr >= 0x02040000 then return nil end
@@ -152,7 +153,8 @@ end
 local function saveInfo()
   local id = saveId()
   if not id then return json.null end
-  return { id = id, playerName = text.decode(saveBlock2(), 8) }
+  local ptr = saveBlock2()
+  return { id = id, playerName = text.decode(ptr, 8), trainerId = ctx.r16(ptr + 0x0A) }
 end
 
 -- The PC boxes in the snapshot: the current box and one hash per box (its

@@ -15,7 +15,7 @@ function boxExampleMon() {
 }
 
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
-  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings",
+  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "games", "games-btn", "view-title",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
   "connect", "connect-msg", "connect-checks", "connect-scan", "connect-form", "connect-host", "connect-port",
@@ -60,7 +60,7 @@ await settle();
 
 test("connects to the default port", () => {
   assert.equal(source.url, "http://127.0.0.1:8642/events");
-  assert.equal(dom.conn.textContent, "Connecting…");
+  assert.equal(dom.conn.textContent, "connecting");
 });
 
 test("starts on the Party screen", () => {
@@ -79,7 +79,7 @@ test("a snapshot draws the page (after fetching the ROM's catalog once)", async 
   assert.equal(requests.filter((u) => u.endsWith("/catalog")).length, 1);
   assert.equal(dom.status.hidden, true);
   assert.equal(dom.loading.hidden, true, "loaded: no spinner");
-  assert.equal(dom.conn.textContent, "Live");
+  assert.equal(dom.conn.textContent, "live");
   assert.equal(dom.hint.hidden, true, "the start hint must disappear");
   assert.equal(dom.party.hidden, false);
   assert.ok(dom.party.textContent.includes("PIDGEY") && dom.party.textContent.includes("Verdict"));
@@ -431,14 +431,18 @@ test("no 'last battle' box: the opponent's row shows only during a battle", () =
 test("backend gone: retrying state", () => {
   source.readyState = 0;
   source.onerror();
-  assert.equal(dom.conn.textContent, "Backend not reachable, retrying…");
+  assert.equal(dom.conn.textContent, "unreachable");
   assert.equal(dom.party.hidden, false, "the last data stays on screen");
 });
 
-test("unsupported game and incompatible contract", () => {
+test("unsupported game and incompatible contract", async () => {
+  // a game is viewed: it stays on screen (kept data, "Offline"), no notice
   source.handlers.snapshot({ data: JSON.stringify({ ...snap, status: { state: "unsupported", message: "unsupported game AGB-BPEE" } }) });
-  assert.equal(dom.status.hidden, false);
-  assert.ok(dom.status.textContent.includes("AGB-BPEE"));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(dom.status.hidden, true);
+  assert.equal(dom.party.hidden, false, "the viewed game stays");
+  assert.equal(dom.conn.textContent, "offline");
   source.handlers.snapshot({ data: JSON.stringify({ ...snap, v: 1 }) });
-  assert.ok(dom.conn.textContent.startsWith("Incompatible backend"));
+  assert.equal(dom.conn.textContent, "incompatible");
+  assert.ok(dom.conn.title.startsWith("Incompatible backend (contract v1"), "the details in the title");
 });

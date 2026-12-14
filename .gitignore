@@ -36,3 +36,4 @@ gui/resources/js/neutralino.d.ts
 gui/.storage/
 gui/.tmp/
 gui/neutralinojs.log
+.misc/

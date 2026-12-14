@@ -17,11 +17,11 @@ import { parsePairLink, parseAddress } from "./lib/pairing.js";
 import { canScan, startScan } from "./scanner.js";
 import { createIconStore } from "./lib/icons.js";
 import { openStore } from "./lib/store.js";
-import { createData } from "./lib/data.js";
+import { createData, gameKey } from "./lib/data.js";
 
 const $ = (id) => document.getElementById(id);
 let i18n, settings, connection, lastSnap = null, connState = "connecting";
-const SCREENS = ["box", "party", "battle", "settings"];
+const SCREENS = ["box", "party", "battle", "settings", "games"];
 let screen = "party";
 // Analysis sections, one open/closed state per group: "own" (your Pokemon,
 // closed at start) and "wild" (the wild Pokemon you are fighting: open at the
@@ -52,10 +52,17 @@ const fetchJson = async (url) => {
 };
 const data = createData({ store, fetchJson, base: backend, onChange: () => render() });
 const icons = createIconStore({ base: backend, onLoad: () => { iconLoads++; render(); }, store });
-// raw: the latest snapshot as received (contract v2: no catalog); offlineAt:
-// when it was saved, if it comes from the store (backend not reachable yet);
+// raw: the snapshot shown (contract v2: no catalog), live or kept; offlineAt:
+// when it was saved, if it is the kept one (its game isn't live);
 // catalogState: "loading" | "failed" | null. lastSnap = raw + its catalog.
 let raw = null, offlineAt = null, catalogState = null;
+// Games (lib/data.js gameKey): live = the latest snapshot from the backend
+// (any state); viewKey = the game viewed (null: none chosen); stored = the
+// viewed game's kept snapshot { key, snap, savedAt }. A game going live while
+// you view another one doesn't move you. At startup the backend gets
+// STARTUP_WAIT_MS to answer with a game (decided: the first view is chosen).
+let live = null, viewKey = null, stored = null, decided = false, gameToDelete = null;
+const STARTUP_WAIT_MS = globalThis.ivevStartupWaitMs ?? 2000; // (tests: shorter)
 
 async function loadDicts() {
   const dicts = {};
@@ -69,19 +76,23 @@ async function loadDicts() {
 function showConn() {
   const { t } = i18n;
   const pill = $("conn");
-  if (lastSnap && !isCompatible(lastSnap)) {
-    pill.textContent = t("conn.incompatible", { v: lastSnap.v, expected: CONTRACT_VERSION });
+  // the backend speaks another contract version: said even while a kept game is viewed
+  const odd = [live, lastSnap].find((s) => s && !isCompatible(s));
+  if (odd) {
+    pill.textContent = t("conn.incompatible");
+    pill.title = t("conn.incompatibleInfo", { v: odd.v, expected: CONTRACT_VERSION }); // the details
     pill.className = "pill bad";
     return;
   }
-  const live = connState === "open" && lastSnap && offlineAt == null;
-  if (!live && lastSnap && offlineAt != null) {
+  pill.title = "";
+  const isLive = connState === "open" && lastSnap && offlineAt == null;
+  if (!isLive && lastSnap && offlineAt != null) {
     pill.textContent = t("conn.offline");
     pill.className = "pill wait";
     return;
   }
-  pill.textContent = live ? t("conn.live") : t("conn." + connState);
-  pill.className = "pill " + (live ? "live" : connState === "open" || connState === "connecting" ? "wait" : "bad");
+  pill.textContent = isLive ? t("conn.live") : t("conn." + connState);
+  pill.className = "pill " + (isLive ? "live" : connState === "open" || connState === "connecting" ? "wait" : "bad");
 }
 
 const navButton = (name) => [...$("nav").children].find((b) => b.dataset?.screen === name);
@@ -101,11 +112,14 @@ function updateMainButton() {
 function showScreen(name) {
   if (name !== screen) closeBoxCard(false); // the Box card belongs to the Box screen
   screen = name;
+  showTitle();
   for (const s of SCREENS) $("screen-" + s).hidden = s !== name;
   const navOf = (n) => (n === "party" || n === "battle" ? "main" : n);
   for (const b of $("nav").children) b.setAttribute?.("aria-current", b.dataset?.screen === navOf(name) ? "page" : "false");
   updateMainButton();
 }
+// the top bar's title: the screen shown
+function showTitle() { if (i18n) $("view-title").textContent = i18n.t("view." + screen); }
 function onNav(name) {
   showScreen(name === "main" ? mainTarget() : name);
 }
@@ -318,12 +332,12 @@ function renderBox(snap) {
   const { t } = i18n;
   const hashes = snap.boxes?.hashes ?? [];
   const key = JSON.stringify([snap.save?.id, hashes, boxView.filters, boxView.sort, boxView.reverse, i18n.lang, iconLoads,
-    data.boxesNow(snap.save?.id, hashes.length).map((b) => b?.hash ?? null),
-    offlineAt != null, data.boxesLoaded(snap.save?.id, hashes.length)]);
+    data.boxesNow(gameKey(snap), hashes.length).map((b) => b?.hash ?? null),
+    offlineAt != null, data.boxesLoaded(gameKey(snap), hashes.length)]);
   boxView.snap = snap;
   if (key === boxView.key) return;
   boxView.key = key;
-  const boxes = snap.save && snap.boxes ? data.boxesNow(snap.save.id, hashes.length) : [];
+  const boxes = gameKey(snap) && snap.boxes ? data.boxesNow(gameKey(snap), hashes.length) : [];
   const all = boxEntries(boxes, snap);
   const shown = sortEntries(filterEntries(all, boxView.filters), boxView.sort, boxView.reverse);
   boxView.list = shown;
@@ -332,7 +346,7 @@ function renderBox(snap) {
   const rowIcon = (id) => (snap.game?.romId ? icons.get(snap.game.romId, id, true) : null); // drawn part centered
   // no box yet: being fetched, or (offline) none kept on this device
   const none = !boxes.some(Boolean);
-  const missing = none && offlineAt != null && (!snap.boxes || data.boxesLoaded(snap.save?.id, hashes.length));
+  const missing = none && offlineAt != null && (!snap.boxes || data.boxesLoaded(gameKey(snap), hashes.length));
   const loading = none && !missing;
   $("box").className = "box-list" + (loading ? " loading" : "");
   $("box").replaceChildren(...(loading ? [spinner(t("loading"))]
@@ -521,7 +535,7 @@ function renderFilterSheet() {
     () => { f.hpTypes = toggleIn(f.hpTypes, id); change(); }));
   // Box (the names the boxes have in the game)
   const n = snap?.boxes?.hashes?.length ?? 0;
-  const cached = snap?.save ? data.boxesNow(snap.save.id, n) : [];
+  const cached = gameKey(snap) ? data.boxesNow(gameKey(snap), n) : [];
   // a name only when the box was renamed (the defaults "BOX1".."BOX14" repeat the number)
   const renamed = (i) => cached[i]?.name && !new RegExp(`^BOX ?${i + 1}$`).test(cached[i].name.trim());
   const anyRenamed = Array.from({ length: n }, (_, i) => renamed(i)).some(Boolean);
@@ -739,12 +753,19 @@ function onDragEnd(e) {
 function render() {
   const { t } = i18n;
   showConn();
+  showTitle(); // (also after a language change)
+  renderGames();
   const snap = lastSnap;
   const ids = ["party", "rows", "battle", "box"];
+  if (screen === "games") { // a page of its own: no notices, no game data
+    for (const id of ["status", "hint", "loading", "connect"]) $(id).hidden = true;
+    $("game").textContent = snap?.game?.name ?? "";
+    return;
+  }
   if (!snap || !isCompatible(snap)) {
     for (const id of ids) $(id).hidden = true;
     // waiting for the ROM's data: the spinner; failed: a message
-    const loading = catalogState === "loading";
+    const loading = catalogState === "loading" || !decided; // (startup: waiting for the backend)
     $("loading").hidden = !loading;
     if (loading && !$("loading").children.length) $("loading").replaceChildren(spinner(t("loading")));
     $("status").hidden = catalogState !== "failed";
@@ -858,6 +879,61 @@ function render() {
 // Phone app with nothing to show yet: which PC to connect to. No address yet →
 // the connect panel (scan / type it); connecting → the spinner; the PC can't
 // be reached → the panel again, with what to check. (With data kept from a
+// The Games page: every game seen (lib/data.js), most recent first: game
+// name, player name and ID, when it was last seen, the live pill.
+// A tap views it; the bin asks to confirm in the row, then deletes its kept
+// data (not for the live game: it would be kept again at once).
+function renderGames() {
+  const { t } = i18n;
+  const list = data.gamesNow() ?? [];
+  const lk = liveKey();
+  const when = (ms) => new Date(ms).toLocaleString(i18n.lang, { dateStyle: "medium", timeStyle: "short" });
+  const row = (g) => {
+    const isLive = g.key === lk;
+    if (gameToDelete === g.key) {
+      return el("div", { class: "game-row confirm" },
+        el("span", { class: "game-ask" }, t("games.deleteAsk", { name: g.playerName ?? "?" })),
+        button(t("games.delete"), "danger", async () => {
+          gameToDelete = null;
+          await data.deleteGame(g.key);
+          if (viewKey === g.key) { viewKey = null; stored = null; pickView(); }
+          render();
+        }),
+        button(t("games.cancel"), "", () => { gameToDelete = null; render(); }));
+    }
+    const open = el("button", { type: "button", class: "game-open" },
+      el("span", { class: "game-name" }, g.name),
+      el("span", { class: "game-player" }, el("span", {}, g.playerName ?? "?"),
+        g.trainerId != null ? el("span", { class: "game-id" }, String(g.trainerId).padStart(5, "0")) : null),
+      el("span", { class: "game-seen" }, t("games.seen", { when: when(g.seenAt) }))); // (live too: always there)
+    open.addEventListener("click", () => openGame(g.key));
+    // top right: the live pill (as in the top bar), else the bin
+    let corner;
+    if (isLive) corner = el("span", { class: "pill live game-corner" }, t("conn.live"));
+    else {
+      corner = el("button", { type: "button", class: "game-delete game-corner", "aria-label": t("games.delete") }, BIN_SVG());
+      corner.addEventListener("click", () => { gameToDelete = g.key; render(); });
+    }
+    return el("div", { class: "game-row" + (g.key === viewKey ? " current" : "") }, open, corner);
+  };
+  $("games").replaceChildren(...(list.length ? list.map(row) : [el("p", { class: "muted" }, t("games.empty"))]));
+}
+function button(label, cls, onClick) {
+  const b = el("button", { type: "button", class: cls || null }, label);
+  b.addEventListener("click", onClick);
+  return b;
+}
+function BIN_SVG() {
+  const ns = "http://www.w3.org/2000/svg";
+  const s = document.createElementNS(ns, "svg");
+  s.setAttribute("viewBox", "0 0 24 24");
+  s.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS(ns, "path");
+  p.setAttribute("d", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6");
+  s.append(p);
+  return s;
+}
+
 // previous session that data shows instead, with the "Offline" pill: a tap
 // on it opens Settings, where the address can be changed.)
 const addr = () => `${settings.host}:${settings.port}`;
@@ -929,14 +1005,58 @@ function updateKeepAwake() {
   (want ? k?.keepAwake?.() : k?.allowSleep?.())?.catch?.(() => {});
 }
 
-// A snapshot from the backend, or (savedAt set) the one kept in the store.
-// The ROM's catalog is merged in (fetched first if needed); offline there is
-// no battle (it was going on when the data was saved).
-function onSnapshot(snap, savedAt = null) {
-  raw = snap;
-  offlineAt = savedAt;
-  if (savedAt == null && isCompatible(snap) && snap.status?.state === "ok") data.saveLast(snap);
+// the game of a live snapshot (null: no game, unsupported, incompatible…)
+const liveKeyOf = (snap) => (snap && isCompatible(snap) && snap.status?.state === "ok" ? gameKey(snap) : null);
+// the game live right now (connected), for the Games page
+const liveKey = () => (connState === "open" ? liveKeyOf(live) : null);
+
+// A snapshot from the backend: kept (per game), and shown if it is the
+// viewed game's, or if no game is viewed (e.g. "no game running").
+function onSnapshot(snap) {
+  live = snap;
+  const key = liveKeyOf(snap);
+  if (key) {
+    data.saveLast(snap);
+    if (!decided) { decided = true; viewKey = key; }
+    else if (!viewKey && screen !== "games") viewKey = key; // nothing viewed yet: the live game
+    if (key === viewKey) stored = { key, snap, savedAt: Date.now() }; // shown at once if it stops being live
+  }
+  pickView();
+}
+// What to show: the viewed game, live if it is, else its kept snapshot; with
+// no game viewed, what the backend says (no game, unsupported…).
+function pickView() {
+  if (viewKey && liveKeyOf(live) === viewKey) { raw = live; offlineAt = null; }
+  else if (viewKey) {
+    const kept = stored?.key === viewKey ? stored : null;
+    raw = kept?.snap ?? null;
+    offlineAt = kept?.savedAt ?? null;
+  } else if (decided && screen !== "games") { raw = live; offlineAt = null; }
+  else { raw = null; offlineAt = null; }
   updateView();
+}
+// Views a game: live if it is, else its kept snapshot; Games page → Party.
+async function openGame(key) {
+  viewKey = key;
+  if (stored?.key !== key) {
+    stored = null;
+    const last = await data.loadLast(key);
+    if (viewKey !== key) return; // another choice meanwhile
+    stored = last ? { key, ...last } : null;
+  }
+  if (screen === "games") showScreen("party");
+  pickView();
+}
+// Startup with no live game after STARTUP_WAIT_MS: the only game kept, or
+// the Games page when there are several.
+async function decideOffline() {
+  if (decided) return;
+  const games = await data.games();
+  if (decided) return;
+  decided = true;
+  if (games.length === 1) openGame(games[0].key);
+  else if (games.length > 1) showScreen("games");
+  pickView();
 }
 function updateView() {
   const s = raw;
@@ -959,26 +1079,27 @@ function updateView() {
   lastSnap = offlineAt == null ? { ...s, catalog }
     : { ...s, catalog, battle: null, opponent: { lastBattle: true, party: [] } };
   if (offlineAt == null) data.syncBoxes(s);
-  else if (s.save && s.boxes) data.loadBoxes(s.save.id, s.boxes.hashes.length).then(() => render());
+  else if (gameKey(s) && s.boxes) data.loadBoxes(gameKey(s), s.boxes.hashes.length).then(() => render());
   render();
 }
 
 function openConnection() {
   connection?.close();
   connection = null;
-  if (appMode && !settings.host) { connState = "closed"; updateKeepAwake(); render(); return; } // no PC yet
+  if (appMode && !settings.host) { connState = "closed"; updateKeepAwake(); decideOffline(); render(); return; } // no PC yet
   connection = connect(settings.port, {
     base: backend(),
     onState: (s) => { connState = s; updateKeepAwake(); render(); },
     onSnapshot: (snap) => onSnapshot(snap),
   });
 }
+// (again after Settings → Apply or a new PC: reconnects, the game viewed stays)
 function start() {
-  raw = lastSnap = null;
   icons.clear();
+  live = null;
+  pickView();
   openConnection();
-  // until the backend answers: the data kept from the last session
-  data.loadLast().then((last) => { if (last && !raw) onSnapshot(last.snap, last.savedAt); });
+  if (!decided) setTimeout(decideOffline, STARTUP_WAIT_MS);
 }
 
 async function main() {
@@ -1084,6 +1205,7 @@ async function main() {
     if (e.key === "Escape" && !$("scanner").hidden) { closeScanner(); return; }
     if (e.key === "Escape" && !$("sheet").hidden) { closeSheet(); return; }
     if ($("overlay").hidden) return;
+    if (e.key === "Escape" && screen === "games" && viewKey) { showScreen("party"); render(); return; }
     if (e.key === "Escape") closeBoxCard();
     else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       const k = boxView.index + (e.key === "ArrowRight" ? 1 : -1);
@@ -1114,6 +1236,9 @@ async function main() {
     start();
   });
   if (appMode) setupApp();
+  $("games-btn").addEventListener("click", () => { gameToDelete = null; showScreen("games"); render(); });
+  data.dropOldKeys();
+  data.games().then(() => render());
   start();
 }
 
@@ -1136,6 +1261,7 @@ function setupApp() {
     if (!$("scanner").hidden) closeScanner();
     else if (!$("sheet").hidden) closeSheet();
     else if (!$("overlay").hidden) closeBoxCard();
+    else if (screen === "games" && viewKey) { showScreen("party"); render(); }
     else if (canGoBack) history.back();
     else app.exitApp?.();
   });

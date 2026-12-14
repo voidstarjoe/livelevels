@@ -1,6 +1,6 @@
 // Preview: a fake backend (contract v2) for screenshots, from the dumped files.
 // Query: nobattle, trainer, down (backend unreachable), slowbox (the PC never
-// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>, drawer (open the party drawer), right (drawer on the right).
+// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>, drawer (open the party drawer), right (drawer on the right). games (seeds two more kept games, opens the Games page after the index is written).
 (() => {
   const q = new URLSearchParams(location.search);
   const realFetch = window.fetch.bind(window);
@@ -35,6 +35,7 @@
         trainer: { id: 414, classId: 84, className: "LEADER", name: "BROCK" } };
       this.readyState = 1; this.onopen?.();
       this.h.snapshot?.({ data: JSON.stringify({ ...snap, seq: 1 }) });
+      if (q.has("games")) setTimeout(() => document.getElementById("games-btn")?.click(), 2600);
       const scr = q.get("screen");
       if (scr) setTimeout(() => document.querySelector(`#nav [data-screen="${scr}"]`)?.click(), 100);
       if (q.has("drawer")) setTimeout(() => document.querySelector(".drawer:not([hidden]) .drawer-tab")?.click(), 500);
@@ -53,3 +54,26 @@
     }
   };
 })();
+
+// games: two more kept games in the page's IndexedDB (before the page reads its index)
+if (new URLSearchParams(location.search).has("games")) {
+  const r = indexedDB.open("ivev", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("kv");
+  r.onsuccess = async () => {
+    const snap = await (await fetch("/snap.json")).json();
+    const day = 86400000;
+    const entry = (id, name, ago, n) => ({ key: "frlgplus_" + id, family: "frlgplus", saveId: id, name: snap.game.name,
+      playerName: name, trainerId: 4242, romId: snap.game.romId, boxCount: 14, seenAt: Date.now() - ago });
+    r.result.transaction("kv", "readwrite").objectStore("kv").put(
+      [entry("0000aaaa", "RED", 3 * day, 3), entry("0000bbbb", "LEAF", 40 * day, 6)], "games");
+  };
+}
+
+// measure: a box with the page's sizes (overflow checks)
+if (new URLSearchParams(location.search).has("measure")) setTimeout(() => {
+  const d = document.documentElement, r = (id) => { const b = document.getElementById(id)?.getBoundingClientRect(); return b ? `${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}` : "-"; };
+  const box = document.createElement("pre");
+  box.style.cssText = "position:fixed;left:0;top:40%;z-index:99;background:#000;color:#0f0;font-size:11px;margin:0;padding:4px";
+  box.textContent = `inner ${innerWidth}x${innerHeight} scroll ${d.scrollWidth}x${d.scrollHeight}\nvv ${visualViewport.width}x${visualViewport.height} s${visualViewport.scale}\nnav ${r("nav")}\ntopbar ${r("topbar")}\nfilter ${r("box-filter")}`;
+  document.body.append(box);
+}, 3200);

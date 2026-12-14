@@ -1,16 +1,40 @@
 // The GUI's data beyond the live snapshot (docs/contract.md v2), cached in a
-// store (lib/store.js) so the backend sends each thing once:
+// store (lib/store.js) so the backend sends each thing once, and kept per
+// game (game.family + save.id, see gameKey) so every game seen can be viewed
+// offline:
 // - catalog: static data of a ROM (`/catalog`), per romId, fetched once;
-// - boxes: the 14 PC boxes of a save (`/box/<n>`), per save id; a box is
-//   fetched again only when its hash in the snapshot differs from the cached one;
-// - last: the latest snapshot, shown when the backend is not reachable.
-// Keys: cat-<romId>, box-<saveId>-<n>, last.
+// - boxes: the PC boxes of a game (`/box/<n>`); a box is fetched again only
+//   when its hash in the snapshot differs from the cached one;
+// - last: the latest snapshot of a game, shown while it isn't live;
+// - games: the index of the games seen (for the Games page).
+// Keys: cat-<romId>, box-<game>-<n>, last-<game>, games (icons:
+// icon-<romId>-<id>, lib/icons.js). Before games existed: last, box-<save>-<n>
+// (dropped by dropOldKeys).
 // fetchJson(url) -> parsed body (throws on HTTP errors); base() -> backend URL.
+
+// The game a snapshot belongs to, as a store-safe key; null without a save
+// (or from a backend older than game.family).
+export function gameKey(snap) {
+  const family = snap?.game?.family, id = snap?.save?.id;
+  if (!family || !id) return null;
+  return `${family}_${id}`.replace(/[^A-Za-z0-9_]/g, "_").slice(0, 40);
+}
+
+// The index entry of a game from one of its snapshots.
+function gameEntry(snap, key, seenAt) {
+  return {
+    key, family: snap.game.family, saveId: snap.save.id, name: snap.game.name ?? snap.game.family,
+    playerName: snap.save.playerName ?? null, trainerId: snap.save.trainerId ?? null, romId: snap.game.romId ?? null,
+    boxCount: snap.boxes?.hashes?.length ?? 0, seenAt,
+  };
+}
 
 export function createData({ store, fetchJson, base, onChange = () => {}, now = () => Date.now(), saveDelayMs = 2000 }) {
   const catalogs = new Map(), catalogLoads = new Map();
   const boxes = new Map(), boxBusy = new Set();
-  let lastTimer = null, lastPending = null, knownBoxes = null;
+  const pending = new Map(); // game key -> snapshot waiting to be written
+  const knownBoxes = new Map(); // game key -> the latest `boxes` seen
+  let lastTimer = null, games = null;
 
   async function catalog(romId) {
     if (catalogs.has(romId)) return catalogs.get(romId);
@@ -29,27 +53,27 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
     return catalogLoads.get(romId);
   }
 
-  // the cached boxes of a save (count: how many boxes the game has), loaded into memory once
-  async function loadBoxes(saveId, count) {
+  // the cached boxes of a game (count: how many boxes the game has), loaded into memory once
+  async function loadBoxes(game, count) {
     for (let n = 0; n < count; n++) {
-      const key = `box-${saveId}-${n}`;
+      const key = `box-${game}-${n}`;
       if (!boxes.has(key)) boxes.set(key, await store.get(key));
     }
   }
 
   // fetch the boxes whose hash changed (one at a time: easy on the emulator)
   async function syncBoxes(snap) {
-    const saveId = snap.save?.id, hashes = snap.boxes?.hashes;
-    if (!saveId || !hashes) return;
-    await loadBoxes(saveId, hashes.length);
+    const game = gameKey(snap), hashes = snap.boxes?.hashes;
+    if (!game || !hashes) return;
+    await loadBoxes(game, hashes.length);
     let changed = false;
     for (let n = 0; n < hashes.length; n++) {
-      const key = `box-${saveId}-${n}`;
+      const key = `box-${game}-${n}`;
       if (boxes.get(key)?.hash === hashes[n] || boxBusy.has(key)) continue;
       boxBusy.add(key);
       try {
         const box = await fetchJson(`${base()}/box/${n}`);
-        if (box.save === saveId && box.index === n) {
+        if (box.save === snap.save.id && box.index === n) {
           box.fetchedAt = now();
           boxes.set(key, box);
           await store.put(key, box);
@@ -60,35 +84,87 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
     if (changed) onChange();
   }
 
+  // the index of the games, loaded once
+  async function loadGames() {
+    games ??= (await store.get("games")) ?? [];
+    return games;
+  }
+
+  async function writePending() {
+    const list = await loadGames();
+    const savedAt = now();
+    for (const [key, snap] of pending) {
+      await store.put(`last-${key}`, { snap, savedAt });
+      const entry = gameEntry(snap, key, savedAt), i = list.findIndex((g) => g.key === key);
+      if (i < 0) list.push(entry); else list[i] = entry;
+    }
+    pending.clear();
+    await store.put("games", list);
+    onChange();
+  }
+
   return {
     catalog,
     catalogNow: (romId) => catalogs.get(romId) ?? null,
     syncBoxes,
     loadBoxes,
-    // true once the store has been read for every box of the save (loadBoxes)
-    boxesLoaded: (saveId, count) => Array.from({ length: count }, (_, n) => `box-${saveId}-${n}`).every((k) => boxes.has(k)),
-    // the boxes of a save as cached (null = not fetched yet)
-    boxesNow: (saveId, count) => Array.from({ length: count }, (_, n) => boxes.get(`box-${saveId}-${n}`) ?? null),
-    // the latest snapshot, written at most every saveDelayMs. A snapshot
-    // without boxes (the PC isn't readable for a moment, e.g. on a reset)
-    // keeps the boxes of the previous one of the same save: offline, the Box
-    // screen finds the cached boxes through them.
+    // true once the store has been read for every box of the game (loadBoxes)
+    boxesLoaded: (game, count) => Array.from({ length: count }, (_, n) => `box-${game}-${n}`).every((k) => boxes.has(k)),
+    // the boxes of a game as cached (null = not fetched yet)
+    boxesNow: (game, count) => Array.from({ length: count }, (_, n) => boxes.get(`box-${game}-${n}`) ?? null),
+
+    // The latest snapshot of a live game (and its index entry), written at
+    // most every saveDelayMs. A snapshot without boxes (the PC isn't readable
+    // for a moment, e.g. on a reset) keeps the game's previous boxes: offline,
+    // the Box screen finds the cached boxes through them.
     saveLast(snap) {
-      const saveId = snap.save?.id;
-      if (snap.boxes) knownBoxes = { saveId, boxes: snap.boxes };
-      else if (saveId && knownBoxes?.saveId === saveId) snap = { ...snap, boxes: knownBoxes.boxes };
-      lastPending = snap;
+      const key = gameKey(snap);
+      if (!key) return;
+      if (snap.boxes) knownBoxes.set(key, snap.boxes);
+      else if (knownBoxes.has(key)) snap = { ...snap, boxes: knownBoxes.get(key) };
+      pending.set(key, snap);
       if (lastTimer) return;
-      lastTimer = setTimeout(() => {
-        lastTimer = null;
-        store.put("last", { snap: lastPending, savedAt: now() });
-      }, saveDelayMs);
+      lastTimer = setTimeout(() => { lastTimer = null; writePending(); }, saveDelayMs);
       lastTimer.unref?.(); // (Node tests: don't keep the process alive)
     },
-    async loadLast() {
-      const last = await store.get("last");
-      if (last?.snap?.boxes && !knownBoxes) knownBoxes = { saveId: last.snap.save?.id, boxes: last.snap.boxes };
+    // → { snap, savedAt } or null
+    async loadLast(key) {
+      if (!key) return null;
+      const last = await store.get(`last-${key}`);
+      if (last?.snap?.boxes && !knownBoxes.has(key)) knownBoxes.set(key, last.snap.boxes);
       return last;
+    },
+
+    // the games seen, most recently seen first (gamesNow: null until loaded)
+    async games() {
+      return [...await loadGames()].sort((a, b) => b.seenAt - a.seenAt);
+    },
+    gamesNow: () => (games ? [...games].sort((a, b) => b.seenAt - a.seenAt) : null),
+    // Deletes a game: its index entry, last snapshot and boxes; a ROM's
+    // catalog and icons go too when no game left uses that ROM.
+    async deleteGame(key) {
+      const list = await loadGames();
+      const i = list.findIndex((g) => g.key === key);
+      if (i < 0) return;
+      const [gone] = list.splice(i, 1);
+      pending.delete(key);
+      knownBoxes.delete(key);
+      await store.put("games", list);
+      await store.del(`last-${key}`);
+      for (const k of [...boxes.keys()]) if (k.startsWith(`box-${key}-`)) boxes.delete(k);
+      const romUsed = list.some((g) => g.romId === gone.romId);
+      for (const k of await store.keys()) {
+        if (k.startsWith(`box-${key}-`)) await store.del(k);
+        else if (gone.romId && !romUsed && (k === `cat-${gone.romId}` || k.startsWith(`icon-${gone.romId}-`))) await store.del(k);
+      }
+      if (gone.romId && !romUsed) catalogs.delete(gone.romId);
+    },
+    // The keys used before games existed (one `last`, boxes per save id):
+    // dropped, the next connection fills the new ones.
+    async dropOldKeys() {
+      for (const k of await store.keys()) {
+        if (k === "last" || /^box-[0-9a-f]{8}-\d+$/.test(k)) await store.del(k);
+      }
     },
   };
 }

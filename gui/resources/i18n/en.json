@@ -183,5 +183,7 @@
   "view.box": "PC",
   "view.battle": "Battle",
   "view.settings": "Settings",
-  "conn.incompatibleInfo": "Incompatible backend (contract v{v}, this GUI reads v{expected})"
+  "conn.incompatibleInfo": "Incompatible backend (contract v{v}, this GUI reads v{expected})",
+  "conn.recap": "recap",
+  "status.replay": "The game is showing the recap of your last session: the data shows when it ends."
 }

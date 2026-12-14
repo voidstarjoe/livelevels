@@ -156,5 +156,7 @@
   "view.box": "PC",
   "view.battle": "Lotta",
   "view.settings": "Impostazioni",
-  "conn.incompatibleInfo": "Backend incompatibile (contratto v{v}, questa GUI legge la v{expected})"
+  "conn.incompatibleInfo": "Backend incompatibile (contratto v{v}, questa GUI legge la v{expected})",
+  "conn.recap": "recap",
+  "status.replay": "Il gioco sta mostrando il riassunto dell'ultima sessione: i dati compaiono quando finisce."
 }

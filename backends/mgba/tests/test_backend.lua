@@ -181,6 +181,22 @@ do
   assert(u.status.state == "unsupported" and u.game.code == "AGB-XXXX" and u.party == nil, "unsupported snapshot")
   ctx.use(detect.byId("frlgplus"))
   print("OK: unsupported-game snapshot")
+
+  -- FRLG's Quest Log replay (gQuestLogState 2 or 3): fake party/PC in RAM, state "replay", no data
+  local qa = ctx.addr.questLogState
+  local real8q = emu.read8
+  for _, state in ipairs({ 1, 2, 3 }) do
+    emu.read8 = function(s, a) if a == qa then return state end return real8q(s, a) end
+    local r = D.decode(json.encode(dto.build({ backend = backend, gameCode = "AGB-BPRE", state = "ok" })))
+    if state == 1 then
+      assert(r.status.state == "ok" and r.party, "recording (1): a normal snapshot")
+    else
+      assert(r.status.state == "replay" and r.party == nil and r.boxes == nil and r.save == nil,
+        "replaying (" .. state .. "): state replay, no party/PC/save")
+    end
+  end
+  emu.read8 = real8q
+  print("OK: Quest Log replay")
 end
 
 ------------------------------------------------------------------------

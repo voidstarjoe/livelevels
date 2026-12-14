@@ -127,6 +127,8 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
       lastTimer = setTimeout(() => { lastTimer = null; writePending(); }, saveDelayMs);
       lastTimer.unref?.(); // (Node tests: don't keep the process alive)
     },
+    // the latest `boxes` summary known for a game (live or kept), or null
+    boxesOf: (key) => knownBoxes.get(key) ?? null,
     // → { snap, savedAt } or null
     async loadLast(key) {
       if (!key) return null;

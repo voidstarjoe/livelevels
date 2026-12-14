@@ -38,6 +38,10 @@ return {
                                     -- 0x03005010 is gSaveBlock2Ptr, whose +0 is the player name)
     gMainInBattle     = 0x03003529, -- gMain+0x439, bit 1 = inBattle (same as vanilla)
     battleTypeFlags   = 0x02022ACC, -- u32; bit 0 = double, bit 3 = trainer (vanilla 0x02022B4C)
+    questLogState     = 0x0203ABEA, -- u8 gQuestLogState: 2/3 = replaying the recap at the start of
+                                    -- a session, when the game swaps fake party/PC data into RAM
+                                    -- (vanilla 0x0203ADFA; found by its neighbors' literals and
+                                    -- 22 `== 2` compares in the ROM)
     battlersCount     = 0x02023B4C, -- u8; 2 = single, 4 = double (vanilla 0x02023BCC)
     battlerPartyIdx   = 0x02023B4E, -- u16[4] party slot per battler; even = player (vanilla 0x02023BCE)
     battleMons        = 0x02023B64, -- gBattleMons[4], 0x58B each (vanilla 0x02023BE4)

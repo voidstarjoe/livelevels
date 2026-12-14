@@ -219,6 +219,18 @@ function dto.build(env)
     status = { state = env.state, message = env.message or json.null },
   }
   local p = ctx.profile
+  -- FRLG's Quest Log replays the last session's scenes when a save is loaded:
+  -- meanwhile the game puts fake party/PC data in RAM (pokefirered
+  -- QL_ResetPartyAndPC: Pokemon deleted, placeholder Rattata added) and
+  -- reloads the real save at the end. Nothing of it is real: state "replay".
+  if env.state == "ok" and p and p.addr.questLogState then
+    local ql = ctx.r8(p.addr.questLogState)
+    if ql == 2 or ql == 3 then
+      snap.status = { state = "replay", message = json.null }
+      snap.game = { code = env.gameCode or p.gameCode }
+      return snap
+    end
+  end
   if env.state ~= "ok" or not p then
     snap.game = { code = env.gameCode or json.null }
     return snap

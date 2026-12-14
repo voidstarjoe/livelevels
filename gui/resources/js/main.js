@@ -86,6 +86,12 @@ function showConn() {
     return;
   }
   pill.title = "";
+  // the game is replaying its recap (fake party/PC): the kept data shows meanwhile
+  if (connState === "open" && live?.status?.state === "replay") {
+    pill.textContent = t("conn.recap");
+    pill.className = "pill wait";
+    return;
+  }
   const isLive = connState === "open" && lastSnap && offlineAt == null;
   if (!isLive && lastSnap && offlineAt != null) {
     pill.textContent = t("conn.offline");
@@ -1076,6 +1082,9 @@ function onSnapshot(snap) {
   live = snap;
   const key = liveKeyOf(snap);
   if (key) {
+    // first sight of this game since startup: learn its kept boxes (shown
+    // while the live PC isn't readable)
+    if (!data.boxesOf(key)) data.loadLast(key).then(() => { if (!snap.boxes && data.boxesOf(key)) updateView(); });
     data.saveLast(snap);
     if (!decided) { decided = true; viewKey = key; }
     else if (!viewKey && screen !== "games") viewKey = key; // nothing viewed yet: the live game
@@ -1136,10 +1145,14 @@ function updateView() {
     return;
   }
   catalogState = null;
-  lastSnap = offlineAt == null ? { ...s, catalog }
-    : { ...s, catalog, battle: null, opponent: { lastBattle: true, party: [] } };
-  if (offlineAt == null) data.syncBoxes(s);
-  else if (gameKey(s) && s.boxes) data.loadBoxes(gameKey(s), s.boxes.hashes.length).then(() => render());
+  // no boxes in a live snapshot: the PC isn't readable yet (title screen,
+  // reset); the boxes kept for this game show meanwhile
+  const key = gameKey(s);
+  const boxes = s.boxes ?? (key ? data.boxesOf(key) : null);
+  lastSnap = offlineAt == null ? { ...s, boxes, catalog }
+    : { ...s, boxes, catalog, battle: null, opponent: { lastBattle: true, party: [] } };
+  if (offlineAt == null && s.boxes) data.syncBoxes(s);
+  else if (key && boxes) data.loadBoxes(key, boxes.hashes.length).then(() => render());
   render();
 }
 

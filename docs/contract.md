@@ -23,7 +23,7 @@ Principles:
 
 v2 (2026-12-12) moved `catalog` and `box` out of the snapshot (`GET /catalog`, `GET /box/<n>`)
 and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `game.family`,
-`save.playerName`, `save.trainerId`.
+`save.playerName`, `save.trainerId`, status `"replay"`.
 
 ## Transport
 
@@ -100,7 +100,7 @@ more (e.g. a pairing token) can be added later. Example QR:
 | `time` | string | ISO 8601 UTC |
 | `backend` | object | `name`, `version`, `emulator` (free text, for display/debug) |
 | `game` | object | which game and its rules, see below |
-| `status` | object | `state`: `"ok"`, `"no-game"`, `"unsupported"`, `"error"`; `message`: text or null |
+| `status` | object | `state`: `"ok"`, `"no-game"`, `"unsupported"`, `"error"`, `"replay"` (the game is replaying past scenes, e.g. FRLG's recap when a save is loaded: the party and PC in memory are not the real ones, so none is sent); `message`: text or null |
 | `party` | Mon[] | the player's party |
 | `opponent` | object | `lastBattle` (bool: data from a finished battle), `party`: Mon[] |
 | `battle` | Battle or null | null when not in battle |

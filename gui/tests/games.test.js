@@ -127,3 +127,31 @@ test("delete: asks in the row, then removes the game's kept data", async () => {
   assert.ok(!kv.has("last-frlgplus_aaaa0001"));
   assert.equal(kv.get("games").length, 1);
 });
+
+test("live, but the PC isn't readable yet (title screen): the boxes kept for the game show, no spinner", async () => {
+  // the example save (the fake backend's boxes belong to it) goes live: its boxes are fetched and kept
+  source.handlers.snapshot({ data: JSON.stringify({ ...rawSnap, seq: 20 }) });
+  await settle(2200); // (the games index is written at most every 2 s)
+  dom["games-btn"].listeners.click[0]();
+  rows().find((r) => text(r).includes(rawSnap.save.playerName)).children.find((c) => c.className === "game-open").listeners.click[0]();
+  await settle(50);
+  // then the title screen: same save, PC not readable
+  source.handlers.snapshot({ data: JSON.stringify({ ...rawSnap, seq: 21, boxes: null }) });
+  await settle(50);
+  dom.nav.children.find((b) => b.dataset.screen === "box").listeners.click[0]();
+  await settle(50);
+  assert.ok(!dom.box.className.includes("loading"), "not the spinner");
+  assert.ok(dom.box.children.length > 0, "the kept PC rows");
+});
+
+test("the game replays its recap (fake party/PC): the viewed game stays with its kept data, pill 'recap'", async () => {
+  source.handlers.snapshot({ data: JSON.stringify({ type: "snapshot", v: 2, seq: 30, backend: rawSnap.backend,
+    status: { state: "replay", message: null }, game: { code: "AGB-BPRE" } }) });
+  await settle(50);
+  assert.equal(dom.conn.textContent, "recap");
+  assert.equal(dom.status.hidden, true, "no notice: the kept data shows");
+  assert.ok(dom.box.children.length > 0 && !dom.box.className.includes("loading"), "the kept PC, not the fake one");
+  source.handlers.snapshot({ data: JSON.stringify({ ...rawSnap, seq: 31 }) });
+  await settle(50);
+  assert.equal(dom.conn.textContent, "live", "the recap ends: live again");
+});

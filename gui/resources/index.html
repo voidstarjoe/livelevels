@@ -92,36 +92,59 @@
     </div>
 
     <div id="screen-settings" class="screen" hidden>
-      <section>
-        <h2 data-i18n="settings.title">Settings</h2>
+      <section class="set-group">
+        <h2 data-i18n="settings.connection">Connection</h2>
+        <p id="info"></p>
         <form id="settings-form">
-          <label><span data-i18n="settings.animations">Animations</span>
-            <select id="animations">
-              <option value="best" data-i18n="settings.animBest">Best</option>
-              <option value="normal" data-i18n="settings.animNormal">Normal (lighter, for slower phones)</option>
-            </select></label>
-          <label class="app-only" hidden><span data-i18n="connect.address">PC address</span>
-            <input id="host" type="text" inputmode="url" autocomplete="off" autocapitalize="off"
-                   spellcheck="false" placeholder="192.168.1.20"></label>
+          <!-- the PC's address, the QR icon next to it fills it by scanning -->
+          <div class="app-only addr-row" hidden>
+            <label for="host" data-i18n="connect.address">PC address</label>
+            <div class="addr-field">
+              <input id="host" type="text" inputmode="url" autocomplete="off" autocapitalize="off"
+                     spellcheck="false" placeholder="192.168.1.20">
+              <button id="settings-scan" type="button" class="icon-btn" data-i18n-label="settings.scan" aria-label="Scan QR code">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><!-- QR: three finder squares + a few modules -->
+                  <g fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+                  </g>
+                  <g fill="currentColor">
+                    <rect x="5.5" y="5.5" width="2" height="2"/><rect x="16.5" y="5.5" width="2" height="2"/><rect x="5.5" y="16.5" width="2" height="2"/>
+                    <rect x="13" y="13" width="3" height="3"/><rect x="18" y="13" width="3" height="3"/><rect x="15.5" y="15.5" width="3" height="3"/>
+                    <rect x="13" y="18" width="3" height="3"/><rect x="18" y="18" width="3" height="3"/>
+                  </g>
+                </svg>
+              </button>
+            </div>
+          </div>
           <label><span data-i18n="settings.port">Backend port</span>
             <input id="port" type="number" min="1" max="65535" required></label>
-          <label><span data-i18n="settings.lang">Language</span>
-            <select id="lang"></select></label>
-          <label><span data-i18n="settings.drawerSide">Party list side</span>
-            <select id="drawer-side">
-              <option value="left" data-i18n="settings.left">Left</option>
-              <option value="right" data-i18n="settings.right">Right</option>
-            </select></label>
-          <label class="app-only check" hidden><input id="keep-awake" type="checkbox">
-            <span data-i18n="settings.keepAwake">Keep the screen on while connected</span></label>
           <p id="settings-error" class="notice" hidden></p>
           <button type="submit" data-i18n="settings.apply">Apply</button>
         </form>
-        <button id="settings-scan" type="button" class="app-only" hidden data-i18n="connect.scan">Scan the QR code</button>
       </section>
-      <section>
-        <h2 data-i18n="settings.about">Connection</h2>
-        <p id="info" class="muted"></p>
+      <section class="set-group">
+        <h2 data-i18n="settings.interface">Interface</h2>
+        <label><span data-i18n="settings.animations">Animations</span>
+          <select id="animations">
+            <option value="best" data-i18n="settings.animBest">Best</option>
+            <option value="normal" data-i18n="settings.animNormal">Normal (lighter, for slower phones)</option>
+          </select></label>
+        <label><span data-i18n="settings.lang">Language</span>
+          <select id="lang"></select></label>
+        <label><span data-i18n="settings.drawerSide">Party list side</span>
+          <select id="drawer-side">
+            <option value="left" data-i18n="settings.left">Left</option>
+            <option value="right" data-i18n="settings.right">Right</option>
+          </select></label>
+        <label class="app-only check" hidden><input id="keep-awake" type="checkbox" class="toggle" role="switch">
+          <span data-i18n="settings.keepAwake">Keep the screen on while connected</span></label>
+      </section>
+      <!-- version: the GUI's (gui/package.json, checked by a test); links: placeholders -->
+      <section class="set-group about">
+        <h2 data-i18n="settings.about">About</h2>
+        <p>ivev 0.1.0</p>
+        <p><a class="ext" href="https://github.com/example/ivev">github.com/example/ivev</a></p>
+        <p><span data-i18n="settings.beer">Buy me a beer on</span> <a class="ext" href="https://example.com/donate">example.com</a></p>
       </section>
     </div>
   </main>

@@ -83,7 +83,7 @@ test("a snapshot draws the page (after fetching the ROM's catalog once)", async 
   assert.equal(dom.hint.hidden, true, "the start hint must disappear");
   assert.equal(dom.party.hidden, false);
   assert.ok(dom.party.textContent.includes("PIDGEY") && dom.party.textContent.includes("Verdict"));
-  assert.ok(dom.info.textContent.includes("frlgplus"), "backend/version/updated: in Settings");
+  assert.ok(dom.info.textContent.startsWith("Currently using "), "backend name/version: in Settings");
   assert.equal(dom.game.textContent, snap.game.name, "ROM name under the connection chip");
   assert.equal(dom.rows.hidden, true, "no battle in the example");
   assert.equal(dom["screen-party"].className, "screen fill", "out of battle: the card fills the screen");

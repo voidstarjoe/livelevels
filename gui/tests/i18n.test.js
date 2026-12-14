@@ -60,3 +60,10 @@ test("color marks [[kind:text]] are well formed in every language", () => {
     }
   }
 });
+
+test("Settings → About shows the GUI's version (gui/package.json)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const html = await readFile(new URL("../resources/index.html", import.meta.url), "utf8");
+  const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  assert.ok(html.includes(`<p>ivev ${version}</p>`), `index.html About: ivev ${version}`);
+});

@@ -815,6 +815,8 @@ function renderPage() {
   const { t } = i18n;
   showConn();
   showTitle(); // (also after a language change)
+  // Settings → Connection: the backend answering now
+  $("info").textContent = live?.backend ? t("info.using", { name: live.backend.name ?? "?", version: live.backend.version ?? "" }) : t("info.none");
   renderGames();
   const snap = lastSnap;
   const ids = ["party", "rows", "battle", "box"];
@@ -840,9 +842,6 @@ function renderPage() {
   $("connect").hidden = true;
   $("loading").hidden = true;
   $("game").textContent = snap.game?.name ?? snap.game?.code ?? "";
-  $("info").textContent = t("info.backend", { name: snap.backend?.name ?? "?", version: snap.backend?.version ?? "",
-    game: snap.game?.name ?? snap.game?.code ?? "?", profile: snap.game?.profile ?? "-" })
-    + " · " + t("info.updated", { time: new Date(snap.time).toLocaleTimeString(), seq: snap.seq });
 
   const st = snap.status?.state;
   $("status").hidden = st === "ok";
@@ -1189,8 +1188,10 @@ async function main() {
   $("port").value = settings.port;
   $("drawer-side").value = settings.drawerSide;
   // phone app only: the PC's address, the QR scanner, keep the screen on
-  for (const e of document.querySelectorAll(".app-only")) e.hidden = !appMode || (e.id === "settings-scan" && !canScan());
-  $("host").value = settings.host;
+  for (const e of document.querySelectorAll(".app-only")) e.hidden = !appMode;
+  $("settings-scan").hidden = !canScan(); // (inside the app-only address row)
+  // outside the app the page picks the backend's host by itself: shown as is
+  $("host").value = appMode ? settings.host : new URL(backend()).hostname;
   $("keep-awake").checked = settings.keepAwake;
   $("connect-host").value = settings.host;
   $("connect-port").value = settings.port;
@@ -1230,6 +1231,23 @@ async function main() {
   });
   for (const lang of Object.keys(dicts)) $("lang").append(el("option", { value: lang }, lang));
   $("lang").value = i18n.lang;
+  // the language applies (and is saved) at once
+  $("lang").addEventListener("change", async () => {
+    settings = { ...settings, lang: $("lang").value };
+    await saveSettings(settings);
+    i18n = createI18n(dicts, settings.lang);
+    document.documentElement.lang = i18n.lang;
+    translatePage(document, i18n.t);
+    setupBoxTools();
+    render();
+  });
+  // Settings → About: links open in the system browser (Neutralino: os.open;
+  // the Android app hands other sites to the browser by itself)
+  for (const a of document.querySelectorAll?.("a.ext") ?? []) {
+    a.target = "_blank";
+    a.rel = "noopener";
+    if (inNeutralino()) a.addEventListener("click", (e) => { e.preventDefault(); Neutralino.os.open(a.href); });
+  }
   for (const b of $("nav").children) b.addEventListener?.("click", () => onNav(b.dataset.screen));
   $("rows").addEventListener?.("scroll", onRowsScroll, { passive: true });
   // Box screen: filters, sorting, the card overlay
@@ -1299,13 +1317,8 @@ async function main() {
       $("connect-host").value = host;
       $("connect-port").value = port;
     }
-    settings = { ...settings, host, port, lang: $("lang").value, drawerSide: $("drawer-side").value, animations: $("animations").value };
-    document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
+    settings = { ...settings, host, port };
     await saveSettings(settings);
-    i18n = createI18n(dicts, settings.lang);
-    document.documentElement.lang = i18n.lang;
-    translatePage(document, i18n.t);
-    setupBoxTools();
     start();
   });
   if (appMode) setupApp();

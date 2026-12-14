@@ -16,6 +16,7 @@
   "nativeAllowList": [
     "app.exit",
     "storage.*",
+    "os.open",
     "debug.log"
   ],
   "modes": {

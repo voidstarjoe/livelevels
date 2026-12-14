@@ -30,7 +30,7 @@ end
 function B.mon(battler)
   local bm = ctx.addr.battleMons + battler * BATTLE_MON_SIZE
   local m = { species = ctx.r16(bm), hp = ctx.r16(bm + 40), maxHP = ctx.r16(bm + 44),
-    stats = {}, stages = {} }
+    personality = ctx.r32(bm + 0x48), stats = {}, stages = {} }
   for i = 1, 5 do
     m.stats[i] = ctx.r16(bm + 2 * i)
     m.stages[i] = ctx.r8(bm + 24 + i) - 6 -- s8 statStages[8] at +24, 6 = neutral; [0] is HP (unused)

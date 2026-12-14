@@ -74,6 +74,7 @@ def main():
         b[24:32] = bytes(stages)
         struct.pack_into("<H", b, 40, hp)
         struct.pack_into("<H", b, 44, mon["stats"][0])
+        struct.pack_into("<I", b, 0x48, struct.unpack_from("<I", party, 0)[0])  # personality
         struct.pack_into("<I", b, 0x4C, status1)
         return bytes(b)
     # opponent: paralyzed (status1 bit 6)

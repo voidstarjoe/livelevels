@@ -239,6 +239,23 @@ do
 end
 
 ------------------------------------------------------------------------
+-- Battle start: gBattleMons still holds the last battle's Pokemon (same
+-- species, a rematch) → the battle is pending until it is the right one
+------------------------------------------------------------------------
+do
+  local foeMon = ctx.addr.battleMons + 0x58 -- battler 1
+  local real32 = emu.read32
+  local function battleOf() return D.decode(json.encode(dto.build({ backend = {}, gameCode = "AGB-BPRE", state = "ok" }))).battle end
+  emu.read32 = function(s, a) if a == foeMon + 0x48 then return real32(s, a) ~ 1 end return real32(s, a) end
+  local b = battleOf()
+  assert(b.pending == true and #b.active == 1 and b.active[1].side == "player", "stale opponent: pending, not on the field")
+  emu.read32 = real32
+  b = battleOf()
+  assert(b.pending == false and #b.active == 2, "right opponent: on the field")
+  print("OK: stale gBattleMons at the start of a battle")
+end
+
+------------------------------------------------------------------------
 -- Status decoding (STATUS1)
 ------------------------------------------------------------------------
 do

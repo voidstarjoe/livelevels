@@ -117,7 +117,11 @@ local function readBattle(partyRaw, enemyRaw)
     for slot, b in pairs(side[2]) do
       local m = side[3][slot]
       local bm = battle.mon(b)
-      if m and not m.invalid and bm.species == m.species then
+      -- the same Pokemon (personality, not just species): at the start of a
+      -- battle the field indexes are set a moment before gBattleMons, which
+      -- still holds the last battle's Pokemon (same species = a rematch);
+      -- the opponent's side then fails and the battle stays pending
+      if m and not m.invalid and bm.species == m.species and bm.personality == m.pid then
         local stages = stats5(bm.stages)
         stages.acc, stages.eva = bm.acc, bm.eva
         active[#active + 1] = { side = side[1], position = b, slot = slot,

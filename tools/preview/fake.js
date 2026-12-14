@@ -1,6 +1,6 @@
 // Preview: a fake backend (contract v2) for screenshots, from the dumped files.
 // Query: nobattle, trainer, down (backend unreachable), slowbox (the PC never
-// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>, drawer (open the party drawer), right (drawer on the right). games (seeds two more kept games, opens the Games page after the index is written).
+// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>, drawer (open the party drawer), right (drawer on the right). games (seeds two more kept games, opens the Games page after the index is written). hpdrop (a second snapshot 1.5 s later: less HP, a level up).
 (() => {
   const q = new URLSearchParams(location.search);
   const realFetch = window.fetch.bind(window);
@@ -34,7 +34,24 @@
       if (q.has("trainer") && snap.battle) snap.battle = { ...snap.battle, kind: "trainer",
         trainer: { id: 414, classId: 84, className: "LEADER", name: "BROCK" } };
       this.readyState = 1; this.onopen?.();
+      const hpIdx = Number(q.get("hpdrop")) || 0; // which party Pokemon (hpdrop=N)
+      if (q.has("hpdrop")) { // starts full (party and field)
+        snap.party[hpIdx].hp.current = snap.party[hpIdx].hp.max;
+        for (const a of snap.battle?.active ?? []) if (a.side === "player" && a.slot === snap.party[hpIdx].slot) a.hp.current = a.hp.max;
+      }
       this.h.snapshot?.({ data: JSON.stringify({ ...snap, seq: 1 }) });
+      // hpdrop: 1.5 s later the first party Pokemon loses most of its HP and gains a level and a half of EXP
+      if (q.has("hpdrop")) setTimeout(() => {
+        const s2 = structuredClone(snap), m = s2.party[hpIdx];
+        m.hp.current = Math.max(1, Math.round(m.hp.max * 0.15));
+        for (const a of s2.battle?.active ?? []) if (a.side === "player" && a.slot === m.slot) a.hp.current = m.hp.current;
+        const need = m.exp.nextLevel - m.exp.levelStart;
+        m.level += 1; m.exp.levelStart = m.exp.nextLevel; m.exp.nextLevel += need; m.exp.total = m.exp.levelStart + need / 2;
+        this.h.snapshot?.({ data: JSON.stringify({ ...s2, seq: 2 }) });
+      }, 1500);
+      // goto=N: at 1.7 s the party carousel jumps to card N (a swipe right after a change)
+      if (q.has("goto")) setTimeout(() => { const tr = document.querySelector("#party .carousel");
+        tr.scrollTo({ left: tr.clientWidth * Number(q.get("goto")), behavior: "instant" }); }, 1700);
       if (q.has("games")) setTimeout(() => document.getElementById("games-btn")?.click(), 2600);
       const scr = q.get("screen");
       if (scr) setTimeout(() => document.querySelector(`#nav [data-screen="${scr}"]`)?.click(), 100);

@@ -78,24 +78,33 @@ export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false } = {
 
 // A bar styled like the game's HP/EXP bars: colored label, track, fill, and
 // the numbers written inside the bar (white).
-function gameBar(kind, label, fraction, fillClass, text) {
-  return el("div", { class: `gbar ${kind}` }, el("span", { class: "gbar-label" }, label),
+// key + pos (optional): which Pokemon's bar and where it stands, so main.js
+// can animate the fill when the value changes (lib/bars.js)
+function gameBar(kind, label, fraction, fillClass, text, key = null, pos = null) {
+  return el("div", { class: `gbar ${kind}`, "data-key": key, "data-pos": key == null ? null : pos },
+    el("span", { class: "gbar-label" }, label),
     el("div", { class: "gbar-track" },
       el("div", { class: `gbar-fill ${fillClass}`, style: `width:${(fraction * 100).toFixed(2)}%` }),
       el("span", { class: "gbar-text" }, text)));
 }
 
+// which Pokemon a bar belongs to (its side + pid): the same key in every view
+// (card, battle tile), so a change animates wherever it shows; none in the PC
+const barKey = (mon, ctx) => (ctx.box || mon.pid == null ? null : `${ctx.own ? "o" : "f"}${mon.pid}`);
+
 // HP bar like the game's: 48 pixels, green/yellow/red; "cur/max" inside.
-export function hpBlock(hp) {
+export function hpBlock(hp, key = null) {
   const bar = hpBar(hp.current, hp.max);
-  return gameBar("hp", "HP", bar.pixels / HP_BAR_PIXELS, `hp-${bar.level}`, `${hp.current}/${hp.max}`);
+  const pos = bar.pixels / HP_BAR_PIXELS;
+  return gameBar("hp", "HP", pos, `hp-${bar.level}`, `${hp.current}/${hp.max}`, key, pos);
 }
 
 // EXP bar: progress within the level; "done/need" inside ("MAX" at the cap).
-export function expBlock(exp, t) {
+export function expBlock(exp, t, key = null, level = null) {
   const p = expProgress(exp);
-  return gameBar("exp", t("fact.exp"), p ? p.fraction : 1, "exp-fill",
-    p ? `${p.done}/${p.need}` : t("fact.expMax"));
+  const fraction = p ? p.fraction : 1;
+  return gameBar("exp", t("fact.exp"), fraction, "exp-fill",
+    p ? `${p.done}/${p.need}` : t("fact.expMax"), level == null ? null : key, (level ?? 0) + (p ? fraction : 0));
 }
 
 // Status badge like the game's (PSN, PAR, SLP, BRN, FRZ; FNT at 0 HP). Bad
@@ -177,8 +186,8 @@ function cardHeader(mon, ctx) {
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : null,
       el("div", { class: "nature" }, el("strong", {}, NATURES[mon.natureId]),
         eff ? [" ", el("span", { class: "nature-eff" }, `(+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`)] : null)),
-    hp && !mon.isEgg ? hpBlock(hp) : null,
-    ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t) : null,
+    hp && !mon.isEgg ? hpBlock(hp, barKey(mon, ctx)) : null,
+    ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null,
     !ctx.own && ctx.foeOf ? foeOfLine(ctx.foeOf, t) : null);
 }
 
@@ -358,7 +367,8 @@ export function battleTile(mon, ctx, onOpen) {
         eff ? [" ", el("span", { class: "nature-eff" }, `(+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`)] : null),
       verdict ? el("div", { class: "bt-iv", title: "IV" }, el("span", { class: tierClass(verdict) }, verdict)) : el("span"),
       sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(catalog.types[id]))) : null),
-    hp ? el("div", { class: "bt-bars" }, hpBlock(hp), ctx.own && mon.exp ? expBlock(mon.exp, t) : null) : null,
+    hp ? el("div", { class: "bt-bars" }, hpBlock(hp, barKey(mon, ctx)),
+      ctx.own && mon.exp ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null) : null,
     !ctx.own && ctx.foeOf ? foeOfLine(ctx.foeOf, t) : null),
     ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null),
     // the opponent's EV yield: a footer at the bottom of the tile

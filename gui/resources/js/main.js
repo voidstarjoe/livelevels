@@ -18,6 +18,7 @@ import { canScan, startScan } from "./scanner.js";
 import { createIconStore } from "./lib/icons.js";
 import { openStore } from "./lib/store.js";
 import { createData, gameKey } from "./lib/data.js";
+import { barAnimation } from "./lib/bars.js";
 
 const $ = (id) => document.getElementById(id);
 let i18n, settings, connection, lastSnap = null, connState = "connecting";
@@ -750,7 +751,61 @@ function onDragEnd(e) {
   else setPull(0, 1); // springs back (CSS transitions)
 }
 
+// HP/EXP bars moving to a new value (lib/bars.js). Every render replaces
+// the bars, so the state lives here: per bar key (side + pid) its position
+// and the move in progress ({ frames, duration, start }), which each new
+// bar element picks up where it is. Rules (user, 2026-12-14):
+// - a move starts only if, when the new value arrives, a bar of that
+//   Pokemon is on the screen (even partly: mid-swipe); one off the screen
+//   just takes the new value, so a card scrolled to or a screen opened
+//   shows it at once; a move once started goes on wherever its bars are;
+// - only bars drawn by this render count (a hidden view keeps old bars, e.g.
+//   the party cards during a battle: they would mix old and new values);
+// - nothing moves offline, with reduced motion, on the first live snapshot
+//   after (re)connecting, or on the first one of a game after something
+//   else (e.g. mGBA reset mid-battle: the title screen, then the saved HP)
+//   — like opening the card: the data may have changed meanwhile.
+let barState = new Map();
+let barsQuiet = false, barsQuietNext = false; // set by the connection (onState "open")
+const onScreen = (e) => {
+  const r = e.getBoundingClientRect?.();
+  return !!r && r.width > 0 && r.right > 0 && r.bottom > 0 && r.left < globalThis.innerWidth && r.top < globalThis.innerHeight;
+};
+function animateBars() {
+  const all = document.querySelectorAll?.(".gbar[data-key]");
+  if (!all) return;
+  const now = performance.now();
+  const moving = offlineAt == null && !barsQuiet && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const fresh = new Map(); // key -> the bars drawn by this render
+  for (const bar of all) {
+    if (bar.ivevSeen) continue; // drawn by an earlier render: not current
+    bar.ivevSeen = true;
+    const key = `${bar.getAttribute("data-key")}:${bar.classList.contains("hp") ? "hp" : "exp"}`;
+    if (!fresh.has(key)) fresh.set(key, []);
+    fresh.get(key).push(bar);
+  }
+  for (const [key, bars] of fresh) {
+    const pos = Number(bars[0].getAttribute("data-pos"));
+    const old = barState.get(key);
+    let anim = old?.anim && now - old.anim.start < old.anim.duration ? old.anim : null;
+    if (old && old.pos !== pos) {
+      const a = moving && bars.some(onScreen) ? barAnimation(key.endsWith(":hp") ? "hp" : "exp", old.pos, pos) : null;
+      anim = a ? { ...a, start: now } : null;
+    }
+    barState.set(key, { pos, anim });
+    if (!anim) continue;
+    for (const bar of bars) {
+      const fill = bar.querySelector?.(".gbar-fill");
+      if (fill?.animate) fill.animate(anim.frames, { duration: anim.duration, easing: "linear" }).currentTime = now - anim.start;
+    }
+  }
+}
+
 function render() {
+  renderPage();
+  animateBars();
+}
+function renderPage() {
   const { t } = i18n;
   showConn();
   showTitle(); // (also after a language change)
@@ -1013,6 +1068,11 @@ const liveKey = () => (connState === "open" ? liveKeyOf(live) : null);
 // A snapshot from the backend: kept (per game), and shown if it is the
 // viewed game's, or if no game is viewed (e.g. "no game running").
 function onSnapshot(snap) {
+  // bars don't move on the first snapshot after (re)connecting, nor on the
+  // first one of a game after anything else (a reset: title screen, no save
+  // loaded; another save or ROM): like opening the card
+  barsQuiet = barsQuietNext || liveKeyOf(snap) !== liveKeyOf(live);
+  barsQuietNext = false;
   live = snap;
   const key = liveKeyOf(snap);
   if (key) {
@@ -1089,7 +1149,7 @@ function openConnection() {
   if (appMode && !settings.host) { connState = "closed"; updateKeepAwake(); decideOffline(); render(); return; } // no PC yet
   connection = connect(settings.port, {
     base: backend(),
-    onState: (s) => { connState = s; updateKeepAwake(); render(); },
+    onState: (s) => { if (s === "open") barsQuietNext = true; connState = s; updateKeepAwake(); render(); },
     onSnapshot: (snap) => onSnapshot(snap),
   });
 }

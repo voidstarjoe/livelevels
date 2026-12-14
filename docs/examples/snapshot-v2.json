@@ -12,6 +12,7 @@
     "code": "AGB-BPRE",
     "romId": "964763c0",
     "profile": "frlgplus",
+    "family": "frlgplus",
     "name": "Pokemon FRLG+",
     "generation": 3,
     "language": "en",
@@ -145,7 +146,8 @@
   },
   "battle": null,
   "save": {
-    "id": "1a2b3c4d"
+    "id": "1a2b3c4d",
+    "playerName": "RED"
   },
   "boxes": {
     "current": 0,

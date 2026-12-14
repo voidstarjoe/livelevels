@@ -4,6 +4,9 @@
 -- save pointers are vanilla + 4.
 return {
   id = "frlgplus",
+  -- the game the saves belong to: stays the same across versions of the ROM
+  -- (a new FRLG+ release changes the romId, maybe the profile, not the family)
+  family = "frlgplus",
   name = "Pokemon FRLG+",
   gameCode = "AGB-BPRE",
   engine = "gen3",

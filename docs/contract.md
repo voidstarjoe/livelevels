@@ -18,11 +18,12 @@ Principles:
 - **Static and slow data apart, fetched once.** The ROM's data (catalog, icons) never changes
   for a ROM: the GUI fetches it once per `game.romId` and keeps it. The PC boxes change
   rarely: the snapshot lists one hash per box and the GUI fetches only the boxes whose hash
-  differs from the copy it keeps (`save.id` + box). The GUI can then also show the kept data
+  differs from the copy it keeps (`game.family` + `save.id` + box). The GUI can then also show the kept data
   while the backend is not running.
 
 v2 (2026-12-12) moved `catalog` and `box` out of the snapshot (`GET /catalog`, `GET /box/<n>`)
-and added `game.romId`, `save` and `boxes`.
+and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `game.family`,
+`save.playerName`.
 
 ## Transport
 
@@ -103,7 +104,7 @@ more (e.g. a pairing token) can be added later. Example QR:
 | `party` | Mon[] | the player's party |
 | `opponent` | object | `lastBattle` (bool: data from a finished battle), `party`: Mon[] |
 | `battle` | Battle or null | null when not in battle |
-| `save` | object or null | the save being played: `id` (the player's trainer ID, 8 hex digits: TID + SID). null before a game is started. Keys the GUI's copy of the boxes |
+| `save` | object or null | the save being played: `id`, `playerName`. null before a game is started. `id` is opaque to the GUI: chosen by the backend, unique within `game.family` (FRLG+: the player's trainer ID, 8 hex digits: TID + SID; games with 16-bit IDs and no SID would add the player's name). `game.family` + `save.id` identify a game for the GUI (its kept data: boxes, last snapshot) |
 | `boxes` | object or null | PC boxes: `current` (0-based: the box last opened in the PC), `hashes` (one string per box, so its length is the number of boxes: 14 in Gen 3; a hash changes when the box's Pokémon or name change). null if the PC data is not readable yet |
 
 When `status.state` is not `"ok"`, the other state fields may be empty or missing.
@@ -115,6 +116,7 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | `code` | cartridge game code, e.g. `AGB-BPRE` |
 | `romId` | identity of the ROM: its CRC32 as 8 hex digits (a hash with an `h` prefix if the emulator can't give it). Keys the catalog and the icons |
 | `profile` | backend profile that recognized the ROM, e.g. `frlgplus`, `firered-us-1.0`, `emerald-us` |
+| `family` | the game the saves belong to, e.g. `frlgplus`: the same across versions of a ROM (a new release changes `romId`, maybe `profile`, not `family`). With `save.id` it identifies a game |
 | `name` | display name |
 | `generation` | 3 |
 | `language` | language of the ROM texts (`en`, …) |

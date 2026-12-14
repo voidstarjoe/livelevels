@@ -6,6 +6,7 @@ local pokemon = require("ivev.gen3.pokemon")
 local rom = require("ivev.gen3.rom")
 local battle = require("ivev.gen3.battle")
 local storage = require("ivev.gen3.storage")
+local text = require("ivev.gen3.text")
 
 local dto = {}
 
@@ -132,14 +133,26 @@ local function readBattle(partyRaw, enemyRaw)
     trainer = s.kind == "trainer" and battle.trainer() or json.null }
 end
 
--- Identity of the save: the player's trainer ID (SaveBlock2 +0x0A, u32) as 8
--- hex digits; nil before a game is loaded or started.
-local function saveId()
+-- Identity of the save (docs/contract.md: opaque to the GUI, unique within
+-- game.family): the player's trainer ID (SaveBlock2 +0x0A, u32: TID + SID) as
+-- 8 hex digits; nil before a game is loaded or started. Also the player's
+-- name (SaveBlock2 +0, 7 characters + terminator).
+local function saveBlock2()
   local ptr = ctx.addr.saveBlock2Ptr and ctx.r32(ctx.addr.saveBlock2Ptr) or 0
   if ptr < 0x02000000 or ptr >= 0x02040000 then return nil end
+  return ptr
+end
+local function saveId()
+  local ptr = saveBlock2()
+  if not ptr then return nil end
   local tid = ctx.r16(ptr + 0x0A) | (ctx.r16(ptr + 0x0C) << 16) -- 2-aligned only
   if tid == 0 then return nil end
   return string.format("%08x", tid)
+end
+local function saveInfo()
+  local id = saveId()
+  if not id then return json.null end
+  return { id = id, playerName = text.decode(saveBlock2(), 8) }
 end
 
 -- The PC boxes in the snapshot: the current box and one hash per box (its
@@ -212,6 +225,7 @@ function dto.build(env)
     code = env.gameCode or p.gameCode,
     romId = ctx.romId(),
     profile = p.id,
+    family = p.family,
     name = p.name,
     generation = p.generation,
     language = p.language,
@@ -233,8 +247,7 @@ function dto.build(env)
   snap.party = party
   snap.opponent = { lastBattle = not battle.inBattle(), party = enemy }
   snap.battle = readBattle(partyRaw, enemyRaw)
-  local sid = saveId()
-  snap.save = sid and { id = sid } or json.null
+  snap.save = saveInfo()
   snap.boxes = boxSummary()
   return snap
 end

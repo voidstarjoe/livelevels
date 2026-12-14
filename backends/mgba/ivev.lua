@@ -184,6 +184,7 @@ else
   local ok, err = server.start(port, {
     lan = lan,
     log = warn,
+    trace = logs.net,
     onEvents = function(n, joined, why)
       if joined then log("GUI connected (" .. n .. " open)")
       else log("GUI disconnected: " .. tostring(why) .. (n > 0 and (" (" .. n .. " still open)") or "")) end

@@ -353,21 +353,23 @@ do
   server.publish('{"n":3}', 3)
   assert(sse.sent:find("id: 3", 1, true), "remaining client still served")
 
-  -- mGBA 0.10.5 reports transient trouble (an interrupted select, a stale
-  -- error code) as errors. An /events client reads nothing more after its
-  -- request: errors while reading never drop it (they dropped live browser
-  -- connections); sending: isolated failures keep it (the data is retried),
-  -- failures on 3 frames in a row drop it; output that doesn't move for
-  -- ~10 s (a dead peer: sends "would block" for ever) drops it
+  -- mGBA 0.10.5: a failed select() gives every socket an "error" event, and
+  -- a connection closed by the peer reads as a stale errno (not
+  -- "disconnected"). An /events client: "error" events never drop it (they
+  -- hit healthy connections); "received" + a failed read on 3 frames in a
+  -- row does (it's closed), 1-2 frames don't; sending: isolated failures
+  -- keep it (the data is retried), 3 frames in a row drop it; output that
+  -- doesn't move for ~10 s (a dead peer: sends "would block") drops it
   local flaky = connect("GET /events HTTP/1.1\r\n\r\n")
   local m = server.clientCount()
-  for _ = 1, 10 do
-    flaky.cbs.error(flaky, "unknown error")
-    flaky.receive = function() return nil, "temporary failure" end
-    flaky:fire("received")
-    server.tick()
+  flaky.receive = function() return nil, "temporary failure" end
+  for _ = 1, 60 do flaky.cbs.error(flaky, "unknown error"); server.tick() end
+  for _ = 1, 3 do
+    flaky:fire("received"); server.tick()
+    flaky:fire("received"); server.tick()
+    server.tick() -- a quiet frame
   end
-  assert(server.clientCount() == m and not flaky.closed, "read errors keep an /events client")
+  assert(server.clientCount() == m and not flaky.closed, "error events, short read hiccups: kept")
   local realSend = flaky.send
   flaky.send = function() return nil, "unknown error" end
   server.publish('{"n":4}', 4)
@@ -379,6 +381,14 @@ do
   server.publish('{"n":5}', 5)
   server.tick(); server.tick()
   assert(server.clientCount() == m - 1 and flaky.closed, "sends failing on 3 frames in a row drop it")
+  -- closed by the browser: the stale error on every frame
+  local closed = connect("GET /events HTTP/1.1\r\n\r\n")
+  closed.receive = function() return nil, "unknown error" end
+  closed:fire("received"); server.tick()
+  closed:fire("received"); server.tick()
+  assert(not closed.closed, "not before 3 frames")
+  closed:fire("received"); server.tick()
+  assert(closed.closed, "readable + read errors on 3 frames in a row: closed, dropped")
   -- a peer that's gone without closing: every send would block
   local ghost = connect("GET /events HTTP/1.1\r\n\r\n")
   ghost.send = function() return nil, "temporary failure" end
@@ -396,8 +406,32 @@ do
   for _ = 1, 3 do slow:fire("received"); server.tick() end
   assert(server.clientCount() == before - 1 and slow.closed, "a request that keeps failing is dropped")
 
+  -- mGBA 0.10.5's socket wrapper: close() + the destructor would close the
+  -- descriptor twice (killing whichever connection got its number): client
+  -- sockets are never closed by us, their callbacks go and the destructor
+  -- closes them (a collection runs within ~0.5 s)
+  local removedCb = {}
+  callbacks = { remove = function(_, id) removedCb[#removedCb + 1] = id end }
+  local wrapped = newSock()
+  wrapped._s, wrapped._callbacks, wrapped._onframecb = {}, { received = {} }, 77
+  pendingClients[#pendingClients + 1] = wrapped
+  listener:fire("received")
+  wrapped.inbox[1] = "GET /x HTTP/1.1\r\n\r\n"
+  wrapped:fire("received")
+  assert(wrapped.sent:find("^HTTP/1.1 200"), "answered")
+  assert(not wrapped.closed, "not closed by us")
+  assert(removedCb[1] == 77 and wrapped._onframecb == nil and next(wrapped._callbacks) == nil, "its callbacks removed")
+  local runs = server.gcRuns()
+  for _ = 1, 30 do server.tick() end
+  assert(server.gcRuns() == runs + 1, "a collection closes it")
+  for _ = 1, 30 do server.tick() end
+  assert(server.gcRuns() == runs + 1, "no collection when nothing waits for it")
+  callbacks = nil
+
+  local lst = listener
   server.stop()
   assert(sse.closed and not server.running(), "stop closes everything")
+  assert(lst.closed and IVEV_CLOSED_SOCKETS[#IVEV_CLOSED_SOCKETS] == lst, "the listener: closed and kept (no destructor)")
   socket = nil
   assert(not server.start(8642), "no socket API -> server not started")
   print("OK: SSE server")

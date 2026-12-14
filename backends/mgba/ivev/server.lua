@@ -15,7 +15,10 @@ local STALL_FRAMES = 600          -- ~10 s with output waiting and none of it se
 
 local S = { sock = nil, clients = {}, latest = nil, seq = 0, frames = 0, log = function() end, seenWhy = {},
   onEvents = function() end, -- onEvents(count, joined, why): number of /events clients changed (joined: one connected; else why it left)
-  handle = function() end }  -- handle(path) -> status, contentType, body (or nil: 404)
+  handle = function() end,   -- handle(path) -> status, contentType, body (or nil: 404)
+  trace = function() end,    -- trace(line): every connection event, for debugging (ivev-net.log)
+  nextId = 0 }
+local function tr(c, what) S.trace(("f%d #%d%s %s"):format(S.frames, c.id or 0, c.sse and " sse" or "", what)) end
 
 local CORS = "Access-Control-Allow-Origin: *\r\nCache-Control: no-cache\r\n"
 
@@ -25,13 +28,42 @@ local function eventClients()
   return n
 end
 
+-- mGBA 0.10.5 (src/script/socket.c): close() closes the file descriptor but
+-- doesn't mark it closed, and the socket's destructor (Lua garbage
+-- collection) calls close() again. By then the descriptor number has often
+-- been given to a newer connection, which dies at a random moment (the
+-- browser's /events stream after a refresh, the phone's). So a client socket
+-- is never closed by us: its callbacks are removed (what the wrapper's close()
+-- does on the Lua side) and the destructor closes it, once; a collection runs
+-- at most every GC_FRAMES while there are sockets waiting for it. Sockets
+-- that don't look like that wrapper (other mGBA versions, the tests' mocks)
+-- are closed as usual.
+local GC_FRAMES = 30
+local function release(sock)
+  if type(sock) == "table" and rawget(sock, "_s") ~= nil and type(rawget(sock, "_callbacks")) == "table" then
+    if sock._onframecb then callbacks:remove(sock._onframecb); sock._onframecb = nil end
+    sock._callbacks = {}
+    S.gcPending = true
+  else
+    pcall(function() sock:close() end)
+  end
+end
+-- the listening socket must close at once (a reloaded script binds the port
+-- again): closed, and kept for ever so its destructor never runs
+IVEV_CLOSED_SOCKETS = IVEV_CLOSED_SOCKETS or {}
+local function closeForGood(sock)
+  pcall(function() sock:close() end)
+  IVEV_CLOSED_SOCKETS[#IVEV_CLOSED_SOCKETS + 1] = sock
+end
+
 -- why: shown in the console when an /events client leaves
 local function drop(c, why)
   local found = false
   for i, x in ipairs(S.clients) do
     if x == c then table.remove(S.clients, i); found = true; break end
   end
-  pcall(function() c.sock:close() end)
+  if found then release(c.sock) end
+  if found then tr(c, "drop: " .. tostring(why or "done")) end
   if found and c.sse then S.onEvents(eventClients(), false, why or "closed") end
 end
 
@@ -42,29 +74,35 @@ end
 -- in the background: the phone's connection dropped every few seconds.
 -- So a client is dropped only when the trouble lasts STRIKES frames in a
 -- row; a dead connection keeps failing on every frame, a hiccup doesn't.
--- An /events client sends nothing after its request: errors while reading
--- from it are ignored (they dropped live browser connections, 2026-12-14);
--- it is dropped when it closes ("disconnected"), when sending to it fails
--- for STRIKES frames, or when its output stalls (STALL_FRAMES; the ping
--- makes sure there is output now and then).
+-- From mGBA 0.10.5's source (src/script/socket.c, engines/lua.c): each
+-- socket is polled with its own select(); when select() itself fails (e.g.
+-- interrupted) every socket polled then gets an "error" event, healthy ones
+-- too (a browser refresh dropped the phone's connection). And recv() of 0
+-- bytes (closed by the peer) reports the process's last errno, often left
+-- by another socket, instead of "disconnected".
+-- An /events client sends nothing after its request, so "received" (the
+-- socket is readable) means it was closed: it goes when reading fails on
+-- STRIKES frames in a row; its "error" events are ignored. Sending:
+-- STRIKES frames in a row (one failed send used to drop it at once). Output
+-- that doesn't move for STALL_FRAMES (a peer gone without closing): dropped.
 local STRIKES = 3
 local function note(why)
   if not S.seenWhy[why] then S.seenWhy[why] = true; S.log("GUI connection: " .. why .. " (ignored unless it lasts)") end
 end
-local function strike(c, why)
-  if c.strikeFrame == S.frames - 1 or c.strikeFrame == S.frames then
-    if c.strikeFrame ~= S.frames then c.strikes = c.strikes + 1 end
+-- kind: "send" or "read", counted apart; limit: frames in a row
+local function strike(c, why, kind, limit)
+  local k = c.strikes[kind]
+  if k.frame == S.frames - 1 or k.frame == S.frames then
+    if k.frame ~= S.frames then k.count = k.count + 1 end
   else
-    c.strikes = 1
+    k.count = 1
   end
-  c.strikeFrame = S.frames
+  k.frame = S.frames
+  tr(c, ("strike %s %d: %s"):format(kind, k.count, why))
   note(why)
-  if c.strikes >= STRIKES then drop(c, why) end
+  if k.count >= limit then drop(c, why) end
 end
--- trouble while reading: ignored for /events clients (see above)
-local function readTrouble(c, why)
-  if c.sse then note(why) else strike(c, why) end
-end
+local function readTrouble(c, why) strike(c, why, "read", STRIKES) end
 
 local function flush(c)
   while #c.out > 0 do
@@ -72,7 +110,8 @@ local function flush(c)
     if not n then
       -- would block: retry next frame; any other error: the data stays queued
       -- and is retried next frame too, the client goes if it keeps failing
-      if err ~= "temporary failure" then strike(c, "send: " .. tostring(err)) end
+      if err ~= "temporary failure" then strike(c, "send: " .. tostring(err), "send", STRIKES)
+      else tr(c, "send would block (" .. #c.out .. " bytes waiting)") end
       break
     end
     if n <= 0 then break end
@@ -141,6 +180,7 @@ local function onData(c)
   if #c.request > MAX_REQUEST then drop(c); return end
   if c.request:find("\r\n\r\n", 1, true) then
     c.routed = true
+    tr(c, "request: " .. (c.request:match("^[^\r\n]*") or "?"))
     route(c)
   end
 end
@@ -149,10 +189,16 @@ local function accept()
   local sock = S.sock:accept()
   if not sock then return end
   local c = { sock = sock, request = "", out = "", sse = false, routed = false, closeAfter = false,
-    strikes = 0, strikeFrame = -10, sentFrame = S.frames }
+    strikes = { read = { count = 0, frame = -10 }, send = { count = 0, frame = -10 } }, sentFrame = S.frames }
+  S.nextId = S.nextId + 1
+  c.id = S.nextId
   S.clients[#S.clients + 1] = c
+  tr(c, "accept (" .. #S.clients .. " clients)")
   sock:add("received", function() onData(c) end)
-  sock:add("error", function(_, err) readTrouble(c, "error: " .. tostring(err)) end)
+  sock:add("error", function(_, err)
+    local why = "error: " .. tostring(err)
+    if c.sse then tr(c, "ignored " .. why); note(why) else readTrouble(c, why) end -- see above: not about this socket
+  end)
 end
 
 -- Returns true, or nil plus an error message.
@@ -164,6 +210,7 @@ function server.start(port, opts)
   S.log = opts.log or S.log
   S.onEvents = opts.onEvents or S.onEvents
   S.handle = opts.handle or S.handle
+  S.trace = opts.trace or S.trace
   if not socket then return nil, "socket API not available" end
   local sock, err = socket.bind(opts.lan and "0.0.0.0" or "127.0.0.1", port)
   if not sock then return nil, err end
@@ -179,8 +226,9 @@ function server.stop()
   local quiet = S.onEvents
   S.onEvents = function() end -- no "disconnected" messages while shutting down
   for i = #S.clients, 1, -1 do drop(S.clients[i]) end
+  if S.gcPending then S.gcPending = false; collectgarbage("collect") end -- no more ticks to do it
   S.onEvents = quiet
-  if S.sock then pcall(function() S.sock:close() end) end
+  if S.sock then closeForGood(S.sock) end
   S.sock = nil
 end
 
@@ -206,9 +254,15 @@ function server.tick()
       if #c.out > 0 and S.frames - c.sentFrame > STALL_FRAMES then drop(c, "not reading (stalled)") end
     end
   end
+  if S.gcPending and S.frames - (S.gcFrame or -GC_FRAMES) >= GC_FRAMES then
+    S.gcPending, S.gcFrame = false, S.frames
+    collectgarbage("collect") -- released sockets: their destructors close them now
+    S.gcRuns = (S.gcRuns or 0) + 1
+  end
 end
 
 function server.clientCount() return #S.clients end
+function server.gcRuns() return S.gcRuns or 0 end
 function server.eventClientCount() return eventClients() end
 function server.running() return S.sock ~= nil end
 

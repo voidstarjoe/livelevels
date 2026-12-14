@@ -6,11 +6,14 @@
 --                   per session): the Pokemon + the catalog entries it needs
 --   ivev-trace.log  one JSON line per changed snapshot, capped (see what
 --                   happened *during* a battle)
+--   ivev-net.log    the GUI server's connections (accept, request, errors,
+--                   drops) with the frame number, capped: debugging mGBA's sockets
 local json = require("ivev.json")
 
 local logs = {}
 
 local TRACE_MAX = 2 * 1024 * 1024 -- bytes; the trace restarts when it gets bigger
+local NET_MAX = 1024 * 1024
 
 local L = { dir = nil, ok = false, seen = {}, traceSize = nil, warn = function() end }
 
@@ -84,6 +87,18 @@ function logs.snapshot(snap, text, dto)
       end
     end
   end
+end
+
+-- one line in ivev-net.log (restarted past NET_MAX)
+function logs.net(line)
+  if not L.ok then return end
+  if L.netSize == nil or L.netSize > NET_MAX then
+    writeFile("ivev-net.log", "w", "")
+    L.netSize = 0
+  end
+  line = os.date("%H:%M:%S ") .. line .. "\n"
+  L.netSize = L.netSize + #line
+  writeFile("ivev-net.log", "a", line)
 end
 
 return logs

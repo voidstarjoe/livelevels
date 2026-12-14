@@ -11,9 +11,10 @@ local server = {}
 local MAX_REQUEST = 8192          -- bytes of request headers we accept
 local MAX_PENDING = 1024 * 1024   -- outgoing bytes before a slow client is dropped
 local PING_FRAMES = 900           -- ~15 s at 60 fps
+local STALL_FRAMES = 600          -- ~10 s with output waiting and none of it sent: the client is gone
 
 local S = { sock = nil, clients = {}, latest = nil, seq = 0, frames = 0, log = function() end, seenWhy = {},
-  onEvents = function() end, -- onEvents(count, joined): number of /events clients changed (joined: one connected)
+  onEvents = function() end, -- onEvents(count, joined, why): number of /events clients changed (joined: one connected; else why it left)
   handle = function() end }  -- handle(path) -> status, contentType, body (or nil: 404)
 
 local CORS = "Access-Control-Allow-Origin: *\r\nCache-Control: no-cache\r\n"
@@ -24,13 +25,14 @@ local function eventClients()
   return n
 end
 
-local function drop(c)
+-- why: shown in the console when an /events client leaves
+local function drop(c, why)
   local found = false
   for i, x in ipairs(S.clients) do
     if x == c then table.remove(S.clients, i); found = true; break end
   end
   pcall(function() c.sock:close() end)
-  if found and c.sse then S.onEvents(eventClients(), false) end
+  if found and c.sse then S.onEvents(eventClients(), false, why or "closed") end
 end
 
 -- mGBA 0.10.5's socket wrapper reports some transient conditions as errors:
@@ -40,7 +42,15 @@ end
 -- in the background: the phone's connection dropped every few seconds.
 -- So a client is dropped only when the trouble lasts STRIKES frames in a
 -- row; a dead connection keeps failing on every frame, a hiccup doesn't.
+-- An /events client sends nothing after its request: errors while reading
+-- from it are ignored (they dropped live browser connections, 2026-12-14);
+-- it is dropped when it closes ("disconnected"), when sending to it fails
+-- for STRIKES frames, or when its output stalls (STALL_FRAMES; the ping
+-- makes sure there is output now and then).
 local STRIKES = 3
+local function note(why)
+  if not S.seenWhy[why] then S.seenWhy[why] = true; S.log("GUI connection: " .. why .. " (ignored unless it lasts)") end
+end
 local function strike(c, why)
   if c.strikeFrame == S.frames - 1 or c.strikeFrame == S.frames then
     if c.strikeFrame ~= S.frames then c.strikes = c.strikes + 1 end
@@ -48,27 +58,34 @@ local function strike(c, why)
     c.strikes = 1
   end
   c.strikeFrame = S.frames
-  if not S.seenWhy[why] then S.seenWhy[why] = true; S.log("GUI connection: " .. why .. " (ignored unless it lasts)") end
-  if c.strikes >= STRIKES then drop(c) end
+  note(why)
+  if c.strikes >= STRIKES then drop(c, why) end
+end
+-- trouble while reading: ignored for /events clients (see above)
+local function readTrouble(c, why)
+  if c.sse then note(why) else strike(c, why) end
 end
 
 local function flush(c)
   while #c.out > 0 do
     local n, err = c.sock:send(c.out)
     if not n then
-      if err == "temporary failure" then break end -- would block: retry next frame
-      drop(c)
-      return
+      -- would block: retry next frame; any other error: the data stays queued
+      -- and is retried next frame too, the client goes if it keeps failing
+      if err ~= "temporary failure" then strike(c, "send: " .. tostring(err)) end
+      break
     end
     if n <= 0 then break end
     c.out = c.out:sub(n + 1)
+    c.sentFrame = S.frames
   end
   if #c.out == 0 and c.closeAfter then drop(c) end
 end
 
 local function write(c, data)
+  if #c.out == 0 then c.sentFrame = S.frames end -- the stall clock starts now
   c.out = c.out .. data
-  if #c.out > MAX_PENDING then drop(c); return end
+  if #c.out > MAX_PENDING then drop(c, "too much output waiting"); return end
   flush(c)
 end
 
@@ -116,10 +133,9 @@ end
 local function onData(c)
   local data, err = c.sock:receive(4096)
   if not data then
-    if err == "disconnected" then drop(c) else strike(c, "receive: " .. tostring(err)) end
+    if err == "disconnected" then drop(c, "closed by the GUI") else readTrouble(c, "receive: " .. tostring(err)) end
     return
   end
-  c.strikes = 0
   if c.sse or c.routed then return end -- nothing more to read from these clients
   c.request = c.request .. data
   if #c.request > MAX_REQUEST then drop(c); return end
@@ -133,10 +149,10 @@ local function accept()
   local sock = S.sock:accept()
   if not sock then return end
   local c = { sock = sock, request = "", out = "", sse = false, routed = false, closeAfter = false,
-    strikes = 0, strikeFrame = -10 }
+    strikes = 0, strikeFrame = -10, sentFrame = S.frames }
   S.clients[#S.clients + 1] = c
   sock:add("received", function() onData(c) end)
-  sock:add("error", function(_, err) strike(c, "error: " .. tostring(err)) end)
+  sock:add("error", function(_, err) readTrouble(c, "error: " .. tostring(err)) end)
 end
 
 -- Returns true, or nil plus an error message.
@@ -181,8 +197,14 @@ function server.tick()
   S.frames = S.frames + 1
   local ping = S.frames % PING_FRAMES == 0
   for _, c in ipairs({ table.unpack(S.clients) }) do
-    if ping and c.sse then c.out = c.out .. ": ping\n\n" end
-    if #c.out > 0 then flush(c) end
+    if ping and c.sse then
+      if #c.out == 0 then c.sentFrame = S.frames end
+      c.out = c.out .. ": ping\n\n"
+    end
+    if #c.out > 0 then
+      flush(c)
+      if #c.out > 0 and S.frames - c.sentFrame > STALL_FRAMES then drop(c, "not reading (stalled)") end
+    end
   end
 end
 

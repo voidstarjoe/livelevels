@@ -95,7 +95,12 @@ assert(said("GUI connected (1 open)"), "connect message")
 assert(gui.sent:find('data: {"backend":', 1, true), "the GUI gets the current snapshot on connect")
 gui.inbox = {}
 gui:fire("received") -- EOF
-assert(said("GUI disconnected"), "disconnect message")
+assert(said("GUI disconnected: closed by the GUI"), "disconnect message, with the reason")
+do
+  local stamped = true
+  for _, m in ipairs(messages) do if not m:match("^%u+ %d%d:%d%d:%d%d ivev: ") then stamped = false end end
+  assert(stamped, "every console line starts with the time")
+end
 print("OK: GUI connect/disconnect messages")
 
 local function get(path)
@@ -180,7 +185,7 @@ emu.read32 = function(s, a) if a == slot2 then return real32(s, a) ~ 1 end retur
 messages = {}
 fire("frame", 90)
 local fails = 0
-for _, m in ipairs(messages) do if m:find("WARN ivev: 1 Pokemon failed the game's checksum (party slot 2)", 1, true) then fails = fails + 1 end end
+for _, m in ipairs(messages) do if m:find("ivev: 1 Pokemon failed the game's checksum (party slot 2)", 1, true) then fails = fails + 1 end end
 assert(fails == 1, "checksum failure reported once, got " .. fails)
 emu.read32 = function(s, a) -- every party slot unreadable: the addresses are wrong
   if a >= 0x02024204 and a < 0x02024204 + 600 then return real32(s, a) ~ 0x01010101 end

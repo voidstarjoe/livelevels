@@ -38,8 +38,10 @@ if IVEV_TEST then
     net = net, pair = pair }
 end
 
-local function log(msg) console:log("ivev: " .. msg) end
-local function warn(msg) console:warn("ivev: " .. msg) end
+-- every console line starts with the time (to match it with what the GUI did)
+local function stamp() return os.date("%H:%M:%S") .. " ivev: " end
+local function log(msg) console:log(stamp() .. msg) end
+local function warn(msg) console:warn(stamp() .. msg) end
 
 ------------------------------------------------------------------------
 -- Script folder and optional config (ivev-config.lua returns a table)
@@ -156,7 +158,7 @@ local function refresh()
     lastError = nil
   elseif tostring(err) ~= lastError then -- don't repeat the same error every refresh
     lastError = tostring(err)
-    console:error("ivev: " .. lastError)
+    console:error(stamp() .. lastError)
   end
 end
 
@@ -182,9 +184,9 @@ else
   local ok, err = server.start(port, {
     lan = lan,
     log = warn,
-    onEvents = function(n, joined)
+    onEvents = function(n, joined, why)
       if joined then log("GUI connected (" .. n .. " open)")
-      else log(n > 0 and ("GUI disconnected (" .. n .. " still open)") or "GUI disconnected") end
+      else log("GUI disconnected: " .. tostring(why) .. (n > 0 and (" (" .. n .. " still open)") or "")) end
     end,
     -- static data and boxes on request (docs/contract.md): /catalog, /box/<n>, /icon/<id>
     handle = function(path)

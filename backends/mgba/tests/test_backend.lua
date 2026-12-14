@@ -354,22 +354,47 @@ do
   assert(sse.sent:find("id: 3", 1, true), "remaining client still served")
 
   -- mGBA 0.10.5 reports transient trouble (an interrupted select, a stale
-  -- error code) as errors: isolated ones keep the client, the same trouble on
-  -- 3 frames in a row drops it (a dead connection fails every frame)
+  -- error code) as errors. An /events client reads nothing more after its
+  -- request: errors while reading never drop it (they dropped live browser
+  -- connections); sending: isolated failures keep it (the data is retried),
+  -- failures on 3 frames in a row drop it; output that doesn't move for
+  -- ~10 s (a dead peer: sends "would block" for ever) drops it
   local flaky = connect("GET /events HTTP/1.1\r\n\r\n")
   local m = server.clientCount()
-  flaky.cbs.error(flaky, "unknown error")
-  server.tick(); server.tick()
-  flaky.receive = function() return nil, "temporary failure" end
-  flaky:fire("received")
-  server.tick(); server.tick()
-  flaky.cbs.error(flaky, "unknown error")
-  assert(server.clientCount() == m and not flaky.closed, "isolated hiccups keep the client")
+  for _ = 1, 10 do
+    flaky.cbs.error(flaky, "unknown error")
+    flaky.receive = function() return nil, "temporary failure" end
+    flaky:fire("received")
+    server.tick()
+  end
+  assert(server.clientCount() == m and not flaky.closed, "read errors keep an /events client")
+  local realSend = flaky.send
+  flaky.send = function() return nil, "unknown error" end
   server.publish('{"n":4}', 4)
-  assert(flaky.sent:find("id: 4", 1, true), "and it still gets the snapshots")
+  server.tick()
+  flaky.send = realSend
+  server.tick()
+  assert(not flaky.closed and flaky.sent:find("id: 4", 1, true), "a failed send is retried: the snapshot arrives")
+  flaky.send = function() return nil, "unknown error" end
+  server.publish('{"n":5}', 5)
   server.tick(); server.tick()
-  for _ = 1, 3 do flaky.cbs.error(flaky, "unknown error"); server.tick() end
-  assert(server.clientCount() == m - 1 and flaky.closed, "lasting errors drop it")
+  assert(server.clientCount() == m - 1 and flaky.closed, "sends failing on 3 frames in a row drop it")
+  -- a peer that's gone without closing: every send would block
+  local ghost = connect("GET /events HTTP/1.1\r\n\r\n")
+  ghost.send = function() return nil, "temporary failure" end
+  server.publish('{"n":6}', 6)
+  for _ = 1, 590 do server.tick() end
+  assert(not ghost.closed, "not dropped before ~10 s")
+  for _ = 1, 20 do server.tick() end
+  assert(ghost.closed, "output stalled for ~10 s: dropped")
+  -- a plain request (not /events) with read errors on 3 frames in a row goes
+  local slow = newSock()
+  pendingClients[#pendingClients + 1] = slow
+  listener:fire("received")
+  slow.receive = function() return nil, "unknown error" end
+  local before = server.clientCount()
+  for _ = 1, 3 do slow:fire("received"); server.tick() end
+  assert(server.clientCount() == before - 1 and slow.closed, "a request that keeps failing is dropped")
 
   server.stop()
   assert(sse.closed and not server.running(), "stop closes everything")

@@ -17,7 +17,7 @@ function boxExampleMon() {
 const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
-  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side",
+  "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
   "connect", "connect-msg", "connect-checks", "connect-scan", "connect-form", "connect-host", "connect-port",
   "host", "keep-awake", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
@@ -371,6 +371,18 @@ test("Settings: the drawer's side applies and is saved at once", async () => {
   dom["drawer-side"].listeners.change[0]();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(JSON.parse(store["ivev.settings"]).drawerSide, "left");
+});
+
+test("Settings: animations best (default) / normal apply and are saved at once", async () => {
+  assert.equal(dom.animations.value, "best", "default: best");
+  dom.animations.value = "normal";
+  dom.animations.listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(JSON.parse(store["ivev.settings"]).animations, "normal");
+  dom.animations.value = "best";
+  dom.animations.listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(JSON.parse(store["ivev.settings"]).animations, "best");
 });
 
 test("party drawer: the tab opens a column of the party's icons; a tap scrolls the cards there and keeps it open", () => {

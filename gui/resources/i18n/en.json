@@ -167,5 +167,8 @@
   "scan.aim": "Aim at the QR code on the PC screen.",
   "scan.cancel": "Cancel",
   "scan.notOurs": "This QR code is not an ivev pairing code.",
-  "scan.noCamera": "Cannot open the camera: {message}"
+  "scan.noCamera": "Cannot open the camera: {message}",
+  "settings.animations": "Animations",
+  "settings.animBest": "Best",
+  "settings.animNormal": "Normal (lighter, for slower phones)"
 }

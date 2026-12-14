@@ -1013,6 +1013,15 @@ async function main() {
     await saveSettings(settings);
   });
   document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
+  // animations: best (default) or normal (lighter: html.anim-normal in styles.css); at once, like the drawer's side
+  const applyAnimations = () => document.documentElement.classList?.toggle("anim-normal", settings.animations === "normal");
+  $("animations").value = settings.animations;
+  applyAnimations();
+  $("animations").addEventListener("change", async () => {
+    settings = { ...settings, animations: $("animations").value };
+    applyAnimations();
+    await saveSettings(settings);
+  });
   document.addEventListener?.("pointerdown", closeDrawersOutside);
   // the drawer's side applies (and is saved) at once, no need for Apply
   $("drawer-side").addEventListener("change", async () => {
@@ -1090,7 +1099,7 @@ async function main() {
       $("connect-host").value = host;
       $("connect-port").value = port;
     }
-    settings = { ...settings, host, port, lang: $("lang").value, drawerSide: $("drawer-side").value };
+    settings = { ...settings, host, port, lang: $("lang").value, drawerSide: $("drawer-side").value, animations: $("animations").value };
     document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
     await saveSettings(settings);
     i18n = createI18n(dicts, settings.lang);

@@ -140,5 +140,8 @@
   "scan.aim": "Inquadra il QR code sullo schermo del PC.",
   "scan.cancel": "Annulla",
   "scan.notOurs": "Questo QR code non è un codice di collegamento ivev.",
-  "scan.noCamera": "Non riesco ad aprire la fotocamera: {message}"
+  "scan.noCamera": "Non riesco ad aprire la fotocamera: {message}",
+  "settings.animations": "Animazioni",
+  "settings.animBest": "Migliori",
+  "settings.animNormal": "Normali (più leggere, per telefoni lenti)"
 }

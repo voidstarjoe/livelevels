@@ -6,7 +6,8 @@ const KEY = "settings";
 // drawerSide: the Party screen's drawer (list of icons) on the "left" or "right" edge.
 // host: the PC running the backend (phone app only: elsewhere the page knows it).
 // keepAwake: phone app, keep the screen on while connected (in the foreground only).
-export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left", host: "", keepAwake: true };
+// animations: "best" (smooth, heavier) or "normal" (lighter, for slower phones; styles.css)
+export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left", host: "", keepAwake: true, animations: "best" };
 
 // True inside the Neutralino app. neutralino.js also loads in a normal browser
 // (`mise run gui-web`), but only the app injects the NL_* globals.

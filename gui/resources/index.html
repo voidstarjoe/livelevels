@@ -82,6 +82,11 @@
       <section>
         <h2 data-i18n="settings.title">Settings</h2>
         <form id="settings-form">
+          <label><span data-i18n="settings.animations">Animations</span>
+            <select id="animations">
+              <option value="best" data-i18n="settings.animBest">Best</option>
+              <option value="normal" data-i18n="settings.animNormal">Normal (lighter, for slower phones)</option>
+            </select></label>
           <label class="app-only" hidden><span data-i18n="connect.address">PC address</span>
             <input id="host" type="text" inputmode="url" autocomplete="off" autocapitalize="off"
                    spellcheck="false" placeholder="192.168.1.20"></label>

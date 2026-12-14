@@ -10,7 +10,7 @@
 export function createData({ store, fetchJson, base, onChange = () => {}, now = () => Date.now(), saveDelayMs = 2000 }) {
   const catalogs = new Map(), catalogLoads = new Map();
   const boxes = new Map(), boxBusy = new Set();
-  let lastTimer = null, lastPending = null;
+  let lastTimer = null, lastPending = null, knownBoxes = null;
 
   async function catalog(romId) {
     if (catalogs.has(romId)) return catalogs.get(romId);
@@ -65,10 +65,18 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
     catalogNow: (romId) => catalogs.get(romId) ?? null,
     syncBoxes,
     loadBoxes,
+    // true once the store has been read for every box of the save (loadBoxes)
+    boxesLoaded: (saveId, count) => Array.from({ length: count }, (_, n) => `box-${saveId}-${n}`).every((k) => boxes.has(k)),
     // the boxes of a save as cached (null = not fetched yet)
     boxesNow: (saveId, count) => Array.from({ length: count }, (_, n) => boxes.get(`box-${saveId}-${n}`) ?? null),
-    // the latest snapshot, written at most every saveDelayMs
+    // the latest snapshot, written at most every saveDelayMs. A snapshot
+    // without boxes (the PC isn't readable for a moment, e.g. on a reset)
+    // keeps the boxes of the previous one of the same save: offline, the Box
+    // screen finds the cached boxes through them.
     saveLast(snap) {
+      const saveId = snap.save?.id;
+      if (snap.boxes) knownBoxes = { saveId, boxes: snap.boxes };
+      else if (saveId && knownBoxes?.saveId === saveId) snap = { ...snap, boxes: knownBoxes.boxes };
       lastPending = snap;
       if (lastTimer) return;
       lastTimer = setTimeout(() => {
@@ -77,6 +85,10 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
       }, saveDelayMs);
       lastTimer.unref?.(); // (Node tests: don't keep the process alive)
     },
-    loadLast: () => store.get("last"),
+    async loadLast() {
+      const last = await store.get("last");
+      if (last?.snap?.boxes && !knownBoxes) knownBoxes = { saveId: last.snap.save?.id, boxes: last.snap.boxes };
+      return last;
+    },
   };
 }

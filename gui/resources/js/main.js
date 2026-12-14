@@ -318,7 +318,8 @@ function renderBox(snap) {
   const { t } = i18n;
   const hashes = snap.boxes?.hashes ?? [];
   const key = JSON.stringify([snap.save?.id, hashes, boxView.filters, boxView.sort, boxView.reverse, i18n.lang, iconLoads,
-    data.boxesNow(snap.save?.id, hashes.length).map((b) => b?.hash ?? null)]);
+    data.boxesNow(snap.save?.id, hashes.length).map((b) => b?.hash ?? null),
+    offlineAt != null, data.boxesLoaded(snap.save?.id, hashes.length)]);
   boxView.snap = snap;
   if (key === boxView.key) return;
   boxView.key = key;
@@ -329,9 +330,13 @@ function renderBox(snap) {
   renderActiveFilters();
   const iconOf = (id) => (snap.game?.romId ? icons.get(snap.game.romId, id) : null);
   const rowIcon = (id) => (snap.game?.romId ? icons.get(snap.game.romId, id, true) : null); // drawn part centered
-  const loading = !boxes.some(Boolean); // the boxes are still being fetched
+  // no box yet: being fetched, or (offline) none kept on this device
+  const none = !boxes.some(Boolean);
+  const missing = none && offlineAt != null && (!snap.boxes || data.boxesLoaded(snap.save?.id, hashes.length));
+  const loading = none && !missing;
   $("box").className = "box-list" + (loading ? " loading" : "");
   $("box").replaceChildren(...(loading ? [spinner(t("loading"))]
+    : missing ? [el("p", { class: "muted" }, t("box.offlineNone"))]
     : shown.length ? shown.map((e, i) => boxRow(e, { snap, icons: rowIcon }, () => openBoxCard(i)))
       : [el("p", { class: "muted" }, t(all.length ? "box.noMatch" : "box.empty"))]));
   $("box").hidden = false;

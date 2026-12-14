@@ -128,6 +128,7 @@
   "box.colIv": "IV",
   "box.colBox": "Box",
   "box.empty": "The PC is empty.",
+  "box.offlineNone": "The PC boxes were not kept on this device. Connect to the game once to see them offline too.",
   "box.noMatch": "No Pokémon matches the filters.",
   "box.removeFilter": "Remove filter",
   "loading": "Loading…",

@@ -71,3 +71,33 @@ test("the latest snapshot is kept for offline use, written at most every few sec
   await new Promise((r) => setTimeout(r, 30));
   assert.deepEqual(await data.loadLast(), { snap: { seq: 2 }, savedAt: 123 }, "the newest one");
 });
+
+test("a snapshot without boxes keeps the boxes of the previous one of the same save", async () => {
+  const store = memoryStore();
+  const mk = () => createData({ store, fetchJson: async () => ({}), base: () => "x", saveDelayMs: 1, now: () => 1 });
+  const wait = () => new Promise((r) => setTimeout(r, 10));
+  const data = mk();
+  data.saveLast({ seq: 1, ...snapOf(hashes) });
+  data.saveLast({ seq: 2, save: { id: "aaaa0001" }, boxes: null }); // e.g. a reset: the PC isn't readable
+  await wait();
+  assert.deepEqual((await data.loadLast()).snap, { seq: 2, ...snapOf(hashes) }, "the boxes are kept");
+  data.saveLast({ seq: 3, save: { id: "bbbb0002" }, boxes: null });
+  await wait();
+  assert.equal((await data.loadLast()).snap.boxes, null, "another save: not the first one's boxes");
+  // the next launch learns the boxes from the stored snapshot
+  data.saveLast({ seq: 4, ...snapOf(hashes) });
+  await wait();
+  const again = mk();
+  await again.loadLast();
+  again.saveLast({ seq: 5, save: { id: "aaaa0001" }, boxes: null });
+  await wait();
+  assert.deepEqual((await again.loadLast()).snap.boxes, snapOf(hashes).boxes);
+});
+
+test("boxesLoaded: true once the store was read for every box, even if none is there", async () => {
+  const data = createData({ store: memoryStore(), fetchJson: async () => ({}), base: () => "x" });
+  assert.equal(data.boxesLoaded("aaaa0001", 14), false);
+  await data.loadBoxes("aaaa0001", 14);
+  assert.equal(data.boxesLoaded("aaaa0001", 14), true);
+  assert.equal(data.boxesNow("aaaa0001", 14).filter(Boolean).length, 0);
+});

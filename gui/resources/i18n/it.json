@@ -101,6 +101,7 @@
   "box.colIv": "IV",
   "box.colBox": "Box",
   "box.empty": "Il PC è vuoto.",
+  "box.offlineNone": "I box del PC non sono salvati su questo dispositivo. Collegati al gioco una volta per vederli anche offline.",
   "box.noMatch": "Nessun Pokémon corrisponde ai filtri.",
   "box.removeFilter": "Togli il filtro",
   "loading": "Caricamento…",

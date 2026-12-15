@@ -1,6 +1,6 @@
 // Preview: a fake backend (contract v2) for screenshots, from the dumped files.
 // Query: nobattle, trainer, down (backend unreachable), slowbox (the PC never
-// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>, drawer (open the party drawer), right (drawer on the right). games (seeds two more kept games, opens the Games page after the index is written). hpdrop (a second snapshot 1.5 s later: less HP, a level up).
+// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>, drawer (open the party drawer), right (drawer on the right). games (seeds two more kept games, opens the Games page after the index is written; del=<n> then taps a bin). hpdrop (a second snapshot 1.5 s later: less HP, a level up).
 // app: as the Android app (a fake Capacitor; with a fresh profile no PC is set,
 // so the "Connect to the PC" panel shows). items, double: see below. hang: the
 // backend never answers nor fails; with press, Connect is pressed after the
@@ -78,6 +78,8 @@
       if (q.has("goto")) setTimeout(() => { const tr = document.querySelector("#party .carousel");
         tr.scrollTo({ left: tr.clientWidth * Number(q.get("goto")), behavior: "instant" }); }, 1700);
       if (q.has("games")) setTimeout(() => document.getElementById("games-btn")?.click(), 2600);
+      // del=<n> (with games): the bin of the n-th row with one (0-based) is tapped: the confirmation
+      if (q.has("del")) setTimeout(() => document.querySelectorAll("#games .game-delete")[Number(q.get("del")) || 0]?.click(), 2800);
       const scr = q.get("screen");
       if (scr) setTimeout(() => (scr === "games" ? document.getElementById("games-btn") : document.querySelector(`#nav [data-screen="${scr}"]`))?.click(), 100);
       if (q.has("drawer")) setTimeout(() => document.querySelector(".drawer:not([hidden]) .drawer-tab")?.click(), 500);

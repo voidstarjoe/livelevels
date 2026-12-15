@@ -187,7 +187,7 @@
   "games.open": "Games",
   "games.seen": "Last seen {when}",
   "games.delete": "Delete",
-  "games.deleteAsk": "Delete the data kept for {name}'s game?",
+  "games.deleteAsk": "Delete the data kept on this device for this game?",
   "games.cancel": "Cancel",
   "games.empty": "Every game you play with a connected backend shows up here.",
   "view.games": "Games",

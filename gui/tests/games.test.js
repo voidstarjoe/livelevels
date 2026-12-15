@@ -118,10 +118,12 @@ test("delete: asks in the row, then removes the game's kept data", async () => {
   const ash = () => rows().find((r) => text(r).includes("ASH"));
   ash().children.find((c) => c.className?.includes("game-delete")).listeners.click[0]();
   assert.ok(ash().className.includes("confirm"));
-  ash().children.find((c) => text(c) === "Cancel").listeners.click[0]();
+  const buttons = () => ash().children[1].children[1].children; // details, then question + [Cancel, Delete]
+  assert.ok(text(ash()).includes("ASH"), "the details stay");
+  buttons().find((c) => text(c) === "Cancel").listeners.click[0]();
   assert.ok(!ash().className.includes("confirm"), "cancel: back to the row");
   ash().children.find((c) => c.className?.includes("game-delete")).listeners.click[0]();
-  ash().children.find((c) => c.className === "danger").listeners.click[0]();
+  buttons().find((c) => c.className === "danger").listeners.click[0]();
   await settle(50);
   assert.equal(ash(), undefined);
   assert.ok(!kv.has("last-frlgplus_aaaa0001"));

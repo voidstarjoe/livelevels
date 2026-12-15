@@ -66,9 +66,12 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 .game-delete { background: none; border: 0; color: var(--muted); padding: 0.1rem; cursor: pointer; display: grid; }
 .game-delete svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; }
-.game-row.confirm { align-items: center; gap: 0.5rem; padding: 0.6rem 0.7rem; flex-wrap: wrap; }
-.game-ask { flex: 1 1 12rem; }
-.game-row.confirm button { font: inherit; padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid var(--border);
+.game-row.confirm { flex-direction: column; align-items: stretch; border-color: var(--bad); }
+.game-info { display: grid; gap: 0.2rem; padding: 0.6rem 0.7rem 0; }
+.game-confirm { padding: 0.7rem 0.7rem 0.7rem; display: grid; gap: 0.6rem; }
+.game-ask { margin: 0; }
+.game-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.game-row.confirm button { font: inherit; padding: 0.4rem 0.9rem; border-radius: 6px; border: 1px solid var(--border);
   background: var(--bg); color: inherit; cursor: pointer; }
 .game-row.confirm button.danger { background: var(--bad); border-color: var(--bad); }
 

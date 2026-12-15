@@ -1035,22 +1035,26 @@ function renderGames() {
   const when = (ms) => new Date(ms).toLocaleString(i18n.lang, { dateStyle: "medium", timeStyle: "short" });
   const row = (g) => {
     const isLive = g.key === lk;
-    if (gameToDelete === g.key) {
-      return el("div", { class: "game-row confirm" },
-        el("span", { class: "game-ask" }, t("games.deleteAsk", { name: g.playerName ?? "?" })),
-        button(t("games.delete"), "danger", async () => {
-          gameToDelete = null;
-          await data.deleteGame(g.key);
-          if (viewKey === g.key) { viewKey = null; stored = null; pickView(); }
-          render();
-        }),
-        button(t("games.cancel"), "", () => { gameToDelete = null; render(); }));
-    }
-    const open = el("button", { type: "button", class: "game-open" },
+    const info = (tag, attrs) => el(tag, attrs,
       el("span", { class: "game-name" }, g.name),
       el("span", { class: "game-player" }, el("span", {}, g.playerName ?? "?"),
         g.trainerId != null ? el("span", { class: "game-id" }, String(g.trainerId).padStart(5, "0")) : null),
       el("span", { class: "game-seen" }, t("games.seen", { when: when(g.seenAt) }))); // (live too: always there)
+    // delete: the row keeps the game's details, the question and its buttons under them
+    if (gameToDelete === g.key) {
+      return el("div", { class: "game-row confirm" }, info("div", { class: "game-info" }),
+        el("div", { class: "game-confirm" },
+          el("p", { class: "game-ask" }, t("games.deleteAsk")),
+          el("div", { class: "game-actions" },
+            button(t("games.cancel"), "", () => { gameToDelete = null; render(); }),
+            button(t("games.delete"), "danger", async () => {
+              gameToDelete = null;
+              await data.deleteGame(g.key);
+              if (viewKey === g.key) { viewKey = null; stored = null; pickView(); }
+              render();
+            }))));
+    }
+    const open = info("button", { type: "button", class: "game-open" });
     open.addEventListener("click", () => openGame(g.key));
     // top right: the live pill (as in the top bar), else the bin
     let corner;

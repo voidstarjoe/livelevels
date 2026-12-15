@@ -162,7 +162,7 @@
   "games.open": "Partite",
   "games.seen": "Vista l'ultima volta {when}",
   "games.delete": "Elimina",
-  "games.deleteAsk": "Eliminare i dati salvati della partita di {name}?",
+  "games.deleteAsk": "Eliminare i dati di questa partita salvati su questo dispositivo?",
   "games.cancel": "Annulla",
   "games.empty": "Ogni partita che giochi con un backend collegato compare qui.",
   "view.games": "Partite",

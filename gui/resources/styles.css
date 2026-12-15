@@ -306,7 +306,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 #battle .bcard > .viz.stages-only { flex: 1 0 auto; container-type: normal; }
 #battle .bcard .viz.battle .radar-wrap { flex: 0 1 50%; max-width: 240px; min-width: 0; }
 #battle .bcard .viz .radar { width: auto; max-width: 100%; height: min(244px, 100cqh); }
-#battle .bcard > .facts { margin: 0.4rem 0 0; grid-template-columns: max-content max-content; justify-content: end; }
+#battle .bcard > .bt-yield { margin-top: 0.4rem; font-size: 0.9rem; }
 .iv-fallback { display: none; }
 .card.no-radar .iv-fallback { display: grid; justify-items: center; flex: 0 1 50%; font-size: 0.85rem; }
 .card.no-radar .iv-fallback .tier { font-size: 2rem; line-height: 1.1; }
@@ -332,7 +332,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .btile .gbar { margin-top: 0; }
 .bt-bars { display: grid; gap: 0.3rem; }
 .btile .held-item { grid-column: auto; margin-top: 0; }
-.bt-yield { margin-top: 0.5rem; font-size: 0.8rem; text-align: center; }
+.bt-yield { margin-top: 0.5rem; font-size: 0.8rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.8rem; }
+.bt-yield > span { display: grid; }
+.bt-yield > .bt-ev { text-align: right; }
+.bt-label { font-size: 0.75em; line-height: 1.2; }
 .btile .stages { flex: none; max-width: none; gap: 0.15rem; font-size: clamp(0.66rem, 4.2cqi, 0.8rem); }
 .btile .stage-row { grid-template-columns: 2.6em 1fr 2.6em; gap: 0.3rem; }
 @container (min-width: 21rem) { .btile .stages { font-size: 0.75rem; } }

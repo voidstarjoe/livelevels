@@ -338,8 +338,8 @@ export function battleCard(mon, ctx, onOpen) {
     el("span", { class: tierClass(verdict) }, verdict)) : null;
   const stages = ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
   const viz = el("div", { class: "viz" + (stages ? " battle" : "") }, radar, fallback, stages);
-  const facts = !ctx.own && sp ? el("dl", { class: "facts" }, el("dt", {}, t("fact.yield")), el("dd", {}, evYieldText(sp.evYield, t),
-    ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted" }, ` (${t("fact.yieldPokerus")})`) : null)) : null;
+  // the footer: the ability's name (its description is on the full card), the opponent's EV yield
+  const facts = tileFooter(mon, sp, ctx);
   const firstType = !mon.isEgg && sp ? catalog.types[sp.types[0]] : null;
   const hpNow = ctx.battle?.hp ?? mon.hp;
   const b = el("button", { type: "button", class: "card bcard" + (firstType ? ` type-${typeSlug(firstType)}` : "")
@@ -385,11 +385,22 @@ export function battleTile(mon, ctx, onOpen) {
     itemLine(mon, snap, t)),
     ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null),
     // the opponent's EV yield: a footer at the bottom of the tile
-    !ctx.own && sp ? el("div", { class: "bt-yield" }, el("span", { class: "muted" }, t("battle.yield") + " "),
-      evYieldText(sp.evYield, t),
-      ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted", title: t("fact.yieldPokerus") }, " (×2)") : null) : null);
+    tileFooter(mon, sp, ctx));
   b.addEventListener("click", () => onOpen?.());
   return b;
+}
+
+// The footer of a Battle screen card or tile: the ability on the left, the
+// opponent's EV yield on the right, each with a small label above its value
+function tileFooter(mon, sp, ctx) {
+  const { snap, t } = ctx;
+  const ability = mon.isEgg ? null : abilityOf(snap.catalog, mon);
+  const block = (cls, label, value) => el("span", { class: cls }, el("span", { class: "bt-label muted" }, label), el("span", {}, value));
+  const yieldEl = !ctx.own && sp ? block("bt-ev", t("battle.yield"), [evYieldText(sp.evYield, t),
+    ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted", title: t("fact.yieldPokerus") }, " (×2)") : null]) : null;
+  if (!ability && !yieldEl) return null;
+  return el("div", { class: "bt-yield" },
+    ability ? block("bt-ability", t("fact.ability"), el("strong", {}, ability.name)) : el("span"), yieldEl);
 }
 
 // The one loading indicator of the app (every wait for data uses it): a

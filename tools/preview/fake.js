@@ -36,6 +36,9 @@
       if (q.has("pending") && snap.battle) snap.battle = { ...snap.battle, pending: true, active: [] };
       if (q.has("trainer") && snap.battle) snap.battle = { ...snap.battle, kind: "trainer",
         trainer: { id: 414, classId: 84, className: "LEADER", name: "BROCK" } };
+      // a double battle: each Pokemon on the field also at position + 2 (the next party slot)
+      if (q.has("double") && snap.battle) snap.battle = { ...snap.battle, double: true,
+        active: [...snap.battle.active, ...snap.battle.active.map((a) => ({ ...a, position: a.position + 2, slot: a.slot + 1 }))] };
       this.readyState = 1; this.onopen?.();
       const hpIdx = Number(q.get("hpdrop")) || 0; // which party Pokemon (hpdrop=N)
       if (q.has("hpdrop")) { // starts full (party and field)

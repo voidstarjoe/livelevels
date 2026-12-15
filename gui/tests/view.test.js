@@ -421,15 +421,20 @@ test("Battle screen tile: the essentials, a button that opens the card", () => {
   }
   assert.ok(own.findAll((e) => e.className === "stages").length === 1, "stage chart");
   assert.ok(own.findAll((e) => e.className.startsWith("gbar ")).length === 2, "HP and EXP bars");
-  assert.ok(!text.includes("EV yield"), "no EV yield on your own");
+  assert.ok(!text.includes("EV "), "no EV yield on your own");
+  const ownFoot = own.children.at(-1);
+  assert.equal(ownFoot.className, "bt-yield", "your own: the footer with the ability");
+  assert.deepEqual(ownFoot.children.map((c) => c.className), ["bt-ability"], "its name only");
   assert.ok(own.className.includes("fainted"));
   own.listeners.click[0]();
   assert.equal(opened, 1);
   // the opponent: EV yield, no EXP; IV verdict only if wild
   const foeField = { ...field, side: "opponent", hp: mon.hp };
   const wild = battleTile(mon, { snap, t, own: false, battle: foeField, icons: () => null });
-  assert.ok(wild.textContent.includes("EV yield"));
-  assert.equal(wild.children.at(-1).className, "bt-yield", "a footer");
+  const foot = wild.children.at(-1);
+  assert.equal(foot.className, "bt-yield", "a footer");
+  assert.deepEqual(foot.children.map((c) => c.className), ["bt-ability", "bt-ev"], "the ability left, the EV yield right");
+  assert.equal(foot.children[1].children[0].textContent, "EV yield", "labeled in a tile too");
   assert.ok(!wild.textContent.includes("220/351"), "no EXP");
   const verdict = wild.findAll((e) => e.className === "bt-iv");
   assert.equal(verdict.length, 1);
@@ -446,14 +451,20 @@ test("Battle screen, singles: a stripped-down card (header, radar + stage chart,
   const own = battleCard(mon, { snap, t, own: true, battle: field, icons: () => null }, () => opened++);
   assert.equal(own.tag, "button");
   assert.ok(own.className.startsWith("card bcard"));
-  assert.deepEqual(own.children.map((c) => c.className), ["card-head", "viz battle"], "no table, facts, analysis");
+  assert.deepEqual(own.children.map((c) => c.className), ["card-head", "viz battle", "bt-yield"], "no table, no analysis");
+  assert.deepEqual(own.children[2].children.map((c) => c.className), ["bt-ability"], "your own: the ability's name only");
   assert.ok(own.textContent.includes("220/351"), "the card's EXP bar");
   assert.equal(own.findAll((e) => e.className === "iv-fallback").length, 1, "the verdict, shown when the radar has no room");
   own.listeners.click[0]();
   assert.equal(opened, 1);
   const foe = battleCard(mon, { snap, t, own: false, trainer: true, battle: { ...field, side: "opponent" },
     foeOf: { kind: "trainer", trainer: null }, icons: () => null });
-  assert.deepEqual(foe.children.map((c) => c.className), ["card-head", "viz battle", "facts"], "trainer: the radar without values; EV yield");
-  assert.ok(foe.textContent.includes("EV yield on KO"));
+  assert.deepEqual(foe.children.map((c) => c.className), ["card-head", "viz battle", "bt-yield"], "trainer: the radar without values; a footer");
+  assert.deepEqual(foe.children[2].children.map((c) => c.className), ["bt-ability", "bt-ev"], "one line: the ability left, the EV yield right");
+  const [abl, ev] = foe.children[2].children;
+  assert.deepEqual(abl.children.map((c) => c.className), ["bt-label muted", ""], "a small label above the value");
+  assert.equal(abl.children[0].textContent, "Ability");
+  assert.equal(ev.children[0].textContent, "EV yield", "no 'on KO'");
+  assert.ok(ev.children[1].textContent.startsWith("+"));
   assert.ok(battleCard(mon, { snap, t, own: true, battle: field, radarHidden: true }).className.includes("no-radar"));
 });

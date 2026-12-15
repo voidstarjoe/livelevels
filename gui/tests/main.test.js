@@ -14,11 +14,11 @@ function boxExampleMon() {
   return { fit: analyze(m, catalog, snap.game.rules).nature.verdict, ivs: m.ivs, hp: catalog.types[hiddenPower(m.ivs).typeId] };
 }
 
-const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
+const IDS = ["conn", "info", "game", "settings-form", "settings-apply", "port", "lang", "status", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "games", "games-btn", "view-title",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
-  "connect", "connect-msg", "connect-checks", "connect-scan", "connect-form", "connect-host", "connect-port",
+  "connect", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
   "host", "keep-awake", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
 // the nav buttons (index.html): one per screen
@@ -74,13 +74,13 @@ test("a snapshot draws the page (after fetching the ROM's catalog once)", async 
   source.handlers.snapshot({ data: JSON.stringify(snap) });
   assert.equal(dom.loading.hidden, false, "contract v2: the catalog comes apart; the spinner while it loads");
   assert.equal(dom.loading.children[0].children[0].className, "spinner");
-  assert.equal(dom.hint.hidden, true);
+  assert.equal(dom.connect.hidden, true);
   await settle();
   assert.equal(requests.filter((u) => u.endsWith("/catalog")).length, 1);
   assert.equal(dom.status.hidden, true);
   assert.equal(dom.loading.hidden, true, "loaded: no spinner");
   assert.equal(dom.conn.textContent, "live");
-  assert.equal(dom.hint.hidden, true, "the start hint must disappear");
+  assert.equal(dom.connect.hidden, true, "the connect panel must disappear");
   assert.equal(dom.party.hidden, false);
   assert.ok(dom.party.textContent.includes("PIDGEY") && dom.party.textContent.includes("Verdict"));
   assert.ok(dom.info.textContent.startsWith("Currently using "), "backend name/version: in Settings");
@@ -457,3 +457,19 @@ test("unsupported game and incompatible contract", async () => {
   assert.equal(dom.conn.textContent, "incompatible");
   assert.ok(dom.conn.title.startsWith("Incompatible backend (contract v1"), "the details in the title");
 });
+
+test("browser / desktop: the PC address shows the page's own host; another one is used, the default goes back to it", async () => {
+  assert.equal(dom.host.value, "127.0.0.1", "the default: this machine");
+  assert.equal(dom["settings-scan"].hidden, true, "no QR scanner outside the app");
+  const apply = async () => { dom["settings-form"].listeners.submit[0]({ preventDefault() {} }); await settle(); };
+  dom.host.value = "192.168.1.20";
+  await apply();
+  assert.equal(source.url, "http://192.168.1.20:8642/events");
+  assert.equal(JSON.parse(store["ivev.settings"]).host, "192.168.1.20");
+  source.onerror(); // (that attempt over: Apply works again)
+  dom.host.value = "127.0.0.1"; // the default again: kept as "" (follows the page)
+  await apply();
+  assert.equal(source.url, "http://127.0.0.1:8642/events");
+  assert.equal(JSON.parse(store["ivev.settings"]).host, "");
+});
+

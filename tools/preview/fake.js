@@ -1,8 +1,15 @@
 // Preview: a fake backend (contract v2) for screenshots, from the dumped files.
 // Query: nobattle, trainer, down (backend unreachable), slowbox (the PC never
 // arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>, drawer (open the party drawer), right (drawer on the right). games (seeds two more kept games, opens the Games page after the index is written). hpdrop (a second snapshot 1.5 s later: less HP, a level up).
+// app: as the Android app (a fake Capacitor; with a fresh profile no PC is set,
+// so the "Connect to the PC" panel shows). items, double: see below. hang: the
+// backend never answers nor fails; with press, Connect is pressed after the
+// startup wait (its spinner).
 (() => {
   const q = new URLSearchParams(location.search);
+  if (q.has("app")) window.Capacitor = { isNativePlatform: () => true, Plugins: {} };
+  // host=<address>: the app's PC already set (with down: unreachable)
+  if (q.has("host")) localStorage.setItem("ivev.settings", JSON.stringify({ host: q.get("host") }));
   const realFetch = window.fetch.bind(window);
   let icons = null;
   const json = (body) => ({ ok: true, status: 200, json: async () => body });
@@ -26,7 +33,19 @@
   };
   window.EventSource = class {
     static CLOSED = 2;
-    constructor() { this.readyState = 0; this.h = {}; if (!q.has("down")) setTimeout(() => this.go(), 50); }
+    constructor() {
+      this.readyState = 0; this.h = {};
+      if (q.has("hang")) { // never answers, never fails (a connection in progress)
+        if (q.has("press")) setTimeout(() => document.getElementById("connect-form")?.requestSubmit(), 2400);
+        return;
+      }
+      if (!q.has("down")) setTimeout(() => this.go(), 50);
+      else {
+        setTimeout(() => this.onerror?.(), 300); // unreachable: an error, then retrying
+        const scr = q.get("screen"); // (no snapshot to wait for: after the startup wait)
+        if (scr) setTimeout(() => (scr === "games" ? document.getElementById("games-btn") : document.querySelector(`#nav [data-screen="${scr}"]`))?.click(), 2300);
+      }
+    }
     addEventListener(e, f) { this.h[e] = f; }
     close() {}
     async go() {
@@ -60,7 +79,7 @@
         tr.scrollTo({ left: tr.clientWidth * Number(q.get("goto")), behavior: "instant" }); }, 1700);
       if (q.has("games")) setTimeout(() => document.getElementById("games-btn")?.click(), 2600);
       const scr = q.get("screen");
-      if (scr) setTimeout(() => document.querySelector(`#nav [data-screen="${scr}"]`)?.click(), 100);
+      if (scr) setTimeout(() => (scr === "games" ? document.getElementById("games-btn") : document.querySelector(`#nav [data-screen="${scr}"]`))?.click(), 100);
       if (q.has("drawer")) setTimeout(() => document.querySelector(".drawer:not([hidden]) .drawer-tab")?.click(), 500);
       if (q.has("right")) document.documentElement.classList.add("drawer-right");
       if (q.has("openrow")) setTimeout(() => document.querySelectorAll(".box-row")[Number(q.get("openrow")) || 0]?.click(), 500);

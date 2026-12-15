@@ -26,29 +26,44 @@
 
   <main>
     <p id="status" class="notice" hidden></p>
-    <p id="hint" class="muted" data-i18n="hint.start"></p>
     <div id="loading" class="loading-area" hidden></div>
 
-    <!-- phone app: which PC to connect to (first start, or the PC can't be
-         reached and there is no data to show yet) -->
+    <!-- nothing to show, nothing connected (browser, desktop and app alike):
+         how to connect, the host's address and port; the QR scanner only in
+         the app; after a failed attempt, which address failed -->
     <section id="connect" class="connect" hidden>
-      <h2 data-i18n="connect.title">Connect to the PC</h2>
-      <p id="connect-msg"></p>
-      <ul id="connect-checks" class="muted" hidden>
-        <li data-i18n="connect.checkWifi">The phone is on the same Wi-Fi as the PC.</li>
-        <li data-i18n="connect.checkScript">mGBA is open with ivev.lua loaded.</li>
-        <li data-i18n="connect.checkLan">ivev-config.lua has lan = true.</li>
-      </ul>
-      <button id="connect-scan" type="button" class="primary" data-i18n="connect.scan">Scan the QR code</button>
-      <p class="muted" data-i18n="connect.pairHint">To show it, type pair() in mGBA's scripting console.</p>
+      <p class="hint-title" data-i18n="hint.title">No host connected</p>
+      <p class="muted" data-i18n="connect.first">Connect to a running backend.</p>
+      <div id="connect-fail" class="connect-fail off"><!-- always there (.off = invisible): no jump when it shows -->
+        <p id="connect-msg"></p>
+      </div>
       <form id="connect-form">
-        <label><span data-i18n="connect.address">PC address</span>
-          <input id="connect-host" type="text" inputmode="url" autocomplete="off" autocapitalize="off"
-                 spellcheck="false" placeholder="192.168.1.20"></label>
-        <label><span data-i18n="settings.port">Backend port</span>
+        <div class="addr-row">
+          <label for="connect-host" data-i18n="connect.address">Host address</label>
+          <div class="addr-field">
+            <input id="connect-host" type="text" inputmode="url" autocomplete="off" autocapitalize="off"
+                   spellcheck="false" placeholder="192.168.1.20">
+            <button id="connect-scan" type="button" class="icon-btn" data-i18n-label="settings.scan" aria-label="Scan QR code">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><!-- QR: three finder squares + a few modules -->
+                  <g fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+                  </g>
+                  <g fill="currentColor">
+                    <rect x="5.5" y="5.5" width="2" height="2"/><rect x="16.5" y="5.5" width="2" height="2"/><rect x="5.5" y="16.5" width="2" height="2"/>
+                    <rect x="13" y="13" width="3" height="3"/><rect x="18" y="13" width="3" height="3"/><rect x="15.5" y="15.5" width="3" height="3"/>
+                    <rect x="13" y="18" width="3" height="3"/><rect x="18" y="18" width="3" height="3"/>
+                  </g>
+                </svg>
+            </button>
+          </div>
+        </div>
+        <label class="port-row"><span data-i18n="settings.port">Backend port</span>
           <input id="connect-port" type="number" min="1" max="65535" required></label>
-        <button type="submit" data-i18n="connect.go">Connect</button>
+        <p id="connect-error" class="notice" hidden></p>
+        <!-- while connecting: a spinner in its middle, same size, clicks ignored -->
+        <button id="connect-go" type="submit" data-i18n="connect.go">Connect</button>
       </form>
+      <p class="muted guide"><span data-i18n="hint.guide">Setup guide:</span> <a class="ext" href="https://github.com/example/ivev">github.com/example/ivev</a></p>
     </section>
 
     <!-- screens: one visible at a time, chosen with the nav bar -->
@@ -96,9 +111,10 @@
         <h2 data-i18n="settings.connection">Connection</h2>
         <p id="info"></p>
         <form id="settings-form">
-          <!-- the PC's address, the QR icon next to it fills it by scanning -->
-          <div class="app-only addr-row" hidden>
-            <label for="host" data-i18n="connect.address">PC address</label>
+          <!-- the PC's address (the backend's machine; outside the app empty = the
+               page's own host), the QR icon next to it fills it by scanning (app only) -->
+          <div class="addr-row">
+            <label for="host" data-i18n="connect.address">Host address</label>
             <div class="addr-field">
               <input id="host" type="text" inputmode="url" autocomplete="off" autocapitalize="off"
                      spellcheck="false" placeholder="192.168.1.20">
@@ -119,7 +135,7 @@
           <label><span data-i18n="settings.port">Backend port</span>
             <input id="port" type="number" min="1" max="65535" required></label>
           <p id="settings-error" class="notice" hidden></p>
-          <button type="submit" data-i18n="settings.apply">Apply</button>
+          <button id="settings-apply" type="submit" data-i18n="settings.apply">Apply</button>
         </form>
       </section>
       <section class="set-group">

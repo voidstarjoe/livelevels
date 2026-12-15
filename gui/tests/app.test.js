@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import { installFakeDom, FakeElement } from "./fakedom.js";
 import { rawSnap as snap, fakeFetch } from "./example.js";
 
-const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
+const IDS = ["conn", "info", "game", "settings-form", "settings-apply", "port", "lang", "status", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "games", "games-btn", "view-title",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
-  "connect", "connect-msg", "connect-checks", "connect-scan", "connect-form", "connect-host", "connect-port",
+  "connect", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
   "host", "keep-awake", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
 for (const name of ["box", "main", "settings"]) {
@@ -51,9 +51,8 @@ const saved = () => JSON.parse(store["ivev.settings"]);
 test("first start: no PC yet → the connect panel, no connection", () => {
   assert.equal(sources.length, 0);
   assert.equal(dom.connect.hidden, false);
-  assert.equal(dom.hint.hidden, true, "the desktop hint (load the script) is not for the phone");
-  assert.ok(dom["connect-msg"].textContent.includes("scan the QR code"));
-  assert.equal(dom["connect-checks"].hidden, true, "nothing failed yet");
+  assert.ok(dom["connect-fail"].classList.contains("off"), "nothing failed yet (the line keeps its room, invisible)");
+  assert.equal(dom["connect-host"].value, "", "no host: the app can't guess it");
 });
 
 test("a wrong address is refused", () => {
@@ -61,25 +60,34 @@ test("a wrong address is refused", () => {
   dom["connect-port"].value = "8642";
   submit("connect-form");
   assert.equal(sources.length, 0);
-  assert.ok(dom["connect-msg"].textContent.includes("192.168.1.20"), "says what an address looks like");
+  assert.equal(dom["connect-error"].hidden, false);
+  assert.ok(dom["connect-error"].textContent.includes("192.168.1.20"), "says what an address looks like");
+  dom["connect-host"].value = "";
+  submit("connect-form");
+  assert.equal(sources.length, 0, "the app needs an address");
 });
 
-test("typed address → connects there (spinner meanwhile), saved", async () => {
+test("typed address → connects there (a spinner in the button meanwhile), saved", async () => {
   dom["connect-host"].value = "192.168.1.20";
   submit("connect-form");
   await settle();
   assert.equal(source().url, "http://192.168.1.20:8642/events");
   assert.equal(saved().host, "192.168.1.20");
-  assert.equal(dom.connect.hidden, true);
-  assert.equal(dom.loading.hidden, false);
-  assert.equal(dom.loading.dataset.label, "Connecting to 192.168.1.20:8642…");
+  assert.equal(dom.connect.hidden, false, "the panel stays");
+  assert.ok(dom["connect-go"].classList.contains("busy"), "the button shows a spinner");
+  assert.equal(dom["connect-go"].attrs["aria-label"], "Connecting to 192.168.1.20:8642…");
+  const before = sources.length;
+  submit("connect-form");
+  await settle();
+  assert.equal(sources.length, before, "a click while connecting does nothing");
 });
 
 test("PC not reachable, no data → the panel with what to check", () => {
   source().onerror();
   assert.equal(dom.connect.hidden, false);
   assert.ok(dom["connect-msg"].textContent.includes("Cannot reach 192.168.1.20:8642"));
-  assert.equal(dom["connect-checks"].hidden, false);
+  assert.ok(!dom["connect-fail"].classList.contains("off"));
+  assert.ok(!dom["connect-go"].classList.contains("busy"), "the button is back");
 });
 
 test("a pairing link (camera app / QR) switches PC; connected → screen kept on", async () => {
@@ -113,12 +121,21 @@ test("the pill opens Settings (change the PC)", () => {
 });
 
 test("Settings: a typed host:port is applied", async () => {
+  source().onerror(); // (the previous attempt, the pairing link's, is over)
   dom.host.value = "192.168.1.30:8650";
   dom.port.value = "8642";
   await submit("settings-form");
   await settle();
   assert.equal(source().url, "http://192.168.1.30:8650/events");
   assert.equal(dom.port.value, 8650);
+  assert.ok(dom["settings-apply"].classList.contains("busy"), "Apply spins while connecting");
+  const pending = sources.length;
+  await submit("settings-form");
+  assert.equal(sources.length, pending, "a click while connecting does nothing");
+  source().onerror();
+  assert.ok(!dom["settings-apply"].classList.contains("busy"));
+  assert.equal(dom.info.textContent, "Cannot reach 192.168.1.30:8650.", "in place of 'Not connected'");
+  assert.ok(dom.info.classList.contains("fail"));
   dom.host.value = "bad host!";
   const n = sources.length;
   await submit("settings-form");

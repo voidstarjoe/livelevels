@@ -111,6 +111,7 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 #screen-settings .icon-btn svg { width: 1.3rem; height: 1.3rem; }
 #screen-settings form button[type=submit] { justify-self: end; min-width: 6rem; }
 #info { margin: 0; font-size: 0.9rem; color: var(--muted); }
+#info.fail { color: var(--warn); } /* "Cannot reach …", colored as in the connect panel */
 #screen-settings .about p { margin: 0; }
 #screen-settings .about a { color: var(--accent); }
 h1 { margin: 0; font-size: 1.2rem; }
@@ -694,6 +695,21 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 #screen-box { flex: 1; display: flex; flex-direction: column; }
 .box-list.loading { flex: 1; display: flex; }
 #loading { flex: 1; }
+/* while it shows (startup, "Connecting to…"), the screen under it takes no
+   room: the spinner sits in the middle of the area between the bars */
+main:has(> #loading:not([hidden])) > .screen, main:has(> #connect:not([hidden])) > .screen { flex: 0 0 auto; }
+/* nothing connected: the connect panel instead of the screen (Party / Battle / PC:
+   its toolbar and list), which takes no room, so the panel sits at the same place on each */
+main:has(> #connect:not([hidden])) > .screen { display: none; }
+/* the start hint (nothing to show, nothing connected): in the middle too */
+#screen-games:has(.games-empty) { flex: 1; display: flex; flex-direction: column; }
+#games:has(.games-empty) { flex: 1; display: flex; }
+/* the PC list's column headers only above rows */
+#screen-box:not(:has(.box-row)) .box-head { display: none; }
+.games-empty { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; padding: 0 1.5rem; }
+:is(.connect, .games-empty) p { margin: 0.3rem 0 0; }
+:is(.connect, .games-empty) .hint-title { font-size: 1.15rem; color: var(--text); margin: 0 0 0.5rem; }
+:is(.connect, .games-empty) a { color: var(--accent); }
 .bhalf > .loading-area { grid-column: 1 / -1; }
 
 /* while a card or a sheet is open, a drag down must never reload the page
@@ -810,14 +826,26 @@ html.drawer-right #party > .drawer { left: auto; right: -0.5rem; }
 @media (min-width: 760px) { .drawer { display: none; } }
 
 /* phone app: connect to the PC (first start / PC not reachable) */
-.connect { display: grid; gap: 0.8rem; padding: 1rem; }
-.connect h2 { margin: 0; font-size: 1.15rem; }
-.connect p, .connect ul { margin: 0; }
-.connect ul { padding-left: 1.2rem; display: grid; gap: 0.2rem; }
-.connect form { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: end; }
-.connect label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--muted); }
-#connect-host { width: 12rem; }
+/* nothing connected: the connect panel, in the middle of the screen (Party /
+   Battle); the form's rows like Settings' (name left, field right) */
+.connect:not([hidden]) { flex: 1; display: flex; flex-direction: column; justify-content: center;
+  width: 100%; max-width: 24rem; margin: 0 auto; padding: 0 1rem; gap: 0.3rem; text-align: center;
+  background: none; border: none; }
+.connect form { display: grid; gap: 0.7rem; margin: 1.2rem 0 0.6rem; text-align: left; font-size: 0.95rem; }
+.connect .addr-row, .connect .port-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.connect .addr-field { display: flex; gap: 0.4rem; width: 13.5rem; max-width: 62%; }
+.connect .addr-field input { flex: 1; min-width: 0; }
+.connect .icon-btn { flex: none; width: 2.4rem; padding: 0; display: grid; place-items: center; }
+.connect .icon-btn svg { width: 1.3rem; height: 1.3rem; }
 #connect-port { width: 6rem; }
+.connect form button[type=submit] { justify-self: end; min-width: 6rem; }
+/* connecting (Connect, Apply): the label stays (invisible, so the size doesn't change), a small spinner in the middle */
+button.busy { position: relative; color: transparent; pointer-events: none; }
+button.busy::after { content: ""; position: absolute; inset: 0; margin: auto; width: 1.1rem; height: 1.1rem;
+  border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+.connect-fail { margin-top: 0.8rem; }
+.connect-fail.off { visibility: hidden; }
+.connect-fail p { color: var(--warn); }
 button.primary { background: var(--accent); color: #0b0d10; border-color: var(--accent); font-weight: 600; min-height: 2.8rem; }
 #screen-settings label.check { display: flex; align-items: center; justify-content: space-between; flex-direction: row-reverse; gap: 1rem; color: var(--text); font-size: 0.95rem; }
 /* a checkbox drawn as a sliding switch (same look as the Sort sheet's .switch):

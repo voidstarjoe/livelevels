@@ -7,11 +7,11 @@ import assert from "node:assert/strict";
 import { installFakeDom, FakeElement } from "./fakedom.js";
 import { rawSnap, fakeFetch } from "./example.js";
 
-const IDS = ["conn", "info", "game", "settings-form", "port", "lang", "status", "hint", "party", "rows",
+const IDS = ["conn", "info", "game", "settings-form", "settings-apply", "port", "lang", "status", "party", "rows",
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "games", "games-btn", "view-title",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
-  "connect", "connect-msg", "connect-checks", "connect-scan", "connect-form", "connect-host", "connect-port",
+  "connect", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
   "host", "keep-awake", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
 for (const name of ["box", "main", "settings"]) {

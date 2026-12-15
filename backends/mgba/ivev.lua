@@ -228,7 +228,7 @@ _G.pair = function() -- a global: the console sees globals (the module `pair` is
   if not lan then return end
   local addrs = net.addresses()
   log(#addrs > 0 and ("on the phone: scan the QR code, or enter " .. table.concat(addrs, " or ") .. ", port " .. port)
-    or "this PC's address was not found: look it up and enter it on the phone, port " .. port)
+    or "this device's address was not found: look it up and enter it on the phone, port " .. port)
 end
 
 log(VERSION .. " loaded. " .. serverMsg .. ".")

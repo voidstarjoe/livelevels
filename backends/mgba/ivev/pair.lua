@@ -1,5 +1,5 @@
 -- Phone pairing page (GET /pair, opened by typing pair() in mGBA's scripting
--- console): one QR code per LAN address of this PC. The QR holds a link
+-- console): one QR code per LAN address of this device. The QR holds a link
 -- `ivev://connect?host=<ip>&port=<port>` (docs/contract.md, "Pairing"): the
 -- phone's camera app opens the ivev app with it, and the app's own scanner
 -- reads the same link. Self-contained HTML (no external files).
@@ -57,16 +57,16 @@ function pair.page(opts)
   local function add(s) body[#body + 1] = s end
   add("<h1>Pair a phone</h1>")
   if not opts.lan then
-    add("<p>The server only accepts connections from this PC. To use a phone, set "
+    add("<p>The server only accepts connections from this device. To use a phone, set "
       .. "<code>lan = true</code> in <code>ivev-config.lua</code> (next to <code>ivev.lua</code>), "
       .. "reload the script and type <code>pair()</code> again.</p>")
   elseif #opts.addresses == 0 then
-    add(("<p>This PC's address on the local network could not be found. Enter it by hand in the "
+    add(("<p>This device's address on the local network could not be found. Enter it by hand in the "
       .. "app, with port <code>%d</code>.</p>"):format(opts.port))
   else
     add("<p>Scan the code with the phone's camera or from the app. The phone must be on the same "
-      .. "network as this PC.")
-    if #opts.addresses > 1 then add(" This PC has several addresses: the first one usually works.") end
+      .. "network as this device.")
+    if #opts.addresses > 1 then add(" This device has several addresses: the first one usually works.") end
     add("</p><div class=\"codes\">")
     for _, ip in ipairs(opts.addresses) do
       local svg = pair.svg(pair.link(ip, opts.port))

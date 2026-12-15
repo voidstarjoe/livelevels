@@ -16,7 +16,8 @@ import { connect, backendBase } from "./lib/connection.js";
 import { parsePairLink, parseAddress } from "./lib/pairing.js";
 import { canScan, startScan } from "./scanner.js";
 import { createIconStore } from "./lib/icons.js";
-import { openStore } from "./lib/store.js";
+import { openStore, memoryStore } from "./lib/store.js";
+import { debug } from "./lib/debug.js"; // DEBUG (temporary): ?app, ?fresh, ?down… (see lib/debug.js)
 import { createData, gameKey } from "./lib/data.js";
 import { barAnimation } from "./lib/bars.js";
 
@@ -40,13 +41,26 @@ function toggleAnalysis(group) {
 let wasInBattle = false;
 // the Android app (Capacitor): the PC's address comes from the settings
 // (typed, or the pairing QR code), see the connect panel below
-const appMode = inApp();
+const appMode = inApp() || debug.app;
 const plugin = (name) => globalThis.Capacitor?.Plugins?.[name];
-const backend = () => backendBase(settings.port, globalThis.location, inNeutralino(), appMode ? settings.host : "");
+// the backend: the PC set in Settings, else (browser / desktop) the page's own host
+const defaultHost = () => (appMode ? "" : new URL(backendBase(settings.port, globalThis.location, inNeutralino(), "")).hostname);
+// The host + port typed in Settings or the connect panel → { host, port }, or
+// null if invalid. Outside the app, empty or the default host means the page's
+// own host (kept as ""); the app needs an address.
+function readAddress(typed, port) {
+  typed = String(typed ?? "").trim();
+  if (typed && typed !== defaultHost()) return parseAddress(typed, port);
+  if (appMode && !typed) return null;
+  return Number.isInteger(port) && port >= 1 && port <= 65535 ? { host: "", port } : null;
+}
+const backend = () => (debug.down ? "http://127.0.0.1:1" : debug.hang ? "http://10.255.255.1:8642" // (never answers)
+  : backendBase(settings.port, globalThis.location, inNeutralino(), settings.host));
 // caches (lib/data.js): the ROM's catalog, icons and PC boxes are fetched once
 // and kept; the latest snapshot too, shown while the backend is not reachable
-const store = openStore();
+const store = debug.fresh ? memoryStore() : openStore();
 const fetchJson = async (url) => {
+  if (debug.noCatalog && url.endsWith("/catalog")) throw new Error("debug: nocatalog");
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
@@ -63,7 +77,7 @@ let raw = null, offlineAt = null, catalogState = null;
 // you view another one doesn't move you. At startup the backend gets
 // STARTUP_WAIT_MS to answer with a game (decided: the first view is chosen).
 let live = null, viewKey = null, stored = null, decided = false, gameToDelete = null;
-const STARTUP_WAIT_MS = globalThis.ivevStartupWaitMs ?? 2000; // (tests: shorter)
+const STARTUP_WAIT_MS = debug.wait ? 1e9 : globalThis.ivevStartupWaitMs ?? 2000; // (tests: shorter)
 
 async function loadDicts() {
   const dicts = {};
@@ -124,6 +138,8 @@ function showScreen(name) {
   const navOf = (n) => (n === "party" || n === "battle" ? "main" : n);
   for (const b of $("nav").children) b.setAttribute?.("aria-current", b.dataset?.screen === navOf(name) ? "page" : "false");
   updateMainButton();
+  // nothing shown yet: the notices depend on the screen (the start hint)
+  if (i18n && (!lastSnap || !isCompatible(lastSnap))) render();
 }
 // the top bar's title: the screen shown
 function showTitle() { if (i18n) $("view-title").textContent = i18n.t("view." + screen); }
@@ -346,7 +362,7 @@ function renderBox(snap) {
   if (key === boxView.key) return;
   boxView.key = key;
   const boxes = gameKey(snap) && snap.boxes ? data.boxesNow(gameKey(snap), hashes.length) : [];
-  const all = boxEntries(boxes, snap);
+  const all = debug.emptyPc ? [] : boxEntries(boxes, snap);
   const shown = sortEntries(filterEntries(all, boxView.filters), boxView.sort, boxView.reverse);
   boxView.list = shown;
   renderActiveFilters();
@@ -817,6 +833,15 @@ function animateBars() {
   }
 }
 
+// A link to another site: in the system browser (Neutralino: os.open; the
+// Android app hands other sites to the browser by itself)
+function externalLink(a) {
+  a.target = "_blank";
+  a.rel = "noopener";
+  if (inNeutralino()) a.addEventListener("click", (e) => { e.preventDefault(); Neutralino.os.open(a.href); });
+  return a;
+}
+
 function render() {
   renderPage();
   animateBars();
@@ -828,12 +853,17 @@ function renderPage() {
   showConn();
   showTitle(); // (also after a language change)
   // Settings → Connection: the backend answering now
-  $("info").textContent = live?.backend ? t("info.using", { name: live.backend.name ?? "?", version: live.backend.version ?? "" }) : t("info.none");
+  // (after Connect / Apply: which address failed, like the connect panel; meanwhile Apply spins)
+  const failed = connectAsked && (connState === "retrying" || connState === "closed");
+  $("info").textContent = connState === "open" && live?.backend ? t("info.using", { name: live.backend.name ?? "?", version: live.backend.version ?? "" })
+    : failed ? t("connect.failed", { addr: `${settings.host || defaultHost()}:${settings.port}` }) : t("info.none");
+  $("info").classList.toggle("fail", failed && connState !== "open");
+  $("settings-apply").classList.toggle("busy", connectAsked && connState === "connecting");
   renderGames();
   const snap = lastSnap;
   const ids = ["party", "rows", "battle", "box"];
   if (screen === "games") { // a page of its own: no notices, no game data
-    for (const id of ["status", "hint", "loading", "connect"]) $(id).hidden = true;
+    for (const id of ["status", "loading", "connect"]) $(id).hidden = true;
     $("game").textContent = snap?.game?.name ?? "";
     return;
   }
@@ -845,12 +875,10 @@ function renderPage() {
     if (loading && !$("loading").children.length) $("loading").replaceChildren(spinner(t("loading")));
     $("status").hidden = catalogState !== "failed";
     if (catalogState === "failed") $("status").textContent = t("status.noCatalog");
-    $("hint").hidden = loading || appMode;
     $("game").textContent = "";
     renderConnect(loading);
     return;
   }
-  $("hint").hidden = true;
   $("connect").hidden = true;
   $("loading").hidden = true;
   $("game").textContent = snap.game?.name ?? snap.game?.code ?? "";
@@ -989,7 +1017,8 @@ function renderGames() {
     }
     return el("div", { class: "game-row" + (g.key === viewKey ? " current" : "") }, open, corner);
   };
-  $("games").replaceChildren(...(list.length ? list.map(row) : [el("p", { class: "muted" }, t("games.empty"))]));
+  $("games").replaceChildren(...(list.length ? list.map(row) : [el("div", { class: "games-empty" },
+    el("p", { class: "hint-title" }, t("games.emptyTitle")), el("p", { class: "muted" }, t("games.empty")))]));
 }
 function button(label, cls, onClick) {
   const b = el("button", { type: "button", class: cls || null }, label);
@@ -1010,33 +1039,36 @@ function BIN_SVG() {
 // previous session that data shows instead, with the "Offline" pill: a tap
 // on it opens Settings, where the address can be changed.)
 const addr = () => `${settings.host}:${settings.port}`;
+let connectAsked = false; // a connection was asked for by hand (Connect, Apply, QR code, link)
 function renderConnect(loading) {
   const { t } = i18n;
-  const connecting = appMode && settings.host && connState === "connecting" && !loading;
-  if (connecting) {
-    const label = t("connect.connecting", { addr: addr() });
-    if ($("loading").dataset.label !== label) {
-      $("loading").dataset.label = label;
-      $("loading").replaceChildren(spinner(label));
-    }
-    $("loading").hidden = false;
-  }
-  const show = appMode && !loading && !connecting;
+  const idle = !loading;
+  // Party / Battle / PC (in place of the PC's list and toolbar); not in Settings (it has the fields)
+  const show = idle && (screen === "party" || screen === "battle" || screen === "box");
   $("connect").hidden = !show;
   if (!show) return;
-  const failed = !!settings.host;
-  $("connect-msg").textContent = failed ? t("connect.failed", { addr: addr() }) : t("connect.first");
-  $("connect-checks").hidden = !failed;
-  $("connect-scan").hidden = !canScan();
+  // which address failed: only after a connection asked for by hand (Connect,
+  // Apply, a QR code), not the automatic one at startup (a first start isn't an error)
+  const failed = connectAsked && (connState === "retrying" || connState === "closed");
+  // (the line is always there, invisible until then: the form doesn't move when it shows)
+  $("connect-fail").classList.toggle("off", !failed);
+  $("connect-msg").textContent = t("connect.failed", { addr: `${settings.host || defaultHost()}:${settings.port}` });
+  $("connect-scan").hidden = !appMode || !canScan();
+  // a connection asked for by hand in progress: the button shows a spinner (same size) and ignores clicks
+  const busy = connectAsked && connState === "connecting";
+  $("connect-go").classList.toggle("busy", busy);
+  if (busy) $("connect-go").setAttribute("aria-label", t("connect.connecting", { addr: `${settings.host || defaultHost()}:${settings.port}` }));
+  else $("connect-go").removeAttribute("aria-label");
 }
 
 // Use this PC from now on (connect panel, Settings, QR code, link).
 async function usePc({ host, port }) {
+  connectAsked = true;
   settings = { ...settings, host, port };
   await saveSettings(settings);
-  $("host").value = host;
+  $("host").value = host || defaultHost();
   $("port").value = port;
-  $("connect-host").value = host;
+  $("connect-host").value = host || defaultHost();
   $("connect-port").value = port;
   showScreen("party");
   start();
@@ -1086,6 +1118,7 @@ const liveKey = () => (connState === "open" ? liveKeyOf(live) : null);
 // A snapshot from the backend: kept (per game), and shown if it is the
 // viewed game's, or if no game is viewed (e.g. "no game running").
 function onSnapshot(snap) {
+  snap = debug.snapshot(snap);
   // bars don't move on the first snapshot after (re)connecting, nor on the
   // first one of a game after anything else (a reset: title screen, no save
   // loaded; another save or ROM): like opening the card
@@ -1185,6 +1218,7 @@ function start() {
   pickView();
   openConnection();
   if (!decided) setTimeout(decideOffline, STARTUP_WAIT_MS);
+  if (debug.press) setTimeout(() => $("connect-form").requestSubmit?.(), STARTUP_WAIT_MS + 300); // DEBUG
 }
 
 async function main() {
@@ -1193,6 +1227,7 @@ async function main() {
     Neutralino.events.on("windowClose", () => Neutralino.app.exit());
   }
   settings = await loadSettings();
+  if (debug.app) settings = { ...settings, host: debug.host }; // (not saved)
   const dicts = await loadDicts();
   i18n = createI18n(dicts, settings.lang);
   document.documentElement.lang = i18n.lang;
@@ -1202,16 +1237,17 @@ async function main() {
   $("drawer-side").value = settings.drawerSide;
   // phone app only: the PC's address, the QR scanner, keep the screen on
   for (const e of document.querySelectorAll(".app-only")) e.hidden = !appMode;
-  $("settings-scan").hidden = !canScan(); // (inside the app-only address row)
-  // outside the app the page picks the backend's host by itself: shown as is
-  $("host").value = appMode ? settings.host : new URL(backend()).hostname;
+  $("settings-scan").hidden = !appMode || !canScan(); // (the app's scanner)
+  $("host").value = settings.host || defaultHost(); // (outside the app: the page's own host by default)
   $("keep-awake").checked = settings.keepAwake;
-  $("connect-host").value = settings.host;
+  $("connect-host").value = settings.host || defaultHost();
   $("connect-port").value = settings.port;
   $("connect-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const pc = parseAddress($("connect-host").value, Number($("connect-port").value));
-    if (!pc) { $("connect-msg").textContent = i18n.t("connect.badAddress"); return; }
+    if ($("connect-go").classList.contains("busy")) return; // already connecting
+    const pc = readAddress($("connect-host").value, Number($("connect-port").value));
+    $("connect-error").hidden = !!pc;
+    if (!pc) { $("connect-error").textContent = i18n.t("connect.badAddress"); return; }
     usePc(pc);
   });
   $("connect-scan").addEventListener("click", openScanner);
@@ -1256,11 +1292,7 @@ async function main() {
   });
   // Settings → About: links open in the system browser (Neutralino: os.open;
   // the Android app hands other sites to the browser by itself)
-  for (const a of document.querySelectorAll?.("a.ext") ?? []) {
-    a.target = "_blank";
-    a.rel = "noopener";
-    if (inNeutralino()) a.addEventListener("click", (e) => { e.preventDefault(); Neutralino.os.open(a.href); });
-  }
+  for (const a of document.querySelectorAll?.("a.ext") ?? []) externalLink(a);
   for (const b of $("nav").children) b.addEventListener?.("click", () => onNav(b.dataset.screen));
   $("rows").addEventListener?.("scroll", onRowsScroll, { passive: true });
   // Box screen: filters, sorting, the card overlay
@@ -1319,18 +1351,20 @@ async function main() {
   showScreen("party");
   $("settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    let host = settings.host, port = Number($("port").value);
-    if (appMode) {
-      const pc = $("host").value.trim() ? parseAddress($("host").value, port) : { host: "", port };
-      $("settings-error").hidden = !!pc;
-      if (!pc) { $("settings-error").textContent = i18n.t("connect.badAddress"); return; }
-      ({ host, port } = pc);
-      $("host").value = host;
-      $("port").value = port;
-      $("connect-host").value = host;
-      $("connect-port").value = port;
-    }
-    settings = { ...settings, host, port };
+    if ($("settings-apply").classList.contains("busy")) return; // already connecting
+    const port = Number($("port").value);
+    // (in the app an empty address is allowed here: no host set, the connect panel)
+    const pc = appMode && !$("host").value.trim() && port >= 1 && port <= 65535 ? { host: "", port }
+      : readAddress($("host").value, port);
+    $("settings-error").hidden = !!pc;
+    if (!pc) { $("settings-error").textContent = i18n.t("connect.badAddress"); return; }
+    const host = pc.host;
+    $("host").value = host || defaultHost();
+    $("port").value = pc.port;
+    $("connect-host").value = host || defaultHost();
+    $("connect-port").value = pc.port;
+    connectAsked = true;
+    settings = { ...settings, host, port: pc.port };
     await saveSettings(settings);
     start();
   });

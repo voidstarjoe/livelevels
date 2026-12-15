@@ -1,4 +1,4 @@
--- This PC's IPv4 addresses on the local network, for the phone pairing page
+-- This device's IPv4 addresses on the local network, for the phone pairing page
 -- (ivev/pair.lua). mGBA's sockets can't tell them, so ask the system:
 -- Linux: /proc/net/fib_trie (a plain file, readable from the mGBA flatpak);
 -- Windows: `ipconfig`; macOS: `ifconfig`. Loopback addresses are left out.

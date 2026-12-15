@@ -439,6 +439,20 @@ test("no 'last battle' box: the opponent's row shows only during a battle", () =
   assert.equal(dom.rows.hidden, true);
 });
 
+test("an empty party: a message in place of the Party screen, not on the PC", () => {
+  const nav = (name) => dom.nav.children.find((b) => b.dataset.screen === name).listeners.click[0]();
+  source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 101, battle: null, party: [] }) });
+  assert.equal(dom.status.hidden, false);
+  assert.equal(dom["status-title"].textContent, "No Pokémon yet");
+  assert.equal(dom["status-text"].textContent, "Your party is empty.");
+  nav("box");
+  assert.equal(dom.status.hidden, true);
+  nav("main");
+  assert.equal(dom.status.hidden, false);
+  source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 102, battle: null }) });
+  assert.equal(dom.status.hidden, true);
+});
+
 test("backend gone: retrying state", () => {
   source.readyState = 0;
   source.onerror();

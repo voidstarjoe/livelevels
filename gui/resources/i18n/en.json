@@ -1,4 +1,6 @@
 {
+  "party.emptyTitle": "No Pokémon yet",
+  "party.empty": "Your party is empty.",
   "incompatible.title": "Backend Mismatch",
   "incompatible.newer": "The app's version is too old for this backend. Please update it.",
   "incompatible.older": "The backend's version is too old for this app. Please update it.",
@@ -47,7 +49,6 @@
   "col.evTotal": "EV total",
   "col.stages": "Stages",
   "mon.invalid": "invalid data",
-  "empty": "(none)",
   "settings.port": "Backend port",
   "settings.lang": "Language",
   "settings.apply": "Apply",

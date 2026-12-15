@@ -139,8 +139,8 @@ function showScreen(name) {
   const navOf = (n) => (n === "party" || n === "battle" ? "main" : n);
   for (const b of $("nav").children) b.setAttribute?.("aria-current", b.dataset?.screen === navOf(name) ? "page" : "false");
   updateMainButton();
-  // nothing shown yet: the notices depend on the screen (the start hint)
-  if (i18n && (!lastSnap || !isCompatible(lastSnap) || lastSnap.status?.state !== "ok")) render();
+  // a message in place of the screen (nothing to show, an empty party…): it depends on the screen
+  if (i18n && (!lastSnap || !isCompatible(lastSnap) || lastSnap.status?.state !== "ok" || !lastSnap.party?.length)) render();
 }
 // the top bar's title: the screen shown
 function showTitle() { if (i18n) $("view-title").textContent = i18n.t("view." + screen); }
@@ -984,8 +984,14 @@ function renderPage() {
       $("battle").replaceChildren(half("foe", tiles("opponent")), divider, half("own", tiles("player")));
       $("battle").hidden = false;
     } else {
-      cardSection("party", t("section.party"),
-        party.length ? party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, true))) : [el("p", { class: "muted" }, t("empty"))]);
+      cardSection("party", t("section.party"), party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, true))));
+      // an empty party (a new game, before the starter): a message in place of the Party screen
+      if (!party.length && screen === "party") {
+        $("status-title").textContent = t("party.emptyTitle");
+        $("status-text").textContent = t("party.empty");
+        $("status").querySelector?.(".loading-area")?.remove();
+        $("status").hidden = false;
+      }
       fillDrawer($("party"), carousels.party.track, party.map((m) => ({
         url: icons.get(game, m.isEgg ? "egg" : m.speciesId, true), mark: heldMark(game, m),
         label: m.nickname || speciesName(snap, m.speciesId),

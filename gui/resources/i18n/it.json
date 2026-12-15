@@ -1,4 +1,6 @@
 {
+  "party.emptyTitle": "Ancora nessun Pokémon",
+  "party.empty": "La tua squadra è vuota.",
   "incompatible.title": "Backend non compatibile",
   "incompatible.newer": "La versione dell'app è troppo vecchia per questo backend. Aggiornala.",
   "incompatible.older": "La versione del backend è troppo vecchia per questa app. Aggiornalo.",
@@ -43,7 +45,6 @@
   "col.evTotal": "EV totali",
   "col.stages": "Stadi",
   "mon.invalid": "dati non validi",
-  "empty": "(nessuno)",
   "settings.port": "Porta del backend",
   "settings.lang": "Lingua",
   "settings.apply": "Applica",

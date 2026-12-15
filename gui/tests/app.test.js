@@ -213,3 +213,20 @@ test("own drags stop the browser's fling (Chrome dropped the next tap)", () => {
   assert.equal(prevented, 1, "but not the slider's");
   assert.equal(dom.overlay.listeners.touchmove.length, 1, "card overlay too");
 });
+
+test("the QR scanner: a camera that can't be opened says why in our words, no frame, Back", async () => {
+  globalThis.jsQR = () => null;
+  const err = (name) => Object.assign(new Error("browser text"), { name });
+  for (const [name, msg] of [["NotAllowedError", "Camera access denied. Allow it in the app's settings, or type the address."],
+    ["NotFoundError", "No camera found. Type the address instead."], ["NotReadableError", "Cannot open the camera."]]) {
+    Object.defineProperty(globalThis.navigator, "mediaDevices", { configurable: true,
+      value: { getUserMedia: async () => { throw err(name); } } });
+    await dom["connect-scan"].listeners.click[0]();
+    assert.equal(dom.scanner.hidden, false);
+    assert.equal(dom["scanner-msg"].textContent, msg);
+    assert.ok(dom.scanner.classList.contains("failed"), "no frame to aim with");
+    assert.equal(dom["scanner-cancel"].textContent, "Back");
+    dom["scanner-cancel"].listeners.click[0]();
+    assert.equal(dom.scanner.hidden, true);
+  }
+});

@@ -1,4 +1,7 @@
 {
+  "scan.back": "Indietro",
+  "scan.cameraFailed": "Impossibile aprire la fotocamera.",
+  "scan.denied": "Accesso alla fotocamera negato. Consentilo nelle impostazioni dell'app, o scrivi l'indirizzo.",
   "lang.name": "Italiano",
   "box.offlineTitle": "Dati del PC non disponibili",
   "box.clearFilters": "Azzera i filtri",
@@ -156,7 +159,7 @@
   "scan.aim": "Inquadra il QR code sullo schermo dell'host.",
   "scan.cancel": "Annulla",
   "scan.notOurs": "Questo QR code non è un codice di collegamento ivev.",
-  "scan.noCamera": "Non riesco ad aprire la fotocamera: {message}",
+  "scan.noCamera": "Nessuna fotocamera trovata. Scrivi l'indirizzo.",
   "settings.animations": "Animazioni",
   "settings.animBest": "Migliori",
   "settings.animNormal": "Normali (più leggere, per telefoni lenti)",

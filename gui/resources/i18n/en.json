@@ -1,4 +1,7 @@
 {
+  "scan.back": "Back",
+  "scan.cameraFailed": "Cannot open the camera.",
+  "scan.denied": "Camera access denied. Allow it in the app's settings, or type the address.",
   "lang.name": "English",
   "box.offlineTitle": "PC data not available",
   "box.clearFilters": "Clear filters",
@@ -181,7 +184,7 @@
   "scan.aim": "Aim at the QR code on the host's screen.",
   "scan.cancel": "Cancel",
   "scan.notOurs": "This QR code is not an ivev pairing code.",
-  "scan.noCamera": "Cannot open the camera: {message}",
+  "scan.noCamera": "No camera found. Type the address instead.",
   "settings.animations": "Animations",
   "settings.animBest": "Best",
   "settings.animNormal": "Normal (lighter, for slower phones)",

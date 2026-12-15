@@ -16,8 +16,7 @@ import { connect, backendBase } from "./lib/connection.js";
 import { parsePairLink, parseAddress } from "./lib/pairing.js";
 import { canScan, startScan } from "./scanner.js";
 import { createIconStore } from "./lib/icons.js";
-import { openStore, memoryStore } from "./lib/store.js";
-import { debug } from "./lib/debug.js"; // DEBUG (temporary): ?app, ?fresh, ?down… (see lib/debug.js)
+import { openStore } from "./lib/store.js";
 import { createData, gameKey } from "./lib/data.js";
 import { barAnimation } from "./lib/bars.js";
 
@@ -41,7 +40,7 @@ function toggleAnalysis(group) {
 let wasInBattle = false;
 // the Android app (Capacitor): the PC's address comes from the settings
 // (typed, or the pairing QR code), see the connect panel below
-const appMode = inApp() || debug.app;
+const appMode = inApp();
 const plugin = (name) => globalThis.Capacitor?.Plugins?.[name];
 // the backend: the PC set in Settings, else (browser / desktop) the page's own host
 const defaultHost = () => (appMode ? "" : new URL(backendBase(settings.port, globalThis.location, inNeutralino(), "")).hostname);
@@ -54,13 +53,11 @@ function readAddress(typed, port) {
   if (appMode && !typed) return null;
   return Number.isInteger(port) && port >= 1 && port <= 65535 ? { host: "", port } : null;
 }
-const backend = () => (debug.down ? "http://127.0.0.1:1" : debug.hang ? "http://10.255.255.1:8642" // (never answers)
-  : backendBase(settings.port, globalThis.location, inNeutralino(), settings.host));
+const backend = () => backendBase(settings.port, globalThis.location, inNeutralino(), settings.host);
 // caches (lib/data.js): the ROM's catalog, icons and PC boxes are fetched once
 // and kept; the latest snapshot too, shown while the backend is not reachable
-const store = debug.fresh ? memoryStore() : openStore();
+const store = openStore();
 const fetchJson = async (url) => {
-  if (debug.noCatalog && url.endsWith("/catalog")) throw new Error("debug: nocatalog");
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
@@ -77,7 +74,7 @@ let raw = null, offlineAt = null, catalogState = null;
 // you view another one doesn't move you. At startup the backend gets
 // STARTUP_WAIT_MS to answer with a game (decided: the first view is chosen).
 let live = null, viewKey = null, stored = null, decided = false, gameToDelete = null;
-const STARTUP_WAIT_MS = debug.wait ? 1e9 : globalThis.ivevStartupWaitMs ?? 2000; // (tests: shorter)
+const STARTUP_WAIT_MS = globalThis.ivevStartupWaitMs ?? 2000; // (tests: shorter)
 
 async function loadDicts() {
   const dicts = {};
@@ -363,7 +360,7 @@ function renderBox(snap) {
   if (key === boxView.key) return;
   boxView.key = key;
   const boxes = gameKey(snap) && snap.boxes ? data.boxesNow(gameKey(snap), hashes.length) : [];
-  const all = debug.emptyPc ? [] : boxEntries(boxes, snap);
+  const all = boxEntries(boxes, snap);
   const shown = sortEntries(filterEntries(all, boxView.filters), boxView.sort, boxView.reverse);
   boxView.list = shown;
   renderActiveFilters();
@@ -1123,27 +1120,42 @@ async function usePc({ host, port }) {
 }
 
 // The QR scanner, full screen; a pairing code read → use that PC.
-let scan = null;
+let scan = null, scanAimTimer = null;
+// a camera that can't be opened: our own words for the browser's error (its text differs per browser)
+const cameraError = (e) => (e?.name === "NotAllowedError" || e?.name === "SecurityError" ? "scan.denied"
+  : e?.name === "NotFoundError" || e?.name === "OverconstrainedError" ? "scan.noCamera" : "scan.cameraFailed");
 async function openScanner() {
   const { t } = i18n;
   $("scanner-msg").textContent = t("scan.aim");
+  $("scanner-cancel").textContent = t("scan.cancel");
+  $("scanner").classList.remove("failed");
   $("scanner").hidden = false;
+  const onText = (text) => {
+    const pc = parsePairLink(text);
+    if (!pc) { // another QR code: said for a moment, then back to aiming (still scanning)
+      $("scanner-msg").textContent = t("scan.notOurs");
+      clearTimeout(scanAimTimer);
+      scanAimTimer = setTimeout(() => { if (!$("scanner").hidden) $("scanner-msg").textContent = t("scan.aim"); }, 3000);
+      return;
+    }
+    closeScanner();
+    usePc(pc);
+  };
   try {
-    const s = await startScan($("scanner-video"), (text) => {
-      const pc = parsePairLink(text);
-      if (!pc) { $("scanner-msg").textContent = t("scan.notOurs"); return; }
-      closeScanner();
-      usePc(pc);
-    });
+    const s = await startScan($("scanner-video"), onText);
     if ($("scanner").hidden) s.stop(); // cancelled while the camera was starting
     else scan = s;
   } catch (e) {
-    $("scanner-msg").textContent = t("scan.noCamera", { message: e?.message ?? String(e) });
+    // no camera: no frame to aim with, the message in the middle, Back
+    $("scanner").classList.add("failed");
+    $("scanner-msg").textContent = t(cameraError(e));
+    $("scanner-cancel").textContent = t("scan.back");
   }
 }
 function closeScanner() {
   scan?.stop();
   scan = null;
+  clearTimeout(scanAimTimer);
   $("scanner").hidden = true;
 }
 
@@ -1166,7 +1178,6 @@ const liveKey = () => (connState === "open" ? liveKeyOf(live) : null);
 // A snapshot from the backend: kept (per game), and shown if it is the
 // viewed game's, or if no game is viewed (e.g. "no game running").
 function onSnapshot(snap) {
-  snap = debug.snapshot(snap);
   // bars don't move on the first snapshot after (re)connecting, nor on the
   // first one of a game after anything else (a reset: title screen, no save
   // loaded; another save or ROM): like opening the card
@@ -1266,7 +1277,6 @@ function start() {
   pickView();
   openConnection();
   if (!decided) setTimeout(decideOffline, STARTUP_WAIT_MS);
-  if (debug.press) setTimeout(() => $("connect-form").requestSubmit?.(), STARTUP_WAIT_MS + 300); // DEBUG
 }
 
 async function main() {
@@ -1275,7 +1285,6 @@ async function main() {
     Neutralino.events.on("windowClose", () => Neutralino.app.exit());
   }
   settings = await loadSettings();
-  if (debug.app) settings = { ...settings, host: debug.host }; // (not saved)
   const dicts = await loadDicts();
   i18n = createI18n(dicts, settings.lang);
   document.documentElement.lang = i18n.lang;

@@ -106,7 +106,8 @@ function showConn() {
     pill.className = "pill wait";
     return;
   }
-  const isLive = connState === "open" && lastSnap && offlineAt == null;
+  // (connected with the game's data missing is live too: the backend answers)
+  const isLive = connState === "open" && (lastSnap ? offlineAt == null : catalogState === "failed");
   if (!isLive && lastSnap && offlineAt != null) {
     pill.textContent = t("conn.offline");
     pill.className = "pill wait";
@@ -863,7 +864,7 @@ function renderPage() {
   const snap = lastSnap;
   const ids = ["party", "rows", "battle", "box"];
   if (screen === "games") { // a page of its own: no notices, no game data
-    for (const id of ["status", "loading", "connect"]) $(id).hidden = true;
+    for (const id of ["status", "loading", "connect", "nodata"]) $(id).hidden = true;
     $("game").textContent = snap?.game?.name ?? "";
     return;
   }
@@ -873,13 +874,17 @@ function renderPage() {
     const loading = catalogState === "loading" || !decided; // (startup: waiting for the backend)
     $("loading").hidden = !loading;
     if (loading && !$("loading").children.length) $("loading").replaceChildren(spinner(t("loading")));
-    $("status").hidden = catalogState !== "failed";
-    if (catalogState === "failed") $("status").textContent = t("status.noCatalog");
-    $("game").textContent = "";
+    $("status").hidden = true;
+    // connected, but the game's data couldn't be fetched: a message with Retry, centered
+    // (Party / Battle / PC, in place of the screen)
+    $("nodata").hidden = !(catalogState === "failed" && (screen === "party" || screen === "battle" || screen === "box"));
+    // the game of the backend answering now (e.g. its data missing), else none
+    $("game").textContent = connState === "open" ? live?.game?.name ?? live?.game?.code ?? "" : "";
     renderConnect(loading);
     return;
   }
   $("connect").hidden = true;
+  $("nodata").hidden = true;
   $("loading").hidden = true;
   $("game").textContent = snap.game?.name ?? snap.game?.code ?? "";
 
@@ -1042,7 +1047,7 @@ const addr = () => `${settings.host}:${settings.port}`;
 let connectAsked = false; // a connection was asked for by hand (Connect, Apply, QR code, link)
 function renderConnect(loading) {
   const { t } = i18n;
-  const idle = !loading;
+  const idle = !loading && connState !== "open"; // (connected but nothing to show, e.g. no catalog: not this panel)
   // Party / Battle / PC (in place of the PC's list and toolbar); not in Settings (it has the fields)
   const show = idle && (screen === "party" || screen === "battle" || screen === "box");
   $("connect").hidden = !show;
@@ -1251,6 +1256,7 @@ async function main() {
     usePc(pc);
   });
   $("connect-scan").addEventListener("click", openScanner);
+  $("nodata-retry").addEventListener("click", () => { catalogState = null; updateView(); }); // fetches the catalog again
   $("settings-scan").addEventListener("click", openScanner);
   $("scanner-cancel").addEventListener("click", closeScanner);
   // the pill: offline or failing in the app → Settings (change the PC)

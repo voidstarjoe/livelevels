@@ -1,4 +1,7 @@
 {
+  "nodata.title": "Game data not loaded",
+  "nodata.text": "The backend couldn't send the game's data.",
+  "nodata.retry": "Retry",
   "games.emptyTitle": "No games yet",
   "hint.title": "No host connected",
   "hint.guide": "Setup guide:",
@@ -121,7 +124,6 @@
   "battle.yours": "Your team",
   "battle.opponent": "Opponent",
   "conn.offline": "offline",
-  "status.noCatalog": "Cannot load the game data from the backend.",
   "box.search": "Search species…",
   "box.sortLabel": "Sort",
   "box.sort.position": "PC order",

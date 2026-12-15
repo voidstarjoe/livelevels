@@ -1,4 +1,7 @@
 {
+  "nodata.title": "Dati del gioco non caricati",
+  "nodata.text": "Il backend non è riuscito a inviare i dati del gioco.",
+  "nodata.retry": "Riprova",
   "games.emptyTitle": "Nessuna partita",
   "hint.title": "Nessun host collegato",
   "hint.guide": "Guida all'installazione:",
@@ -96,7 +99,6 @@
   "battle.yours": "Tuoi",
   "battle.opponent": "Avversario",
   "conn.offline": "offline",
-  "status.noCatalog": "Impossibile caricare i dati del gioco dal backend.",
   "box.search": "Cerca specie…",
   "box.sortLabel": "Ordina",
   "box.sort.position": "Ordine del PC",

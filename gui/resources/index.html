@@ -65,6 +65,12 @@
       </form>
       <p class="muted guide"><span data-i18n="hint.guide">Setup guide:</span> <a class="ext" href="https://github.com/example/ivev">github.com/example/ivev</a></p>
     </section>
+    <!-- connected, but the game's data (the ROM's catalog) couldn't be fetched -->
+    <section id="nodata" class="connect" hidden>
+      <p class="hint-title" data-i18n="nodata.title">Game data not loaded</p>
+      <p class="muted" data-i18n="nodata.text">The backend couldn't send the game's data.</p>
+      <button id="nodata-retry" type="button" data-i18n="nodata.retry">Retry</button>
+    </section>
 
     <!-- screens: one visible at a time, chosen with the nav bar -->
     <div id="screen-party" class="screen">

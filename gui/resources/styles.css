@@ -43,6 +43,7 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 #conn { grid-area: conn; }
 #game { grid-area: game; }
 #game { font-size: 0.75rem; text-align: right; }
+#game:empty::before { content: "\00a0"; } /* no game: the line keeps its height, the top bar too */
 .game-line { display: contents; }
 /* the switch to the Games page: a bordered button beside the pill and the
    game's name (the two rows it switches) */
@@ -700,7 +701,8 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 main:has(> #loading:not([hidden])) > .screen, main:has(> #connect:not([hidden])) > .screen { flex: 0 0 auto; }
 /* nothing connected: the connect panel instead of the screen (Party / Battle / PC:
    its toolbar and list), which takes no room, so the panel sits at the same place on each */
-main:has(> #connect:not([hidden])) > .screen { display: none; }
+main:has(> #connect:not([hidden])) > .screen, main:has(> #nodata:not([hidden])) > .screen { display: none; }
+#nodata button { align-self: center; margin-top: 1.2rem; min-width: 6rem; }
 /* the start hint (nothing to show, nothing connected): in the middle too */
 #screen-games:has(.games-empty) { flex: 1; display: flex; flex-direction: column; }
 #games:has(.games-empty) { flex: 1; display: flex; }

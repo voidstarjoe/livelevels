@@ -157,7 +157,7 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   dom["box-search"].value = "rat";
   dom["box-search"].listeners.input[0]();
   assert.equal(rowsNow(), 0);
-  assert.equal(dom.box.textContent, "No Pokémon matches the filters.");
+  assert.equal(dom.box.textContent, "No matches", "only the search: no button");
   assert.equal(dom["box-search-clear"].hidden, false, "text: the × shows");
   dom["box-search-clear"].listeners.click[0]();
   assert.equal(dom["box-search"].value, "");
@@ -195,6 +195,7 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   pick("S");
   assert.equal(grid(), gridBefore, "a pick updates the sheet in place (rebuilding it cost a frame on the phone)");
   assert.equal(rowsNow(), 0, "at least S");
+  assert.equal(dom.box.textContent, "No matchesClear filters", "a filter: the message offers to clear the filters");
   assert.equal(dom["box-active"].children[0].textContent, "≥ S ×");
   assert.equal(dom["box-filter-count"].textContent, "1");
   assert.equal(secs()[1].children[0].textContent, "Grade1▸", "the section shows its count");

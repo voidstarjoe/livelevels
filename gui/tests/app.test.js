@@ -122,6 +122,18 @@ test("a backend error or another contract version, nothing kept: the message on 
   awake.length = 0; // (the screen-on calls of this connection: not the next tests' business)
 });
 
+test("live, the PC not readable yet (the title screen), none kept here: a message, not a spinner", async () => {
+  source().onopen();
+  source().handlers.snapshot({ data: JSON.stringify({ ...snap, boxes: null }) });
+  await settle();
+  const nav = (name) => dom.nav.children.find((b) => b.dataset.screen === name).listeners.click[0]();
+  nav("box");
+  assert.equal(dom.box.textContent, "PC data not availableEnter your game once while connected to load the PC.");
+  nav("main");
+  source().onerror();
+  awake.length = 0;
+});
+
 test("a pairing link (camera app / QR) switches PC; connected → screen kept on", async () => {
   appListeners.appUrlOpen({ url: "ivev://connect?host=10.0.0.5&port=9000" });
   await settle();

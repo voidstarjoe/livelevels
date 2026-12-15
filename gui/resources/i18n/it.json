@@ -1,4 +1,7 @@
 {
+  "box.offlineTitle": "Dati del PC non disponibili",
+  "box.clearFilters": "Azzera i filtri",
+  "box.emptyTitle": "Il PC è vuoto",
   "party.emptyTitle": "Ancora nessun Pokémon",
   "party.empty": "La tua squadra è vuota.",
   "incompatible.title": "Backend non compatibile",
@@ -44,7 +47,7 @@
   "col.ivTotal": "IV totali",
   "col.evTotal": "EV totali",
   "col.stages": "Stadi",
-  "mon.invalid": "dati non validi",
+  "mon.invalid": "Dati illeggibili",
   "settings.port": "Porta del backend",
   "settings.lang": "Lingua",
   "settings.apply": "Applica",
@@ -117,9 +120,9 @@
   "box.colLv": "Lv",
   "box.colIv": "IV",
   "box.colBox": "Box",
-  "box.empty": "Il PC è vuoto.",
-  "box.offlineNone": "I box del PC non sono salvati su questo dispositivo. Collegati al gioco una volta per vederli anche offline.",
-  "box.noMatch": "Nessun Pokémon corrisponde ai filtri.",
+  "box.empty": "I Pokémon che depositi compaiono qui.",
+  "box.offlineNone": "Entra in partita almeno una volta mentre sei collegato per caricare il PC.",
+  "box.noMatch": "Nessun risultato",
   "box.removeFilter": "Togli il filtro",
   "loading": "Caricamento…",
   "box.op.gte": "Almeno",
@@ -168,7 +171,6 @@
   "view.battle": "Lotta",
   "view.settings": "Impostazioni",
   "conn.incompatibleInfo": "Backend incompatibile (contratto v{v}, questa app legge la v{expected})",
-  "conn.recap": "recap",
   "status.replay.title": "Riassunto del Quest Log",
   "status.replay.text": "I tuoi dati compaiono quando il riassunto finisce."
 }

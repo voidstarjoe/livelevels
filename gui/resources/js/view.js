@@ -223,7 +223,9 @@ export const CARD_SECTIONS = 5;
 export function monCard(mon, label, ctx) {
   const { snap, t } = ctx;
   const catalog = snap.catalog;
-  if (mon.invalid) return el("article", { class: "card" }, el("h3", {}, `${label}: ${t("mon.invalid")}`));
+  // data that fails the game's checksum: the game's "?" icon and a title, in the card's frame
+  if (mon.invalid) return el("article", { class: "card invalid", "aria-label": label },
+    el("div", { class: "invalid-body" }, monIcon(ctx.icons?.(0) ?? null), el("p", { class: "hint-title" }, t("mon.invalid"))));
   const sp = catalog.species[String(mon.speciesId)];
   const rules = snap.game?.rules;
   const foeOfTrainer = !ctx.own && ctx.trainer;

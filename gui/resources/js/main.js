@@ -100,10 +100,10 @@ function showConn() {
     return;
   }
   pill.title = "";
-  // the game is replaying its recap (fake party/PC): the kept data shows meanwhile
+  // the game is replaying its recap (fake party/PC): the kept data shows meanwhile, the pill says live
   if (connState === "open" && live?.status?.state === "replay") {
-    pill.textContent = t("conn.recap");
-    pill.className = "pill wait";
+    pill.textContent = t("conn.live");
+    pill.className = "pill live";
     return;
   }
   // (connected with the game's data missing is live too: the backend answers)
@@ -244,7 +244,7 @@ function fillDrawer(host, track, items) {
   const d = drawerFor(host, track);
   d.panel.replaceChildren(...items.map((it, i) => {
     const b = el("button", { type: "button", "aria-label": it.label,
-      class: "drawer-mon" + (it.fainted ? " fainted" : "") + (it.onField ? " on-field" : "") },
+      class: "drawer-mon" + (it.invalid ? " invalid" : "") + (it.fainted ? " fainted" : "") + (it.onField ? " on-field" : "") },
     monIcon(it.url, it.mark));
     b.addEventListener("click", () => { // the drawer stays open
       d.target = i === slideIndex(d.track) ? null : i;
@@ -358,7 +358,7 @@ function renderBox(snap) {
   const hashes = snap.boxes?.hashes ?? [];
   const key = JSON.stringify([snap.save?.id, hashes, boxView.filters, boxView.sort, boxView.reverse, i18n.lang, iconLoads,
     data.boxesNow(gameKey(snap), hashes.length).map((b) => b?.hash ?? null),
-    offlineAt != null, data.boxesLoaded(gameKey(snap), hashes.length)]);
+    offlineAt != null, !raw?.boxes, data.boxesLoaded(gameKey(snap), hashes.length)]);
   boxView.snap = snap;
   if (key === boxView.key) return;
   boxView.key = key;
@@ -369,15 +369,30 @@ function renderBox(snap) {
   renderActiveFilters();
   const iconOf = (id) => (snap.game?.romId ? icons.get(snap.game.romId, id) : null);
   const rowIcon = (id) => (snap.game?.romId ? icons.get(snap.game.romId, id, true) : null); // drawn part centered
-  // no box yet: being fetched, or (offline) none kept on this device
+  // no box yet: being fetched, or none kept on this device while the backend sends none
+  // (offline, or live but the PC not readable yet: the title screen, a reset)
   const none = !boxes.some(Boolean);
-  const missing = none && offlineAt != null && (!snap.boxes || data.boxesLoaded(gameKey(snap), hashes.length));
+  const noneComing = offlineAt != null || !raw?.boxes;
+  const missing = none && noneComing && (!snap.boxes || data.boxesLoaded(gameKey(snap), hashes.length));
   const loading = none && !missing;
-  $("box").className = "box-list" + (loading ? " loading" : "");
+  // nothing to list: a message in the middle of the list's room (like the other empty states);
+  // no PC data or an empty PC: no toolbar either (nothing to search)
+  const message = (title, text, button) => el("div", { class: "connect box-msg" },
+    el("p", { class: "hint-title" }, title), text ? el("p", { class: "muted" }, text) : null, button ?? null);
+  const anyFilter = $("box-active-line").hidden === false;
+  const clear = () => {
+    const b = el("button", { type: "button" }, t("box.clearFilters"));
+    b.addEventListener("click", clearFilters);
+    return b;
+  };
+  const empty = !loading && !missing && !all.length;
+  $("screen-box").classList.toggle("bare", missing || empty);
+  $("box").className = "box-list" + (loading ? " loading" : !shown.length ? " message" : "");
   $("box").replaceChildren(...(loading ? [spinner(t("loading"))]
-    : missing ? [el("p", { class: "muted" }, t("box.offlineNone"))]
+    : missing ? [message(t("box.offlineTitle"), t("box.offlineNone"))]
     : shown.length ? shown.map((e, i) => boxRow(e, { snap, icons: rowIcon }, () => openBoxCard(i)))
-      : [el("p", { class: "muted" }, t(all.length ? "box.noMatch" : "box.empty"))]));
+      : empty ? [message(t("box.emptyTitle"), t("box.empty"))]
+      : [message(t("box.noMatch"), null, anyFilter ? clear() : null)]));
   $("box").hidden = false;
   if (!$("overlay").hidden) renderOverlay();
 }
@@ -951,8 +966,8 @@ function renderPage() {
         party.map((m) => m.slot), foes.map((m) => m.slot));
       const drawerItems = (list, side) => list.map((m) => {
         const a = activeOf(side, m.slot), hp = a?.hp ?? m.hp;
-        return { url: icons.get(game, m.isEgg ? "egg" : m.speciesId, true), mark: heldMark(game, m),
-          label: m.nickname || speciesName(snap, m.speciesId),
+        return { url: icons.get(game, m.invalid ? 0 : m.isEgg ? "egg" : m.speciesId, true), mark: heldMark(game, m),
+          invalid: !!m.invalid, label: m.invalid ? t("mon.invalid") : m.nickname || speciesName(snap, m.speciesId),
           fainted: !m.isEgg && hp?.current === 0, onField: !!a };
       });
       fillDrawer(rowsView.ownRow, rowsView.own, drawerItems(party, "player"));
@@ -993,8 +1008,8 @@ function renderPage() {
         $("status").hidden = false;
       }
       fillDrawer($("party"), carousels.party.track, party.map((m) => ({
-        url: icons.get(game, m.isEgg ? "egg" : m.speciesId, true), mark: heldMark(game, m),
-        label: m.nickname || speciesName(snap, m.speciesId),
+        url: icons.get(game, m.invalid ? 0 : m.isEgg ? "egg" : m.speciesId, true), mark: heldMark(game, m),
+        invalid: !!m.invalid, label: m.invalid ? t("mon.invalid") : m.nickname || speciesName(snap, m.speciesId),
         fainted: !m.isEgg && m.hp?.current === 0, onField: false })));
       $("battle").replaceChildren();
       if (ended) showSlide(carousels.party?.track, endIndex, false);

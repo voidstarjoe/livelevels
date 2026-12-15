@@ -1,4 +1,7 @@
 {
+  "box.offlineTitle": "PC data not available",
+  "box.clearFilters": "Clear filters",
+  "box.emptyTitle": "The PC is empty",
   "party.emptyTitle": "No Pokémon yet",
   "party.empty": "Your party is empty.",
   "incompatible.title": "Backend Mismatch",
@@ -48,7 +51,7 @@
   "col.ivTotal": "IV total",
   "col.evTotal": "EV total",
   "col.stages": "Stages",
-  "mon.invalid": "invalid data",
+  "mon.invalid": "Unreadable data",
   "settings.port": "Backend port",
   "settings.lang": "Language",
   "settings.apply": "Apply",
@@ -142,9 +145,9 @@
   "box.colLv": "Lv",
   "box.colIv": "IV",
   "box.colBox": "Box",
-  "box.empty": "The PC is empty.",
-  "box.offlineNone": "The PC boxes were not kept on this device. Connect to the game once to see them offline too.",
-  "box.noMatch": "No Pokémon matches the filters.",
+  "box.empty": "Pokémon you deposit show up here.",
+  "box.offlineNone": "Enter your game once while connected to load the PC.",
+  "box.noMatch": "No matches",
   "box.removeFilter": "Remove filter",
   "loading": "Loading…",
   "box.op.gte": "At least",
@@ -193,7 +196,6 @@
   "view.battle": "Battle",
   "view.settings": "Settings",
   "conn.incompatibleInfo": "Incompatible backend (contract v{v}, this app reads v{expected})",
-  "conn.recap": "recap",
   "status.replay.title": "Quest Log Recap",
   "status.replay.text": "Your data shows when the recap ends."
 }

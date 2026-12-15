@@ -468,3 +468,12 @@ test("Battle screen, singles: a stripped-down card (header, radar + stage chart,
   assert.ok(ev.children[1].textContent.startsWith("+"));
   assert.ok(battleCard(mon, { snap, t, own: true, battle: field, radarHidden: true }).className.includes("no-radar"));
 });
+
+test("a Pokemon failing the checksum: the game's '?' icon (species 0) and a message in the card", () => {
+  const asked = [];
+  const card = monCard({ slot: 2, invalid: true }, "#2", { snap, t, own: true, icons: (id) => { asked.push(id); return "q.png"; } });
+  assert.ok(card.className.includes("invalid"));
+  assert.deepEqual(asked, [0]);
+  const text = (e) => [e.textContent ?? "", ...(e.children ?? []).map(text)].join(" ");
+  assert.ok(text(card).includes("Unreadable data"));
+});

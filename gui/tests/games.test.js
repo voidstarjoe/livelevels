@@ -144,11 +144,11 @@ test("live, but the PC isn't readable yet (title screen): the boxes kept for the
   assert.ok(dom.box.children.length > 0, "the kept PC rows");
 });
 
-test("the game replays its recap (fake party/PC): the viewed game stays with its kept data, pill 'recap'", async () => {
+test("the game replays its recap (fake party/PC): the viewed game stays with its kept data, pill 'live'", async () => {
   source.handlers.snapshot({ data: JSON.stringify({ type: "snapshot", v: 2, seq: 30, backend: rawSnap.backend,
     status: { state: "replay", message: null }, game: { code: "AGB-BPRE" } }) });
   await settle(50);
-  assert.equal(dom.conn.textContent, "recap");
+  assert.equal(dom.conn.textContent, "live", "the backend answers: live, no 'recap' pill");
   assert.equal(dom.status.hidden, true, "no notice: the kept data shows");
   assert.ok(dom.box.children.length > 0 && !dom.box.className.includes("loading"), "the kept PC, not the fake one");
   source.handlers.snapshot({ data: JSON.stringify({ ...rawSnap, seq: 31 }) });

@@ -38,7 +38,7 @@ test("every key used by the page exists in the default language", () => {
   }
   // keys built at runtime: "conn." + state, "status." + state, "side." + side, "battle." + kind
   for (const st of ["no-game", "unsupported", "error", "replay"]) for (const p of ["title", "text"]) used.add(`status.${st}.${p}`);
-  for (const k of ["conn.connecting", "conn.open", "conn.retrying", "conn.closed", "conn.recap", "side.player", "side.opponent", "battle.wild", "battle.trainer",
+  for (const k of ["conn.connecting", "conn.open", "conn.retrying", "conn.closed", "side.player", "side.opponent", "battle.wild", "battle.trainer",
     // format.js / view.js: "verdict." + v, "imp." + n, "role." + r, "cat." + c, "an.hp." + u, "evs." + r
     "verdict.ideal", "verdict.good", "verdict.neutral", "verdict.poor", "verdict.harmful",
     "imp.0", "imp.1", "imp.2", "imp.3", "role.physical", "role.special", "role.mixed", "role.defensive",

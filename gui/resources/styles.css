@@ -244,6 +244,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @keyframes hint-up { 0%, 100% { translate: 0 -0.1rem; } 50% { translate: 0 -0.6rem; } }
 @media (prefers-reduced-motion: reduce) { .row-hint { animation: none; } }
 .card > * { align-self: start; } /* a section taller in the next card leaves space below, not inside */
+/* a Pokemon whose data fails the checksum: the "?" icon and a message, centered over every section */
+.card.invalid { display: flex; align-items: center; justify-content: center; }
+.card.invalid > .invalid-body { align-self: center; display: flex; flex-direction: column;
+  align-items: center; text-align: center; gap: 0.4rem; padding: 2rem 1rem; }
 /* a stage chart without radar (trainer's Pokemon) is centered in the row, like
    the one next to the radar in the card beside it */
 .card > .viz.stages-only { align-self: stretch; }
@@ -694,7 +698,10 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 /* the Box screen's list area fills the room left: the spinner sits in its middle */
 #screen-box { flex: 1; display: flex; flex-direction: column; }
-.box-list.loading { flex: 1; display: flex; }
+.box-list.loading, .box-list.message { flex: 1; display: flex; }
+/* no PC data or an empty PC: the message alone, no toolbar */
+#screen-box.bare .box-tools { display: none; }
+.box-msg button { align-self: center; margin-top: 1.2rem; min-width: 6rem; }
 #loading { flex: 1; }
 /* while it shows (startup, "Connecting to…"), the screen under it takes no
    room: the spinner sits in the middle of the area between the bars */
@@ -802,6 +809,7 @@ html.anim-normal .collapsible.open .sec-inner { opacity: 1; transition: opacity 
   border: 2px solid transparent; border-radius: 8px; background: none;
 }
 .drawer-mon .icon { width: 48px; height: 48px; }
+.drawer-mon.invalid .icon { width: 41px; height: 41px; } /* the "?" icon: smaller */
 .drawer-mon.current { border-color: var(--text); }
 .drawer-mon.fainted .icon { filter: grayscale(1); opacity: 0.45; }
 /* on the field: a small red dot (the color of the lit battle button) */

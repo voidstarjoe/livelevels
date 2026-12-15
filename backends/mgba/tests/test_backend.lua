@@ -256,6 +256,42 @@ do
 end
 
 ------------------------------------------------------------------------
+-- The in-battle party menu reorders gPlayerParty while it is open (the
+-- active Pokemon first): the field is still found (by personality) and the
+-- party keeps its order; a read halfway through the swap is ignored
+------------------------------------------------------------------------
+do
+  local P, SIZE = ctx.addr.playerParty, 100
+  local r8, r16, r32 = emu.read8, emu.read16, emu.read32
+  local mode = "normal"
+  local function map(a)
+    if mode == "normal" or a < P or a >= P + 2 * SIZE then return a end
+    if mode == "torn" then return a < P + SIZE and a + SIZE or a end -- slot 1 = a copy of slot 2
+    return a < P + SIZE and a + SIZE or a - SIZE -- slots 1 and 2 swapped
+  end
+  emu.read8 = function(e, a) return r8(e, map(a)) end
+  emu.read16 = function(e, a) return r16(e, map(a)) end
+  emu.read32 = function(e, a) return r32(e, map(a)) end
+  local function snapNow() return D.decode(json.encode(dto.build({ backend = {}, gameCode = "AGB-BPRE", state = "ok" }))) end
+  local function pids(sn) local t = {} for i, m in ipairs(sn.party) do t[i] = m.pid end return table.concat(t, ",") end
+  local before = snapNow()
+  assert(before.battle.pending == false, "fixture battle")
+  mode = "swapped"
+  local during = snapNow()
+  assert(pids(during) == pids(before), "the party keeps the battle's order while the menu has it reordered")
+  assert(during.battle.pending == false and #during.battle.active == 2 and during.battle.active[1].slot == 1,
+    "the active Pokemon still found, at its slot in the reported order")
+  mode = "torn"
+  local torn = snapNow()
+  assert(pids(torn) == pids(before) and torn.battle.pending == false, "a read halfway through the swap: the last good party")
+  snapNow()
+  local still = snapNow()
+  assert(pids(still) ~= pids(before), "a party broken for more than 2 reads shows as it is (a real problem)")
+  emu.read8, emu.read16, emu.read32 = r8, r16, r32
+  print("OK: in-battle party menu (party reordered in RAM)")
+end
+
+------------------------------------------------------------------------
 -- Status decoding (STATUS1)
 ------------------------------------------------------------------------
 do

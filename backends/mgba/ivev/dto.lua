@@ -61,16 +61,57 @@ local function monDto(m, slot)
   return d
 end
 
+local function readRaw(base, count)
+  local raw = {}
+  for i = 0, count - 1 do raw[#raw + 1] = pokemon.read(base + i * pokemon.PARTY_SIZE, true) end
+  return raw
+end
+local function dtoList(raw)
+  local list = json.array()
+  for i, m in ipairs(raw) do list[i] = monDto(m, i) end
+  return list
+end
 local function readParty(base, count)
-  local list, raw = json.array(), {}
-  for i = 0, count - 1 do
-    local m = pokemon.read(base + i * pokemon.PARTY_SIZE, true)
-    if m then
-      list[#list + 1] = monDto(m, i + 1)
-      raw[i + 1] = m
-    end
+  local raw = readRaw(base, count)
+  return dtoList(raw), raw
+end
+
+-- During a battle the player's party keeps the order it had when the battle
+-- started: the in-battle party menu reorders gPlayerParty while it is open
+-- (the active Pokemon first) and puts it back when it closes; the cards
+-- shouldn't shuffle meanwhile. A Pokemon that joins during the battle (a
+-- catch) goes last. A read caught halfway through the reordering (a slot
+-- that fails the checksum, or the same Pokemon twice) is ignored: the last
+-- good one is used, for 2 reads at most. Not in a battle: the order as it is.
+local inBattle = { order = nil, good = nil }
+local function battleParty(base, count)
+  local raw = readRaw(base, count)
+  if not battle.inBattle() then
+    inBattle.order, inBattle.good = nil, nil
+    return raw
   end
-  return list, raw
+  local byPid, broken = {}, false
+  for _, m in ipairs(raw) do
+    if m.invalid or byPid[m.pid] then broken = true else byPid[m.pid] = m end
+  end
+  if broken then -- (a slot that stays broken is a real problem: shown after 2 reads, ~1 s)
+    inBattle.broken = (inBattle.broken or 0) + 1
+    return inBattle.broken <= 2 and inBattle.good or raw
+  end
+  inBattle.broken = 0
+  if not inBattle.order then
+    inBattle.order = {}
+    for i, m in ipairs(raw) do inBattle.order[i] = m.pid end
+  end
+  local out, used = {}, {}
+  for _, pid in ipairs(inBattle.order) do
+    if byPid[pid] then out[#out + 1] = byPid[pid]; used[pid] = true end
+  end
+  for _, m in ipairs(raw) do
+    if not used[m.pid] then out[#out + 1] = m; inBattle.order[#inBattle.order + 1] = m.pid end
+  end
+  inBattle.good = out
+  return out
 end
 
 -- catalog: every referenced species + its evolution chain, and their abilities
@@ -107,6 +148,13 @@ local function buildCatalog(speciesIds)
   return { species = species, abilities = abilities, types = types }
 end
 
+-- The Pokemon on the field, found by personality (not by party index: while
+-- the in-battle party menu is open the game reorders gPlayerParty, the
+-- active one first, and puts it back when the menu closes). The personality
+-- also tells a stale gBattleMons apart: at the start of a battle the field
+-- indexes are set a moment before gBattleMons, which still holds the last
+-- battle's Pokemon (same species = a rematch); that side then isn't found
+-- and the battle stays pending.
 local function readBattle(partyRaw, enemyRaw)
   if not battle.inBattle() then return json.null end
   local s = battle.state()
@@ -114,14 +162,14 @@ local function readBattle(partyRaw, enemyRaw)
   local sides = 0
   for _, side in ipairs({ { "player", s.player, partyRaw }, { "opponent", s.opponent, enemyRaw } }) do
     local found = false
-    for slot, b in pairs(side[2]) do
-      local m = side[3][slot]
+    for _, b in pairs(side[2]) do
       local bm = battle.mon(b)
-      -- the same Pokemon (personality, not just species): at the start of a
-      -- battle the field indexes are set a moment before gBattleMons, which
-      -- still holds the last battle's Pokemon (same species = a rematch);
-      -- the opponent's side then fails and the battle stays pending
-      if m and not m.invalid and bm.species == m.species and bm.personality == m.pid then
+      local slot, m
+      for i = 1, 6 do
+        local x = side[3][i]
+        if x and not x.invalid and x.pid == bm.personality and x.species == bm.species then slot, m = i, x break end
+      end
+      if m then
         local stages = stats5(bm.stages)
         stages.acc, stages.eva = bm.acc, bm.eva
         active[#active + 1] = { side = side[1], position = b, slot = slot,
@@ -260,7 +308,8 @@ function dto.build(env)
     snap.status = { state = "error", message = "invalid party count " .. count }
     return snap
   end
-  local party, partyRaw = readParty(A.playerParty, count)
+  local partyRaw = battleParty(A.playerParty, count)
+  local party = dtoList(partyRaw)
   local enemy, enemyRaw = readParty(A.enemyParty, 6)
   snap.party = party
   snap.opponent = { lastBattle = not battle.inBattle(), party = enemy }

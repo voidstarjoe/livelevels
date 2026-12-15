@@ -17,7 +17,7 @@ const { t } = createI18n({ en }, "en");
 test("party card: stats rows, EXP bar, facts, analysis", () => {
   const card = monCard(snap.party[0], "#1", { snap, t, own: true, battle: null, pokerusNote: false });
   const text = card.textContent;
-  for (const want of ["PIDGEY", "Lv.13", "Docile", "Pending", "Lv.14", "EXP", "220/351", "Hidden Power",
+  for (const want of ["PIDGEY", "Lv.13", "Docile", "Pending", "Next Lv.", "EXP", "220/351", "Hidden Power",
     "KEEN EYE", "Analysis (as PIDGEOT, physical attacker)", "Verdict"]) {
     assert.ok(text.includes(want), `missing "${want}" in: ${text.slice(0, 300)}`);
   }
@@ -187,7 +187,7 @@ test("PC Pokemon card: stats computed (the game computes them on withdrawal), no
   const { stats, hp, status, sleepTurns, ...boxMon } = snap.party[0];
   const card = monCard(boxMon, "1", { snap, t, own: true, box: true, icons: () => null });
   const rows = card.findAll((e) => e.tag === "tr").map((r) => r.children[0].textContent);
-  assert.deepEqual(rows, ["", "IV", "EV", "Stats", `Lv.${boxMon.level + 1}`]);
+  assert.deepEqual(rows, ["", "IV", "EV", "Stats", "Next Lv."]);
   const statsRow = card.findAll((e) => e.tag === "tr").find((r) => r.children[0].textContent === "Stats");
   assert.deepEqual(statsRow.children.slice(1, 7).map((c) => Number(c.textContent)), Object.values(stats),
     "the same stats the game stored (this Pokemon has nothing pending)");

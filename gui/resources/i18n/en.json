@@ -84,7 +84,7 @@
   "row.stage": "Stage",
   "row.battle": "Battle",
   "row.pending": "Pending",
-  "row.nextLevel": "Lv.{level}",
+  "row.nextLevel": "Next Lv.",
   "row.total": "Total",
   "note.battle": "HP = current",
   "fact.exp": "EXP",

@@ -169,7 +169,8 @@
 
   <!-- QR code scanner (phone app, pairing): the camera full screen -->
   <div id="scanner" class="scanner" hidden>
-    <video id="scanner-video" playsinline muted></video>
+    <!-- a transparent poster: Android's WebView draws a big play symbol on an empty video -->
+    <video id="scanner-video" playsinline muted poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
     <div class="scanner-frame" aria-hidden="true"></div>
     <p id="scanner-msg" data-i18n="scan.aim">Aim at the QR code on the PC screen.</p>
     <button id="scanner-cancel" type="button" data-i18n="scan.cancel">Cancel</button>

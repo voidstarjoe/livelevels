@@ -32,6 +32,7 @@ export async function startScan(video, onText) {
   video.setAttribute("playsinline", "");
   video.muted = true;
   await video.play();
+  video.classList.add("live"); // shown from now on (styles.css: hidden before, e.g. during the permission prompt)
   const canvas = document.createElement("canvas");
   const g = canvas.getContext("2d", { willReadFrequently: true });
   let stopped = false, raf = 0;
@@ -56,6 +57,7 @@ export async function startScan(video, onText) {
       cancelAnimationFrame(raf);
       for (const t of stream.getTracks()) t.stop();
       video.srcObject = null;
+      video.classList.remove("live");
     },
   };
 }

@@ -1327,7 +1327,8 @@ async function main() {
     document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
     await saveSettings(settings);
   });
-  for (const lang of Object.keys(dicts)) $("lang").append(el("option", { value: lang }, lang));
+  // each language by its own name (found even in a language you don't read)
+  for (const lang of Object.keys(dicts)) $("lang").append(el("option", { value: lang }, dicts[lang]["lang.name"] ?? lang));
   $("lang").value = i18n.lang;
   // the language applies (and is saved) at once
   $("lang").addEventListener("change", async () => {

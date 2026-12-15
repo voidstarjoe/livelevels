@@ -454,6 +454,10 @@ test("an empty party: a message in place of the Party screen, not on the PC", ()
   assert.equal(dom.status.hidden, true);
 });
 
+test("Settings: each language by its own name", () => {
+  assert.deepEqual(dom.lang.children.map((o) => [o.attrs?.value ?? o.value, o.textContent]), [["en", "English"], ["it", "Italiano"]]);
+});
+
 test("backend gone: retrying state", () => {
   source.readyState = 0;
   source.onerror();

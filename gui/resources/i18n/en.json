@@ -20,9 +20,12 @@
   "conn.retrying": "unreachable",
   "conn.closed": "disconnected",
   "conn.incompatible": "incompatible",
-  "status.no-game": "No game loaded in the emulator.",
-  "status.unsupported": "Unsupported game: {message}",
-  "status.error": "Backend error: {message}",
+  "status.no-game.title": "No game running",
+  "status.no-game.text": "Start a supported game on the host.",
+  "status.unsupported.title": "Game not supported",
+  "status.unsupported.text": "{message}",
+  "status.error.title": "Backend Error",
+  "status.error.text": "{message}",
   "section.battle": "Battle",
   "section.party": "Party",
   "section.box": "Box {n}",
@@ -187,5 +190,6 @@
   "view.settings": "Settings",
   "conn.incompatibleInfo": "Incompatible backend (contract v{v}, this GUI reads v{expected})",
   "conn.recap": "recap",
-  "status.replay": "The game is showing the recap of your last session: the data shows when it ends."
+  "status.replay.title": "Quest Log Recap",
+  "status.replay.text": "Your data shows when the recap ends."
 }

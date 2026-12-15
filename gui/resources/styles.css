@@ -701,7 +701,9 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 main:has(> #loading:not([hidden])) > .screen, main:has(> #connect:not([hidden])) > .screen { flex: 0 0 auto; }
 /* nothing connected: the connect panel instead of the screen (Party / Battle / PC:
    its toolbar and list), which takes no room, so the panel sits at the same place on each */
-main:has(> #connect:not([hidden])) > .screen, main:has(> #nodata:not([hidden])) > .screen { display: none; }
+main:has(> #connect:not([hidden])) > .screen, main:has(> #nodata:not([hidden])) > .screen,
+main:has(> #status:not([hidden])) > .screen { display: none; }
+#status .loading-area { flex: none; min-height: 0; margin-top: 1.4rem; }
 #nodata button { align-self: center; margin-top: 1.2rem; min-width: 6rem; }
 /* the start hint (nothing to show, nothing connected): in the middle too */
 #screen-games:has(.games-empty) { flex: 1; display: flex; flex-direction: column; }

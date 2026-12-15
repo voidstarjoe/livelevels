@@ -19,9 +19,12 @@
   "conn.retrying": "irraggiungibile",
   "conn.closed": "disconnesso",
   "conn.incompatible": "incompatibile",
-  "status.no-game": "Nessun gioco caricato nell'emulatore.",
-  "status.unsupported": "Gioco non supportato: {message}",
-  "status.error": "Errore del backend: {message}",
+  "status.no-game.title": "Nessun gioco in corso",
+  "status.no-game.text": "Avvia un gioco supportato sull'host.",
+  "status.unsupported.title": "Gioco non supportato",
+  "status.unsupported.text": "{message}",
+  "status.error.title": "Errore del backend",
+  "status.error.text": "{message}",
   "section.battle": "Lotta",
   "section.party": "Party",
   "section.box": "Box {n}",
@@ -162,5 +165,6 @@
   "view.settings": "Impostazioni",
   "conn.incompatibleInfo": "Backend incompatibile (contratto v{v}, questa GUI legge la v{expected})",
   "conn.recap": "recap",
-  "status.replay": "Il gioco sta mostrando il riassunto dell'ultima sessione: i dati compaiono quando finisce."
+  "status.replay.title": "Riassunto del Quest Log",
+  "status.replay.text": "I tuoi dati compaiono quando il riassunto finisce."
 }

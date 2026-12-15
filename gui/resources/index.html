@@ -25,7 +25,12 @@
   </header>
 
   <main>
-    <p id="status" class="notice" hidden></p>
+    <!-- the backend answers but has nothing to show (no game, unsupported, error,
+         the Quest Log recap): in place of Party / Battle / PC, centered -->
+    <section id="status" class="connect" hidden>
+      <p id="status-title" class="hint-title"></p>
+      <p id="status-text" class="muted"></p>
+    </section>
     <div id="loading" class="loading-area" hidden></div>
 
     <!-- nothing to show, nothing connected (browser, desktop and app alike):

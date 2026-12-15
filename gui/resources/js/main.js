@@ -889,9 +889,14 @@ function renderPage() {
   $("game").textContent = snap.game?.name ?? snap.game?.code ?? "";
 
   const st = snap.status?.state;
-  $("status").hidden = st === "ok";
+  // the backend answers but has nothing to show: a message in place of Party / Battle / PC
+  // (Settings stays as it is); the recap ends by itself: a spinner under it
+  $("status").hidden = st === "ok" || !(screen === "party" || screen === "battle" || screen === "box");
   if (st !== "ok") {
-    $("status").textContent = t("status." + st, { message: snap.status?.message ?? "" });
+    $("status-title").textContent = t(`status.${st}.title`);
+    $("status-text").textContent = t(`status.${st}.text`, { message: snap.status?.message ?? "" });
+    $("status").querySelector?.(".loading-area")?.remove();
+    if (st === "replay") $("status").append(spinner(t("loading")));
     for (const id of ids) $(id).hidden = true;
   } else {
     const party = snap.party ?? [], foes = snap.opponent?.party ?? [];

@@ -41,7 +41,7 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
     if (!catalogLoads.has(romId)) {
       catalogLoads.set(romId, (async () => {
         let c = await store.get(`cat-${romId}`);
-        if (!c) {
+        if (!c?.items) { // (none kept, or kept before the catalog had the item names)
           c = await fetchJson(`${base()}/catalog`);
           if (c.romId !== romId) throw new Error(`catalog of ${c.romId}, wanted ${romId}`);
           await store.put(`cat-${romId}`, c);

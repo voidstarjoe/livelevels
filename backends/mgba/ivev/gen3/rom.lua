@@ -143,17 +143,31 @@ local function rgb(c) -- BGR555 -> "#rrggbb"
 end
 local function romPtr(p) return p >= 0x08000000 and p < 0x0A000000 end
 
-function R.icon(sp)
-  if sp < 0 or sp >= R.MAX_SPECIES then return nil end
-  local gfx = ctx.r32(ctx.addr.monIcons + sp * 4)
-  local pal = ctx.r32(ctx.addr.monIconPals + ctx.r8(ctx.addr.monIconPalIdx + sp) * 8)
-  if not romPtr(gfx) or not romPtr(pal) then return nil end
+-- Item names: { [id] = name } for every item of gItems (44B entries, name
+-- 14B @0, id u16 @14). Unused entries have id 0 ("????????"); the table ends
+-- at the first entry that is neither.
+local ITEM_SIZE, ITEM_NAME_SIZE, MAX_ITEMS = 44, 14, 1024
+local UNUSED_ITEM = string.rep("?", 8)
+function R.itemNames()
+  local names, base = {}, ctx.addr.items
+  for id = 1, MAX_ITEMS - 1 do
+    local e = base + id * ITEM_SIZE
+    local field, name = ctx.r16(e + 14), text.decode(e, ITEM_NAME_SIZE)
+    if field == id then names[id] = name
+    elseif not (field == 0 and name == UNUSED_ITEM) then break end
+  end
+  return names
+end
+
+-- Draws 4bpp 8x8 tiles (tilesWide x tilesHigh, row by row) with a palette:
+-- { palette = 16 "#rrggbb", pixels = one hex digit per pixel, row by row }.
+local function tiles(gfx, pal, tilesWide, tilesHigh)
   local palette = {}
   for i = 0, 15 do palette[i + 1] = rgb(ctx.r16(pal + i * 2)) end
   local rows = {}
-  for y = 1, 32 do rows[y] = {} end
-  for t = 0, 15 do
-    local tx, ty = t % 4, t // 4
+  for y = 1, tilesHigh * 8 do rows[y] = {} end
+  for t = 0, tilesWide * tilesHigh - 1 do
+    local tx, ty = t % tilesWide, t // tilesWide
     for y = 0, 7 do
       local w, row = ctx.r32(gfx + t * 32 + y * 4), rows[ty * 8 + y + 1]
       for x = 0, 7 do
@@ -162,8 +176,24 @@ function R.icon(sp)
       end
     end
   end
-  for y = 1, 32 do rows[y] = table.concat(rows[y]) end
+  for y = 1, tilesHigh * 8 do rows[y] = table.concat(rows[y]) end
   return { palette = palette, pixels = table.concat(rows) }
+end
+
+-- The mark the party menu draws over the icon of a Pokemon holding an item
+-- (8x8; the second tile, the mail's, is not used).
+function R.heldItemIcon()
+  local a = ctx.addr
+  if not a.heldItemIcon or not a.heldItemPal then return nil end
+  return tiles(a.heldItemIcon, a.heldItemPal, 1, 1)
+end
+
+function R.icon(sp)
+  if sp < 0 or sp >= R.MAX_SPECIES then return nil end
+  local gfx = ctx.r32(ctx.addr.monIcons + sp * 4)
+  local pal = ctx.r32(ctx.addr.monIconPals + ctx.r8(ctx.addr.monIconPalIdx + sp) * 8)
+  if not romPtr(gfx) or not romPtr(pal) then return nil end
+  return tiles(gfx, pal, 4, 4)
 end
 
 return R

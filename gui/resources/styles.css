@@ -257,6 +257,11 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
    height, so the HP and EXP bars stay together */
 .icon-col { grid-row: 1 / span 4; display: grid; justify-items: center; align-content: start; gap: 2px; }
 .icon { display: block; width: 64px; height: 64px; image-rendering: pixelated; }
+/* holding an item: the game's held-item mark (8x8) over the icon's bottom
+   right corner, scaled like the icon (a quarter of its side) */
+.icon.has-mark { position: relative; }
+.icon.has-mark > .icon-img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.held-mark { position: absolute; right: 0; bottom: 0; width: 25%; height: 25%; image-rendering: pixelated; }
 .dex { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .gender { margin-left: 0.3rem; font-size: 1.15rem; font-weight: 700; line-height: 1; }
 .gender.male { color: #58a8f8; }
@@ -326,7 +331,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .bt-iv .tier { font-size: 1rem; }
 .btile .gbar { margin-top: 0; }
 .bt-bars { display: grid; gap: 0.3rem; }
-.btile .foe-of { grid-column: auto; margin-top: 0; }
+.btile .held-item { grid-column: auto; margin-top: 0; }
 .bt-yield { margin-top: 0.5rem; font-size: 0.8rem; text-align: center; }
 .btile .stages { flex: none; max-width: none; gap: 0.15rem; font-size: clamp(0.66rem, 4.2cqi, 0.8rem); }
 .btile .stage-row { grid-template-columns: 2.6em 1fr 2.6em; gap: 0.3rem; }
@@ -364,7 +369,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .nature { margin-top: 0.25rem; font-size: 0.8rem; color: var(--muted); }
 .nature strong { color: var(--text); }
 /* opponents: "WILD" / "Trainer: …" under the HP bar, aligned with its start */
-.foe-of { grid-column: 2 / -1; margin-top: 0.35rem; }
+.held-item { grid-column: 2 / -1; margin-top: 0.35rem; }
 .nature strong, .nature-eff { white-space: nowrap; } /* one line; wraps only on very narrow cards */
 
 /* type badges, like the in-game ones */
@@ -813,6 +818,8 @@ button.primary { background: var(--accent); color: #0b0d10; border-color: var(--
 #screen-settings label.check { display: flex; align-items: center; justify-content: space-between; flex-direction: row-reverse; gap: 1rem; color: var(--text); font-size: 0.95rem; }
 /* a checkbox drawn as a sliding switch (same look as the Sort sheet's .switch):
    off = grey track, knob on the left; on = blue track, knob on the right */
+/* a sheet's row with a label and a switch (Box filter "Holds an item") */
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.2rem 0; }
 input.toggle { appearance: none; -webkit-appearance: none; position: relative; flex: none; margin: 0; padding: 0;
   width: 2.6rem; height: 1.45rem; min-height: 0; border: none; border-radius: 999px; background: var(--border);
   cursor: pointer; transition: background-color 0.15s; }

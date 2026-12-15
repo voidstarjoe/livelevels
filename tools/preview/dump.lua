@@ -36,5 +36,6 @@ end
 write("boxes.json", "[" .. table.concat(boxes, ",") .. "]")
 for _, m in ipairs(snap.party or {}) do ids[tostring(m.speciesId)] = true end
 local parts = {}
+ids["item"] = true -- the held-item mark
 for id in pairs(ids) do local b = dto.icon(id); if b then parts[#parts + 1] = string.format("%q:%s", id, b) end end
 write("icons.json", "{" .. table.concat(parts, ",") .. "}")

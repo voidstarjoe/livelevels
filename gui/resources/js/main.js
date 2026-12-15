@@ -8,7 +8,7 @@
 // on Battle goes back to Party. Anywhere else the screen stays.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
 import { isCompatible, battleSummary, fieldOrder, speciesName, CONTRACT_VERSION } from "./lib/model.js";
-import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass } from "./view.js";
+import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon } from "./view.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
 import { loadSettings, saveSettings, inNeutralino, inApp } from "./lib/settings.js";
@@ -221,13 +221,14 @@ function drawerFor(host, track) {
   drawers.set(host, d);
   return d;
 }
-// items: one per Pokemon of the carousel, in its order: { url, label, fainted, onField }
+// items: one per Pokemon of the carousel, in its order: { url, mark, label, fainted, onField }
+// (mark: the held-item mark's URL, or null)
 function fillDrawer(host, track, items) {
   const d = drawerFor(host, track);
   d.panel.replaceChildren(...items.map((it, i) => {
     const b = el("button", { type: "button", "aria-label": it.label,
       class: "drawer-mon" + (it.fainted ? " fainted" : "") + (it.onField ? " on-field" : "") },
-    it.url ? el("img", { class: "icon", src: it.url, alt: "" }) : el("span", { class: "icon" }));
+    monIcon(it.url, it.mark));
     b.addEventListener("click", () => { // the drawer stays open
       d.target = i === slideIndex(d.track) ? null : i;
       clearTimeout(d.targetTimer);
@@ -330,7 +331,7 @@ const battleNav = { ownOnField: [] };
 // Every PC Pokemon in one list (lib/boxlist.js) with filters and sorting; a
 // row opens the Pokemon's card in an overlay (the list stays as it was under
 // it). The list is rebuilt only when its inputs change.
-const boxView = { filters: { text: "", types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [] },
+const boxView = { filters: { text: "", types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [], holds: false },
   sort: "position", reverse: false,
   list: [], index: -1, snap: null, key: null };
 let iconLoads = 0; // bumps when an icon arrives: the rows show icons too
@@ -379,7 +380,8 @@ function renderActiveFilters() {
     ...f.natures.map((v) => chip(`${t("box.sectionNature")}: ${t("verdict." + v)}`, () => { f.natures = f.natures.filter((x) => x !== v); })),
     ...STAT_KEYS.filter((k) => f.stats[k] > 0).map((k) => chip(`${STAT_LABELS[k]} ≥ ${f.stats[k]}`, () => { delete f.stats[k]; })),
     ...f.hpTypes.map((id) => chip(["HP ", typeBadge(types[id])], () => { f.hpTypes = f.hpTypes.filter((x) => x !== id); })),
-    ...f.boxes.map((i) => chip(`${t("box.colBox")} ${i + 1}`, () => { f.boxes = f.boxes.filter((x) => x !== i); }))];
+    ...f.boxes.map((i) => chip(`${t("box.colBox")} ${i + 1}`, () => { f.boxes = f.boxes.filter((x) => x !== i); })),
+    ...(f.holds ? [chip(t("box.holds"), () => { f.holds = false; })] : [])];
   $("box-active").replaceChildren(...chips);
   $("box-active-line").hidden = !chips.length;
   $("box-filter-count").hidden = !chips.length;
@@ -551,6 +553,13 @@ function renderFilterSheet() {
       el("span", {}, el("strong", {}, String(i + 1)), renamed(i) ? ` ${cached[i].name}` : ""),
       () => { f.boxes = toggleIn(f.boxes, i); change(); })));
 
+  // Items: one switch, "Holds an item"
+  const holds = el("input", { type: "checkbox", class: "toggle", role: "switch" });
+  holds.checked = f.holds;
+  holds.addEventListener("change", () => { f.holds = holds.checked; change(); });
+  sheetUpdaters.push(() => { holds.checked = f.holds; });
+  const items = el("label", { class: "switch-row" }, el("span", {}, t("box.holds")), holds);
+
   const body = $("sheet-body"), top = body.scrollTop;
   body.replaceChildren(
     sheetSection("type", "box.sectionType", () => f.types.length, el("div", { class: "type-grid" }, types)),
@@ -559,6 +568,7 @@ function renderFilterSheet() {
     sheetSection("stat", "box.sectionStat", () => STAT_KEYS.filter((k) => minOf(k) > 0).length,
       el("div", { class: "sec-stack" }, statKeys, sliderRow)),
     sheetSection("hp", "box.sectionHp", () => f.hpTypes.length, el("div", { class: "type-grid" }, hp)),
+    sheetSection("items", "box.sectionItems", () => (f.holds ? 1 : 0), items),
     sheetSection("box", "box.sectionBox", () => f.boxes.length, boxes));
   body.scrollTop = top;
 }
@@ -567,7 +577,7 @@ function openFilterSheet() {
   openSheet();
 }
 function clearFilters() {
-  Object.assign(boxView.filters, { types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [] });
+  Object.assign(boxView.filters, { types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [], holds: false });
   refreshBox();
 }
 
@@ -811,6 +821,8 @@ function render() {
   renderPage();
   animateBars();
 }
+// the held-item mark's image for a Pokemon holding an item (null otherwise / while it loads)
+const heldMark = (game, m) => (m.heldItemId > 0 && !m.isEgg ? icons.get(game, "item") : null);
 function renderPage() {
   const { t } = i18n;
   showConn();
@@ -873,7 +885,6 @@ function renderPage() {
       const a = activeOf(own ? "player" : "opponent", m.slot);
       const rival = a && !b.double ? active.find((x) => x.side !== a.side) ?? null : null;
       return { snap, t, own, battle: a, rival, trainer: !own && trainer, pokerusNote, icons: iconFor,
-        foeOf: snap.battle ? { kind: snap.battle.kind, trainer: snap.battle.trainer ?? null } : null,
         radarHidden: radarHidden[inBattle ? (own ? "own" : "foe") : "party"],
         ...fold(own ? "own" : "wild") };
     };
@@ -889,7 +900,8 @@ function renderPage() {
         party.map((m) => m.slot), foes.map((m) => m.slot));
       const drawerItems = (list, side) => list.map((m) => {
         const a = activeOf(side, m.slot), hp = a?.hp ?? m.hp;
-        return { url: icons.get(game, m.isEgg ? "egg" : m.speciesId, true), label: m.nickname || speciesName(snap, m.speciesId),
+        return { url: icons.get(game, m.isEgg ? "egg" : m.speciesId, true), mark: heldMark(game, m),
+          label: m.nickname || speciesName(snap, m.speciesId),
           fainted: !m.isEgg && hp?.current === 0, onField: !!a };
       });
       fillDrawer(rowsView.ownRow, rowsView.own, drawerItems(party, "player"));
@@ -924,7 +936,8 @@ function renderPage() {
       cardSection("party", t("section.party"),
         party.length ? party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, true))) : [el("p", { class: "muted" }, t("empty"))]);
       fillDrawer($("party"), carousels.party.track, party.map((m) => ({
-        url: icons.get(game, m.isEgg ? "egg" : m.speciesId, true), label: m.nickname || speciesName(snap, m.speciesId),
+        url: icons.get(game, m.isEgg ? "egg" : m.speciesId, true), mark: heldMark(game, m),
+        label: m.nickname || speciesName(snap, m.speciesId),
         fainted: !m.isEgg && m.hp?.current === 0, onField: false })));
       $("battle").replaceChildren();
       if (ended) showSlide(carousels.party?.track, endIndex, false);

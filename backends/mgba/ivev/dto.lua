@@ -228,8 +228,8 @@ end
 -- exposed for tests/tools: catalog of the given species (+ evolution chains)
 dto.catalog = buildCatalog
 
--- The whole catalog of the loaded ROM (every species 1..411 and the abilities
--- they use), built once per ROM: a table (logs) and its JSON (`/catalog`).
+-- The whole catalog of the loaded ROM (every species 1..411, the abilities
+-- they use, the item names), built once per ROM: a table (logs) and its JSON (`/catalog`).
 local full = { romId = nil, tbl = nil, text = nil }
 local function fullCatalog()
   local id = ctx.romId()
@@ -238,7 +238,10 @@ local function fullCatalog()
     for sp = 1, rom.DEX_SPECIES do ids[#ids + 1] = sp end
     local c = buildCatalog(ids)
     full.romId, full.tbl = id, c
-    full.text = json.encode({ v = dto.VERSION, romId = id, species = c.species, abilities = c.abilities, types = c.types })
+    c.items = {}
+    for itemId, name in pairs(rom.itemNames()) do c.items[tostring(itemId)] = name end
+    full.text = json.encode({ v = dto.VERSION, romId = id, species = c.species, abilities = c.abilities, types = c.types,
+      items = c.items })
   end
   return full
 end
@@ -322,6 +325,10 @@ end
 -- Icon of a species (`/icon/<id>`, docs/contract.md); id "egg" = the egg icon.
 -- Returns the JSON body, or nil if there is no such icon.
 function dto.icon(id)
+  if id == "item" then -- the held-item mark (8x8)
+    local icon = rom.heldItemIcon()
+    return icon and json.encode({ width = 8, height = 8, palette = icon.palette, pixels = icon.pixels })
+  end
   local sp = id == "egg" and rom.EGG or tonumber(id)
   if math.type(sp) ~= "integer" then return nil end
   local icon = rom.icon(sp)

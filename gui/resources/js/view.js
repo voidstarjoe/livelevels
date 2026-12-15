@@ -145,14 +145,23 @@ export function stageChart(b, t, rival = null, statusEl = null) {
     el("div", { class: "stage-row status-row" }, el("span"), el("span", { class: "status-slot" }, statusEl), el("span")));
 }
 
-// Opponents in a battle, under the HP bar: "WILD", or "Trainer: CLASS NAME"
-// (the label styled like a nature's name, the trainer like its effect)
-function foeOfLine(foeOf, t) {
-  const tr = foeOf.trainer;
-  return el("div", { class: "nature foe-of" }, foeOf.kind === "wild" ? el("strong", {}, t("foe.wild"))
-    : [el("strong", {}, t("foe.trainer")), tr ? [" ", el("span", { class: "nature-eff" },
-      [tr.className, tr.name].filter(Boolean).join(" "))] : null]);
+// Under the HP/EXP bars: "Item: NAME" when the Pokemon holds one (the label
+// styled like a nature's name, the item like its effect); nothing otherwise.
+function itemLine(mon, snap, t) {
+  if (!(mon.heldItemId > 0) || mon.isEgg) return null;
+  const name = snap.catalog.items?.[String(mon.heldItemId)] ?? `#${mon.heldItemId}`;
+  return el("div", { class: "nature held-item" }, el("strong", {}, t("item.label")), " ", el("span", { class: "nature-eff" }, name));
 }
+
+// A Pokemon's icon (a placeholder while it loads); holding an item, the
+// game's held-item mark over its bottom right corner (mark: its image URL).
+export function monIcon(url, mark = null) {
+  const img = url ? el("img", { class: "icon", src: url, alt: "" }) : el("span", { class: "icon" });
+  if (!mark) return img;
+  if (url) img.className = "icon-img";
+  return el("span", { class: "icon has-mark" }, url ? img : null, el("img", { class: "held-mark", src: mark, alt: "" }));
+}
+const markOf = (mon, icons) => (mon.heldItemId > 0 && !mon.isEgg ? icons?.("item") ?? null : null);
 
 // ♂ / ♀ after the name, colored as in the game
 const genderMark = (g) => (g ? el("span", { class: "gender " + g, title: g }, g === "male" ? "♂" : "♀") : null);
@@ -171,7 +180,7 @@ function cardHeader(mon, ctx) {
   const eff = natureEffect(mon.natureId);
   return el("header", { class: "card-head" },
     el("div", { class: "icon-col" },
-      url ? el("img", { class: "icon", src: url, alt: "" }) : el("span", { class: "icon" }),
+      monIcon(url, markOf(mon, ctx.icons)),
       !mon.isEgg && sp?.nationalDex ? el("span", { class: "dex" }, "#" + String(sp.nationalDex).padStart(3, "0")) : null,
       // on the field the battle copy is the truth (null there = healthy)
       mon.isEgg ? null : statusBadge(ctx.battle ? ctx.battle.status : mon.status, hp)),
@@ -188,7 +197,7 @@ function cardHeader(mon, ctx) {
         eff ? [" ", el("span", { class: "nature-eff" }, `(+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`)] : null)),
     hp && !mon.isEgg ? hpBlock(hp, barKey(mon, ctx)) : null,
     ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null,
-    !ctx.own && ctx.foeOf ? foeOfLine(ctx.foeOf, t) : null);
+    itemLine(mon, snap, t));
 }
 
 // Analysis text with its judgement words colored (an-good / an-warn / an-bad).
@@ -200,7 +209,6 @@ const colored = (text) => markedParts(text).map((p) => (p.kind ? el("span", { cl
 // each section at the same height.
 // ctx: { snap, t, own: bool (party), battle: active entry or null (on the field),
 //        rival: the opposing active entry (singles; for the hit chances),
-//        foeOf: { kind: "wild"|"trainer", trainer } for the opponent's cards in a battle,
 //        trainer: bool (opponent of a trainer battle), pokerusNote: bool,
 //        icons: (id) => image URL or null, analysisGroup: "own"|"wild",
 //        analysisOpen: bool (that group's state), onToggleAnalysis(),
@@ -359,7 +367,7 @@ export function battleTile(mon, ctx, onOpen) {
   const b = el("button", { type: "button", class: "btile" + (firstType ? ` type-${typeSlug(firstType)}` : "")
     + (hp?.current === 0 ? " fainted" : "") }, el("div", { class: "bt-body" }, el("div", { class: "bt-info" },
     el("div", { class: "bt-head" },
-      url ? el("img", { class: "icon", src: url, alt: "" }) : el("span", { class: "icon" }),
+      monIcon(url, markOf(mon, ctx.icons)),
       el("div", { class: "name" }, el("strong", {}, name), genderMark(genderOf(mon.pid, sp?.genderRatio)),
         isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null),
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : el("span"),
@@ -369,7 +377,7 @@ export function battleTile(mon, ctx, onOpen) {
       sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(catalog.types[id]))) : null),
     hp ? el("div", { class: "bt-bars" }, hpBlock(hp, barKey(mon, ctx)),
       ctx.own && mon.exp ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null) : null,
-    !ctx.own && ctx.foeOf ? foeOfLine(ctx.foeOf, t) : null),
+    itemLine(mon, snap, t)),
     ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null),
     // the opponent's EV yield: a footer at the bottom of the tile
     !ctx.own && sp ? el("div", { class: "bt-yield" }, el("span", { class: "muted" }, t("battle.yield") + " "),
@@ -393,7 +401,7 @@ export function boxRow(e, { snap, icons }, onOpen) {
   const sp = snap.catalog.species[String(mon.speciesId)];
   const url = icons?.(mon.isEgg ? "egg" : mon.speciesId) ?? null;
   const b = el("button", { type: "button", class: "box-row" },
-    url ? el("img", { class: "icon", src: url, alt: "" }) : el("span", { class: "icon" }),
+    monIcon(url, markOf(mon, icons)),
     el("span", { class: "br-main" },
       el("span", { class: "name" }, el("strong", {}, mon.isEgg ? "EGG" : e.name),
         mon.isEgg ? null : genderMark(genderOf(mon.pid, sp?.genderRatio)),

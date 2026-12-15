@@ -135,7 +135,10 @@ do
   -- /catalog: every species, the shape of the example
   local cat = D.decode(dto.catalogBody())
   local wantCat = readJson("../../docs/examples/catalog-v2.json")
-  sameShape(wantCat, cat, "", { [".species"] = true, [".abilities"] = true })
+  sameShape(wantCat, cat, "", { [".species"] = true, [".abilities"] = true, [".items"] = true })
+  assert(cat.items["1"] == "MASTER BALL" and cat.items["13"] == "POTION" and cat.items["200"] == "LEFTOVERS"
+    and cat.items["52"] == nil and cat.items["376"] ~= nil and cat.items["377"] == nil,
+    "item names: unused ids left out, the table's end found")
   assert(cat.v == 2 and cat.romId == got.game.romId, "catalog envelope")
   local _, wantSp = next(wantCat.species)
   local _, wantAb = next(wantCat.abilities)
@@ -318,6 +321,9 @@ do
     local opaque = select(2, icon.pixels:gsub("[^0]", ""))
     assert(opaque > 100 and opaque < 900, "a drawing, not an empty/garbage image: " .. opaque)
   end
+  local held = D.decode(dto.icon("item"))
+  assert(held.width == 8 and held.height == 8 and #held.pixels == 64 and #held.palette == 16, "/icon/item: the held-item mark")
+  assert(held.pixels:find("[^0]") and held.pixels:sub(1, 1) ~= nil, "the mark has pixels")
   assert(dto.icon("9999") == nil and dto.icon("abc") == nil and dto.icon("1e2") == nil
     and dto.icon("-1") == nil, "invalid ids")
   print("OK: icons")

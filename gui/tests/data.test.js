@@ -14,7 +14,7 @@ function backend() {
   const state = { romId: "rom1", hashes: [...hashes], save: "aaaa0001" };
   const fetchJson = async (url) => {
     calls.push(url);
-    if (url.endsWith("/catalog")) return { v: 2, romId: state.romId, species: { 1: { name: "BULBASAUR" } } };
+    if (url.endsWith("/catalog")) return { v: 2, romId: state.romId, species: { 1: { name: "BULBASAUR" } }, items: { 13: "POTION" } };
     const n = Number(url.match(/\/box\/(\d+)$/)[1]);
     return { v: 2, romId: state.romId, save: state.save, index: n, name: `BOX ${n + 1}`, hash: state.hashes[n], mons: [] };
   };
@@ -34,6 +34,16 @@ test("catalog: fetched once per ROM, then from the store (also by a new instance
   await again.catalog("rom1");
   assert.equal(be.calls.length, 1, "the next launch reads the store");
   await assert.rejects(again.catalog("rom2"), /catalog of rom1/, "a catalog of another ROM is refused");
+});
+
+test("catalog: one kept before it had the item names is fetched again", async () => {
+  const store = memoryStore(), be = backend();
+  await store.put("cat-rom1", { v: 2, romId: "rom1", species: { 1: { name: "BULBASAUR" } } });
+  const data = createData({ store, fetchJson: be.fetchJson, base: () => "http://x" });
+  const c = await data.catalog("rom1");
+  assert.equal(c.items[13], "POTION");
+  assert.deepEqual(be.calls, ["http://x/catalog"]);
+  assert.equal((await store.get("cat-rom1")).items[13], "POTION", "kept with the items");
 });
 
 test("boxesLoaded: true once the store was read for every box, even if none is there", async () => {

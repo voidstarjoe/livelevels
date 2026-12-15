@@ -355,20 +355,33 @@ test("header: National Dex number under the icon (status under it), gender right
   assert.equal(card({ ...mon, isEgg: true }).findAll((e) => e.className === "dex").length, 0, "eggs: no number");
 });
 
-test("opponent in a battle: WILD or 'Trainer: CLASS NAME' under the HP bar", () => {
-  const mon = snap.party[1];
-  const line = (foeOf, own = false) => monCard(mon, "#2", { snap, t, own, foeOf, icons: () => null })
-    .findAll((e) => e.className === "nature foe-of")[0];
-  const wild = line({ kind: "wild", trainer: null });
-  assert.equal(wild.textContent, "WILD");
-  assert.equal(wild.children[0].tag, "strong", "styled like a nature's name");
-  const tr = line({ kind: "trainer", trainer: { id: 414, classId: 84, className: "LEADER", name: "BROCK" } });
-  assert.equal(tr.textContent, "Trainer: LEADER BROCK");
-  assert.equal(tr.findAll((e) => e.className === "nature-eff")[0].textContent, "LEADER BROCK", "styled like the nature's effect");
-  const head = monCard(mon, "#2", { snap, t, own: false, foeOf: { kind: "wild" }, icons: () => null }).findAll((e) => e.tag === "header")[0];
-  assert.deepEqual(head.children.slice(-2).map((e) => e.className), ["gbar hp", "nature foe-of"], "right under the HP bar");
-  assert.equal(line({ kind: "wild" }, true), undefined, "not on your own cards");
-  assert.equal(line(null), undefined, "not out of battle");
+test("held item: 'Item: NAME' under the bars and the game's mark over the icon; nothing without one", () => {
+  const mon = { ...snap.party[1], heldItemId: 13 };
+  const isnap = { ...snap, catalog: { ...snap.catalog, items: { 13: "POTION" } } };
+  const icons = (id) => (id === "item" ? "data:mark" : "data:mon");
+  for (const own of [true, false]) {
+    const head = monCard(mon, "#2", { snap: isnap, t, own, icons }).findAll((e) => e.tag === "header")[0];
+    const line = head.children.at(-1);
+    assert.equal(line.className, "nature held-item", "the header's last line");
+    assert.equal(line.textContent, "Item: POTION");
+    assert.equal(line.children[0].tag, "strong", "label styled like a nature's name");
+    assert.equal(line.findAll((e) => e.className === "nature-eff")[0].textContent, "POTION", "item styled like its effect");
+    const box = head.findAll((e) => e.className === "icon has-mark")[0];
+    assert.deepEqual(box.children.map((c) => [c.className, c.attrs.src]), [["icon-img", "data:mon"], ["held-mark", "data:mark"]]);
+  }
+  const none = monCard({ ...mon, heldItemId: 0 }, "#2", { snap: isnap, t, own: false, icons });
+  assert.equal(none.findAll((e) => e.className === "nature held-item").length, 0, "no item: no line");
+  assert.equal(none.findAll((e) => e.className === "held-mark").length, 0, "no item: no mark");
+  assert.equal(monCard({ ...mon, isEgg: true }, "#2", { snap: isnap, t, own: true, icons })
+    .findAll((e) => e.className === "held-mark").length, 0, "eggs: none");
+  // battle tile and PC row show the mark too; the tile the line as well
+  const tile = battleTile(mon, { snap: isnap, t, own: false, battle: { side: "opponent", slot: 2, hp: mon.hp, stats: mon.stats,
+    stages: { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 } }, icons });
+  assert.equal(tile.findAll((e) => e.className === "held-mark").length, 1);
+  assert.equal(tile.findAll((e) => e.className === "nature held-item")[0]?.textContent, "Item: POTION");
+  // the mark still loading: the plain icon
+  const loading = monCard(mon, "#2", { snap: isnap, t, own: true, icons: (id) => (id === "item" ? null : "data:mon") });
+  assert.equal(loading.findAll((e) => e.className === "held-mark").length, 0);
 });
 
 test("no room for the radar: hidden, the IV row shows the tiers and the verdict (always rendered, shown by CSS)", () => {
@@ -407,10 +420,9 @@ test("Battle screen tile: the essentials, a button that opens the card", () => {
   assert.equal(opened, 1);
   // the opponent: EV yield, no EXP; IV verdict only if wild
   const foeField = { ...field, side: "opponent", hp: mon.hp };
-  const wild = battleTile(mon, { snap, t, own: false, battle: foeField, foeOf: { kind: "wild" }, icons: () => null });
+  const wild = battleTile(mon, { snap, t, own: false, battle: foeField, icons: () => null });
   assert.ok(wild.textContent.includes("EV yield"));
   assert.equal(wild.children.at(-1).className, "bt-yield", "a footer");
-  assert.equal(wild.findAll((e) => e.className === "nature foe-of")[0]?.textContent, "WILD");
   assert.ok(!wild.textContent.includes("220/351"), "no EXP");
   const verdict = wild.findAll((e) => e.className === "bt-iv");
   assert.equal(verdict.length, 1);

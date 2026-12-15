@@ -207,5 +207,9 @@
     "Ice",
     "Dragon",
     "Dark"
-  ]
+  ],
+  "items": {
+    "13": "POTION",
+    "200": "LEFTOVERS"
+  }
 }

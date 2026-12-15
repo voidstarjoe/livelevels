@@ -1,4 +1,6 @@
 {
+  "box.sectionItems": "Strumenti",
+  "box.holds": "Tiene uno strumento",
   "info.none": "Non collegato",
   "info.using": "In uso: {name} {version}",
   "settings.beer": "Offrimi una birra su",

@@ -50,6 +50,9 @@ test("filters: species text, types (OR: either slot), minimum grade; AND between
   assert.deepEqual(names(filterEntries(list, { hpTypes: [10] })), ["PIDGEY", "GYARADOS"], "Hidden Power Fire");
   assert.deepEqual(names(filterEntries(list, { boxes: [0, 1] })), ["PIDGEY", "SQUIRTLE", "EGG"], "boxes 1 or 2");
   assert.deepEqual(names(filterEntries(list, { boxes: [0], natures: ["good"], hpTypes: [10] })), ["PIDGEY"], "all together");
+  const withItem = list.map((e) => (e.name === "SQUIRTLE" ? { ...e, mon: { ...e.mon, heldItemId: 13 } } : e));
+  assert.deepEqual(names(filterEntries(withItem, { holds: true })), ["SQUIRTLE"], "holds an item");
+  assert.equal(filterEntries(withItem, { holds: false }).length, 4, "switch off: no filter");
 });
 
 test("sorting: PC order, best grade, IV total, Pokedex, level; ties keep the PC order", () => {

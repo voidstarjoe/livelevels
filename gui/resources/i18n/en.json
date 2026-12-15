@@ -1,4 +1,6 @@
 {
+  "box.sectionItems": "Items",
+  "box.holds": "Holds an item",
   "info.none": "Not connected",
   "info.using": "Currently using {name} {version}",
   "settings.beer": "Buy me a beer on",
@@ -111,8 +113,7 @@
   "section.lastBattle": "Opponent (last battle)",
   "nav.toOpponent": "Go to the opponent",
   "nav.toYours": "Go to your Pokémon",
-  "foe.wild": "WILD",
-  "foe.trainer": "Trainer:",
+  "item.label": "Item:",
   "nav.battle": "Battle",
   "battle.yield": "EV yield",
   "battle.yours": "Your team",

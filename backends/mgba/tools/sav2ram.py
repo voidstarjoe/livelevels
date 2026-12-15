@@ -43,6 +43,9 @@ SAVE_BLOCK1_PTR = 0x0300500C  # gSaveBlock1Ptr (FRLG+)
 RIVAL_NAME_OFF = 0x3A4C  # SaveBlock1.rivalName
 TRAINERS = 0x08264C1C  # ROM gTrainers (40B each)
 TRAINER_CLASS_NAMES = 0x082646AC  # ROM gTrainerClassNames (13B each)
+ITEMS = 0x08464448  # ROM gItems (44B each, 377 entries)
+HELD_ITEM_ICON = 0x084F10F0  # ROM held-item marks (2 tiles of 8x8, 4bpp)
+HELD_ITEM_PAL = 0x084F1130  # ROM their palette
 SAVE_BLOCK2_PTR = 0x03005010  # gSaveBlock2Ptr (FRLG+); trainer ID at +0x0A
 FAKE_STORAGE = 0x02029000
 FAKE_SAVE_BLOCK2 = 0x02038000  # arbitrary EWRAM spot; only the name and trainer ID are filled
@@ -112,7 +115,9 @@ def main():
                            (EXP_TABLES, 6 * 101 * 4)):
             regions[addr] = rom[addr - 0x08000000:addr - 0x08000000 + size]
         # icons: the tables, the 3 palettes, the graphics of the party and PC species + egg
-        for addr, size in ((TRAINERS, 744 * 40), (TRAINER_CLASS_NAMES, 107 * 13), (NATIONAL_DEX, 411 * 2), (MON_ICONS, 440 * 4), (MON_ICON_PAL_IDX, 440), (MON_ICON_PALS, 3 * 8)):
+        for addr, size in ((TRAINERS, 744 * 40), (TRAINER_CLASS_NAMES, 107 * 13), (NATIONAL_DEX, 411 * 2), (MON_ICONS, 440 * 4), (MON_ICON_PAL_IDX, 440), (MON_ICON_PALS, 3 * 8),
+                           (ITEMS, 378 * 44),  # one entry past the end: the script finds the end itself
+                           (HELD_ITEM_ICON, 64), (HELD_ITEM_PAL, 32)):
             regions[addr] = rom[addr - 0x08000000:addr - 0x08000000 + size]
         for k in range(3):
             ptr = struct.unpack_from("<I", rom, MON_ICON_PALS - 0x08000000 + 8 * k)[0]

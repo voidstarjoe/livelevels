@@ -23,7 +23,8 @@ Principles:
 
 v2 (2026-12-12) moved `catalog` and `box` out of the snapshot (`GET /catalog`, `GET /box/<n>`)
 and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `game.family`,
-`save.playerName`, `save.trainerId`, status `"replay"`.
+`save.playerName`, `save.trainerId`, status `"replay"`; (2026-12-15) `catalog.items`,
+`GET /icon/item` (a GUI that kept an older catalog without `items` fetches it again).
 
 ## Transport
 
@@ -42,6 +43,7 @@ on the host the page came from.
 | `GET /box/<n>` | PC box `n` (0-based, below the number of box hashes in the snapshot) as `application/json` (see [Box](#box)). 404 for no such box or while the PC data is not readable, 503 while no supported game is loaded. |
 | `GET /pair` | The phone pairing page (`text/html`, for a person, not the GUI): one QR code per LAN address of the PC (see [Pairing](#pairing)). |
 | `GET /icon/<speciesId>`, `GET /icon/egg` | The species' menu icon as `application/json` (see [Icon](#icon)). 404 for an unknown species, 503 while no supported game is loaded. |
+| `GET /icon/item` | The mark the game draws over the icon of a Pokémon holding an item (8×8, same format). 404 if the profile doesn't know it. |
 
 All responses carry `Access-Control-Allow-Origin: *` and `Cache-Control: no-cache`.
 
@@ -149,7 +151,7 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | `sleepTurns` | int | sleep turns left (0 unless `"slp"`). Party Pokémon only |
 | `pokerus` | object | `strain` (0 = never infected), `daysLeft` (0 with strain > 0 = cured) |
 | `isEgg` | bool | |
-| `heldItemId` | int | 0 = none (no item names in the catalog yet) |
+| `heldItemId` | int | 0 = none; the name is `catalog.items[id]` |
 
 Box Pokémon have no `stats`, `hp` or `status` (the game does not store them there). Their `level` is
 not stored either: the backend derives it from `exp.total` and the species' growth rate.
@@ -172,14 +174,15 @@ reset when a Pokémon leaves the field.
 
 ### Catalog
 
-`GET /catalog`: every species of the ROM (internal IDs 1–411 in Gen 3) and the abilities they
-use. `v` and `romId` as in the snapshot. Built once per ROM by the backend (~115 KB).
+`GET /catalog`: every species of the ROM (internal IDs 1–411 in Gen 3), the abilities they
+use and the item names. `v` and `romId` as in the snapshot. Built once per ROM by the backend (~115 KB).
 
 | Field | Meaning |
 |---|---|
 | `species[id]` | `name`, `baseStats` (stats), `types` (type IDs, 1 or 2), `growthRate` (0–5), `genderRatio` (0 = always male, 254 = always female, 255 = genderless; otherwise female when `pid & 0xFF` < ratio), `nationalDex` (National Pokédex number, null if none), `evYield` (stats, 0–3 each), `abilities` (2 ability IDs, 0 = none), `evolutions` (`{method, param, target}`; method numbers as in the game) |
 | `abilities[id]` | `name`, `description` |
 | `types` | type names by ID (ID 9 is the unused `???` type in Gen 3) |
+| `items[id]` | item name (as in the game); unused IDs are left out |
 
 ### Box
 
@@ -235,7 +238,8 @@ species and keeps it (keyed by `game.romId`).
  "pixels": "000...  (width*height hex digits, row by row: palette index per pixel)"}
 ```
 
-Palette index 0 is transparent. Gen 3: the first frame of the party-menu icon.
+Palette index 0 is transparent. Gen 3: the first frame of the party-menu icon; `item`: the
+held-item mark of the party menu (its mail variant is not served).
 
 ## Open points
 

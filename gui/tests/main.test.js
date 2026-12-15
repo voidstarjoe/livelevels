@@ -178,7 +178,7 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   const secs = () => dom["sheet-body"].children;
   const content = (i) => secs()[i].children[1].children[0].children[0]; // section > body > inner > content
   assert.deepEqual(secs().map((x) => x.children[0].textContent),
-    ["Type▸", "Grade▸", "Nature▸", "Minimum IVs▸", "Hidden Power▸", "Box▸"]);
+    ["Type▸", "Grade▸", "Nature▸", "Minimum IVs▸", "Hidden Power▸", "Items▸", "Box▸"]);
   assert.ok(secs().every((x) => x.className === "sheet-section collapsible"), "all closed");
   secs()[1].children[0].listeners.click[0](); // open Grade
   assert.equal(secs()[1].className, "sheet-section collapsible open");
@@ -274,13 +274,24 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   assert.equal(rowsNow(), 0);
   content(4).children.find((b) => b.textContent === mon.hp).listeners.click[0]();
   assert.equal(rowsNow(), 1);
+  // Items: one switch, "Holds an item" (the example's PC Pokemon hold nothing)
   secs()[5].children[0].listeners.click[0]();
-  assert.equal(content(5).children.length, 14, "the 14 boxes");
-  assert.equal(content(5).children[0].textContent, "1", "default names (BOX 1…) are left out");
-  assert.equal(content(5).className, "box-grid numbers");
-  content(5).children[1].listeners.click[0]();
+  const holds = content(5).children[1];
+  assert.equal(content(5).textContent, "Holds an item");
+  holds.checked = true;
+  holds.listeners.change[0]();
+  assert.equal(rowsNow(), 0, "nobody holds an item");
+  assert.ok(dom["box-active"].textContent.includes("Holds an item"), "a chip");
+  holds.checked = false;
+  holds.listeners.change[0]();
+  assert.equal(rowsNow(), 1);
+  secs()[6].children[0].listeners.click[0]();
+  assert.equal(content(6).children.length, 14, "the 14 boxes");
+  assert.equal(content(6).children[0].textContent, "1", "default names (BOX 1…) are left out");
+  assert.equal(content(6).className, "box-grid numbers");
+  content(6).children[1].listeners.click[0]();
   assert.equal(rowsNow(), 0, "box 2 only");
-  content(5).children[0].listeners.click[0]();
+  content(6).children[0].listeners.click[0]();
   assert.equal(rowsNow(), 1, "box 1 or 2");
   // the backdrop closes the sheet; reopened, the sections with filters are open
   dom.sheet.listeners.click[0]({ target: dom.sheet });

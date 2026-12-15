@@ -13,7 +13,9 @@
     const bx = u.match(/\/box\/(\d+)$/);
     if (bx) {
       if (q.has("slowbox")) await new Promise((r) => setTimeout(r, 60000));
-      return json((await (await realFetch("/boxes.json")).json())[Number(bx[1])]);
+      const box = (await (await realFetch("/boxes.json")).json())[Number(bx[1])];
+      if (q.has("items") && box?.mons?.[0]) box.mons[0].heldItemId = 200;
+      return json(box);
     }
     const m = u.match(/\/icon\/(\w+)$/);
     if (m) {
@@ -30,6 +32,7 @@
     async go() {
       const snap = await (await realFetch("/snap.json")).json();
       if (q.has("nobattle")) snap.battle = null;
+      if (q.has("items")) for (const [i, item] of [[0, 13], [2, 200]]) if (snap.party[i]) snap.party[i].heldItemId = item;
       if (q.has("pending") && snap.battle) snap.battle = { ...snap.battle, pending: true, active: [] };
       if (q.has("trainer") && snap.battle) snap.battle = { ...snap.battle, kind: "trainer",
         trainer: { id: 414, classId: 84, className: "LEADER", name: "BROCK" } };

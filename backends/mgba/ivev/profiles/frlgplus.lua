@@ -62,5 +62,10 @@ return {
     monIcons          = 0x0845CA68, -- gMonIconTable, u32 ptr per species (4bpp, 2 frames of 32x32)
     monIconPalIdx     = 0x0845D148, -- gMonIconPaletteIndices, u8 per species
     monIconPals       = 0x0845D300, -- gMonIconPaletteTable, 8B SpritePalette {u32 ptr, u16 tag, u16}
+    items             = 0x08464448, -- gItems, 44B per item: name 14B @0, id u16 @14 (377 entries,
+                                    -- unused ones "????????" with id 0)
+    heldItemIcon      = 0x084F10F0, -- the party menu's held-item marks: 4bpp, 2 tiles of 8x8
+                                    -- (item, mail); found by its SpriteSheet {ptr, 0x40, tag 0xD750}
+    heldItemPal       = 0x084F1130, -- their palette (SpritePalette tag 0xD750)
   },
 }

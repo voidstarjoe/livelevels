@@ -902,7 +902,8 @@ function renderPage() {
     }
     // connected, but the game's data couldn't be fetched: a message with Retry, centered
     // (Party / Battle / PC, in place of the screen)
-    $("nodata").hidden = !(catalogState === "failed" && (screen === "party" || screen === "battle" || screen === "box"));
+    // (not connected: the connect panel says so instead)
+    $("nodata").hidden = !(catalogState === "failed" && connState === "open" && (screen === "party" || screen === "battle" || screen === "box"));
     // the game of the backend answering now (e.g. its data missing), else none
     $("game").textContent = connState === "open" ? live?.game?.name ?? live?.game?.code ?? "" : "";
     renderConnect(loading);
@@ -1249,6 +1250,8 @@ function updateView() {
     return;
   }
   catalogState = null;
+  // live: a kept catalog older than this GUI is replaced (once), the page redrawn with it
+  if (offlineAt == null) data.refreshCatalog(s.game.romId).then((done) => { if (done) updateView(); });
   // no boxes in a live snapshot: the PC isn't readable yet (title screen,
   // reset); the boxes kept for this game show meanwhile
   const key = gameKey(s);

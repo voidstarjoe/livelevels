@@ -36,14 +36,25 @@ test("catalog: fetched once per ROM, then from the store (also by a new instance
   await assert.rejects(again.catalog("rom2"), /catalog of rom1/, "a catalog of another ROM is refused");
 });
 
-test("catalog: one kept before it had the item names is fetched again", async () => {
+test("catalog: one kept before it had the item names is used as it is (offline), replaced once when live", async () => {
   const store = memoryStore(), be = backend();
-  await store.put("cat-rom1", { v: 2, romId: "rom1", species: { 1: { name: "BULBASAUR" } } });
+  const old = { v: 2, romId: "rom1", species: { 1: { name: "BULBASAUR" } } };
+  await store.put("cat-rom1", old);
   const data = createData({ store, fetchJson: be.fetchJson, base: () => "http://x" });
-  const c = await data.catalog("rom1");
-  assert.equal(c.items[13], "POTION");
-  assert.deepEqual(be.calls, ["http://x/catalog"]);
+  assert.equal((await data.catalog("rom1")).species[1].name, "BULBASAUR", "the kept one, no request (works offline)");
+  assert.deepEqual(be.calls, []);
+  assert.equal(await data.refreshCatalog("rom1"), true, "live: fetched again");
+  assert.equal(data.catalogNow("rom1").items[13], "POTION");
   assert.equal((await store.get("cat-rom1")).items[13], "POTION", "kept with the items");
+  assert.equal(await data.refreshCatalog("rom1"), false, "only once");
+  assert.equal(be.calls.length, 1);
+  // the backend failing: the old one stays, no retry in this session
+  const store2 = memoryStore();
+  await store2.put("cat-rom1", old);
+  const down = createData({ store: store2, fetchJson: async () => { throw new Error("down"); }, base: () => "http://x" });
+  await down.catalog("rom1");
+  assert.equal(await down.refreshCatalog("rom1"), false);
+  assert.deepEqual(down.catalogNow("rom1"), old);
 });
 
 test("boxesLoaded: true once the store was read for every box, even if none is there", async () => {

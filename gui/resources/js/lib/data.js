@@ -36,21 +36,40 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
   const knownBoxes = new Map(); // game key -> the latest `boxes` seen
   let lastTimer = null, games = null;
 
+  // a kept catalog from before the item names (`stale`): used as it is (it works offline, without
+  // the held items' names); refreshCatalog() fetches a newer one, once per session, when live
+  const stale = new Set(), refreshed = new Set();
+  const fetchCatalog = async (romId) => {
+    const c = await fetchJson(`${base()}/catalog`);
+    if (c.romId !== romId) throw new Error(`catalog of ${c.romId}, wanted ${romId}`);
+    await store.put(`cat-${romId}`, c);
+    return c;
+  };
   async function catalog(romId) {
     if (catalogs.has(romId)) return catalogs.get(romId);
     if (!catalogLoads.has(romId)) {
       catalogLoads.set(romId, (async () => {
         let c = await store.get(`cat-${romId}`);
-        if (!c?.items) { // (none kept, or kept before the catalog had the item names)
-          c = await fetchJson(`${base()}/catalog`);
-          if (c.romId !== romId) throw new Error(`catalog of ${c.romId}, wanted ${romId}`);
-          await store.put(`cat-${romId}`, c);
-        }
+        if (!c) c = await fetchCatalog(romId);
+        else if (!c.items) stale.add(romId);
         catalogs.set(romId, c);
         return c;
       })().finally(() => catalogLoads.delete(romId)));
     }
     return catalogLoads.get(romId);
+  }
+  // → true if a newer catalog replaced the stale one
+  async function refreshCatalog(romId) {
+    if (!stale.has(romId) || refreshed.has(romId)) return false;
+    refreshed.add(romId);
+    try {
+      catalogs.set(romId, await fetchCatalog(romId));
+      stale.delete(romId);
+      return true;
+    } catch (e) {
+      console.warn("catalog refresh", e);
+      return false;
+    }
   }
 
   // the cached boxes of a game (count: how many boxes the game has), loaded into memory once
@@ -106,6 +125,7 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
   return {
     catalog,
     catalogNow: (romId) => catalogs.get(romId) ?? null,
+    refreshCatalog,
     syncBoxes,
     loadBoxes,
     // true once the store has been read for every box of the game (loadBoxes)

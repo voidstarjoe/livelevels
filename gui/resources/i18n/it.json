@@ -1,4 +1,7 @@
 {
+  "incompatible.title": "Backend non compatibile",
+  "incompatible.newer": "La versione dell'app è troppo vecchia per questo backend. Aggiornala.",
+  "incompatible.older": "La versione del backend è troppo vecchia per questa app. Aggiornalo.",
   "nodata.title": "Dati del gioco non caricati",
   "nodata.text": "Il backend non è riuscito a inviare i dati del gioco.",
   "nodata.retry": "Riprova",
@@ -163,7 +166,7 @@
   "view.box": "PC",
   "view.battle": "Lotta",
   "view.settings": "Impostazioni",
-  "conn.incompatibleInfo": "Backend incompatibile (contratto v{v}, questa GUI legge la v{expected})",
+  "conn.incompatibleInfo": "Backend incompatibile (contratto v{v}, questa app legge la v{expected})",
   "conn.recap": "recap",
   "status.replay.title": "Riassunto del Quest Log",
   "status.replay.text": "I tuoi dati compaiono quando il riassunto finisce."

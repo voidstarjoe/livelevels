@@ -90,6 +90,38 @@ test("PC not reachable, no data → the panel with what to check", () => {
   assert.ok(!dom["connect-go"].classList.contains("busy"), "the button is back");
 });
 
+test("a backend error or another contract version, nothing kept: the message on Party / PC, not in Settings", async () => {
+  source().onopen();
+  source().handlers.snapshot({ data: JSON.stringify({ ...snap, status: { state: "error", message: "boom" } }) });
+  await settle();
+  const nav = (name) => dom.nav.children.find((b) => b.dataset.screen === name).listeners.click[0]();
+  assert.equal(dom.status.hidden, false);
+  assert.equal(dom["status-title"].textContent, "Backend Error");
+  assert.equal(dom["status-text"].textContent, "boom");
+  nav("settings");
+  assert.equal(dom.status.hidden, true, "Settings stays usable");
+  assert.equal(dom["screen-settings"].hidden, false);
+  nav("box");
+  assert.equal(dom.status.hidden, false);
+  nav("main");
+  // a backend of another contract version: what to update; Settings says it too
+  source().handlers.snapshot({ data: JSON.stringify({ ...snap, v: 99 }) });
+  await settle();
+  assert.equal(dom.status.hidden, false);
+  assert.equal(dom["status-title"].textContent, "Backend Mismatch");
+  assert.equal(dom["status-text"].textContent, "The app's version is too old for this backend. Please update it.");
+  nav("settings");
+  assert.equal(dom.status.hidden, true);
+  assert.equal(dom.info.textContent, "The app's version is too old for this backend. Please update it.");
+  assert.ok(dom.info.classList.contains("fail"));
+  nav("main");
+  source().handlers.snapshot({ data: JSON.stringify({ ...snap, v: 1 }) });
+  await settle();
+  assert.equal(dom["status-text"].textContent, "The backend's version is too old for this app. Please update it.");
+  source().onerror();
+  awake.length = 0; // (the screen-on calls of this connection: not the next tests' business)
+});
+
 test("a pairing link (camera app / QR) switches PC; connected → screen kept on", async () => {
   appListeners.appUrlOpen({ url: "ivev://connect?host=10.0.0.5&port=9000" });
   await settle();

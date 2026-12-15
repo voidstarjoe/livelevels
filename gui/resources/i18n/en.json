@@ -1,4 +1,7 @@
 {
+  "incompatible.title": "Backend Mismatch",
+  "incompatible.newer": "The app's version is too old for this backend. Please update it.",
+  "incompatible.older": "The backend's version is too old for this app. Please update it.",
   "nodata.title": "Game data not loaded",
   "nodata.text": "The backend couldn't send the game's data.",
   "nodata.retry": "Retry",
@@ -188,7 +191,7 @@
   "view.box": "PC",
   "view.battle": "Battle",
   "view.settings": "Settings",
-  "conn.incompatibleInfo": "Incompatible backend (contract v{v}, this GUI reads v{expected})",
+  "conn.incompatibleInfo": "Incompatible backend (contract v{v}, this app reads v{expected})",
   "conn.recap": "recap",
   "status.replay.title": "Quest Log Recap",
   "status.replay.text": "Your data shows when the recap ends."

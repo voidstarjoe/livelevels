@@ -140,7 +140,7 @@ function showScreen(name) {
   for (const b of $("nav").children) b.setAttribute?.("aria-current", b.dataset?.screen === navOf(name) ? "page" : "false");
   updateMainButton();
   // nothing shown yet: the notices depend on the screen (the start hint)
-  if (i18n && (!lastSnap || !isCompatible(lastSnap))) render();
+  if (i18n && (!lastSnap || !isCompatible(lastSnap) || lastSnap.status?.state !== "ok")) render();
 }
 // the top bar's title: the screen shown
 function showTitle() { if (i18n) $("view-title").textContent = i18n.t("view." + screen); }
@@ -843,6 +843,9 @@ function externalLink(a) {
   return a;
 }
 
+// a backend of another contract version: which side to update (a newer backend: the app)
+const mismatchKey = (snap) => (snap.v > CONTRACT_VERSION ? "incompatible.newer" : "incompatible.older");
+
 function render() {
   renderPage();
   animateBars();
@@ -858,7 +861,10 @@ function renderPage() {
   const failed = connectAsked && (connState === "retrying" || connState === "closed");
   $("info").textContent = connState === "open" && live?.backend ? t("info.using", { name: live.backend.name ?? "?", version: live.backend.version ?? "" })
     : failed ? t("connect.failed", { addr: `${settings.host || defaultHost()}:${settings.port}` }) : t("info.none");
-  $("info").classList.toggle("fail", failed && connState !== "open");
+  // (a backend of another contract version: said here too, the pill's details can't be hovered on a phone)
+  const odd = connState === "open" && live && !isCompatible(live);
+  if (odd) $("info").textContent = t(mismatchKey(live));
+  $("info").classList.toggle("fail", (failed && connState !== "open") || !!odd);
   $("settings-apply").classList.toggle("busy", connectAsked && connState === "connecting");
   renderGames();
   const snap = lastSnap;
@@ -874,7 +880,14 @@ function renderPage() {
     const loading = catalogState === "loading" || !decided; // (startup: waiting for the backend)
     $("loading").hidden = !loading;
     if (loading && !$("loading").children.length) $("loading").replaceChildren(spinner(t("loading")));
-    $("status").hidden = true;
+    // a backend of another contract version: what to update, in place of Party / Battle / PC
+    const odd = !loading && snap && !isCompatible(snap);
+    $("status").hidden = !(odd && (screen === "party" || screen === "battle" || screen === "box"));
+    if (odd) {
+      $("status-title").textContent = t("incompatible.title");
+      $("status-text").textContent = t(mismatchKey(snap));
+      $("status").querySelector?.(".loading-area")?.remove();
+    }
     // connected, but the game's data couldn't be fetched: a message with Retry, centered
     // (Party / Battle / PC, in place of the screen)
     $("nodata").hidden = !(catalogState === "failed" && (screen === "party" || screen === "battle" || screen === "box"));

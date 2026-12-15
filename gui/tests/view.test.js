@@ -137,8 +137,8 @@ test("every card has the same five sections in the same order", () => {
     assert.equal(c.children[0].tag, "header");
     assert.equal(c.children[3].className, "facts");
   }
-  assert.deepEqual(sectionsOf(cards[3]), ["card-head", "slot-empty", "table-wrap", "facts", "slot-empty"],
-    "trainer's Pokemon on the bench: no charts, no analysis, but the slots are kept");
+  assert.deepEqual(sectionsOf(cards[3]), ["card-head", "viz", "table-wrap", "facts", "slot-empty"],
+    "trainer's Pokemon on the bench: the radar without values, no analysis, but the slots are kept");
 });
 
 test("opponent card, wild battle: radar + stage chart + analysis; table with IV and Stats", () => {
@@ -156,11 +156,17 @@ test("opponent card, wild battle: radar + stage chart + analysis; table with IV 
   assert.equal(card.findAll((e) => e.className === "gbar exp").length, 0, "no EXP bar");
 });
 
-test("opponent card, trainer battle: stage chart only, no radar, no analysis", () => {
+test("opponent card, trainer battle: the radar without values (IVs unknown), stage chart, no analysis", () => {
   const mon = snap.party[1];
   const card = monCard(mon, "#2", { snap, t, own: false, battle: foeBattle(mon), trainer: true, icons: () => null });
-  assert.equal(card.findAll((e) => e.tag === "svg").length, 0, "no IV radar");
-  assert.equal(card.findAll((e) => e.className === "viz stages-only").length, 1, "centered in its row");
+  const radar = card.findAll((e) => e.tag === "svg");
+  assert.equal(radar.length, 1, "the radar's frame");
+  const labels = radar[0].findAll((e) => e.tag === "text");
+  assert.equal(labels.length, 6, "six labels, no verdict");
+  assert.ok(labels.every((l) => l.attrs.class === "label unknown"), "uncolored");
+  assert.deepEqual(labels.map((l) => l.textContent), ["HP–", "Atk–", "Def–", "Spe–", "SpD–", "SpA–"], "stat name and a dash");
+  assert.equal(radar[0].findAll((e) => e.tag === "polygon").length, 0, "no polygon");
+  assert.equal(card.findAll((e) => e.className === "viz battle").length, 1, "next to the stage chart, like a wild one");
   assert.equal(card.findAll((e) => e.className.startsWith("stage-row")).length, 8);
   assert.ok(!card.textContent.includes("Analysis"), "no analysis");
   assert.deepEqual(rowLabelsOf(card), ["", "Stats"]);
@@ -396,9 +402,10 @@ test("no room for the radar: hidden, the IV row shows the tiers and the verdict 
   const verdict = card.findAll((e) => (e.attrs.class ?? "").startsWith("verdict"))[0].textContent;
   assert.equal(tiers[6].textContent, verdict, "the radar's verdict under the total");
   assert.ok(!monCard(mon, "#1", { snap, t, own: true, icons: () => null }).className.includes("no-radar"));
-  // a trainer's Pokemon has no radar: never "no-radar"
-  assert.ok(!monCard(snap.party[1], "#2", { snap, t, own: false, trainer: true, radarHidden: true, icons: () => null })
-    .className.includes("no-radar"));
+  // a trainer's Pokemon: the radar without values hides too; no IV row to fall back on
+  const tr = monCard(snap.party[1], "#2", { snap, t, own: false, trainer: true, radarHidden: true, icons: () => null });
+  assert.ok(tr.className.includes("no-radar"));
+  assert.equal(tr.findAll((e) => (e.className ?? "").startsWith("iv-tier")).length, 0);
 });
 
 test("Battle screen tile: the essentials, a button that opens the card", () => {
@@ -446,7 +453,7 @@ test("Battle screen, singles: a stripped-down card (header, radar + stage chart,
   assert.equal(opened, 1);
   const foe = battleCard(mon, { snap, t, own: false, trainer: true, battle: { ...field, side: "opponent" },
     foeOf: { kind: "trainer", trainer: null }, icons: () => null });
-  assert.deepEqual(foe.children.map((c) => c.className), ["card-head", "viz stages-only", "facts"], "trainer: no radar; EV yield");
+  assert.deepEqual(foe.children.map((c) => c.className), ["card-head", "viz battle", "facts"], "trainer: the radar without values; EV yield");
   assert.ok(foe.textContent.includes("EV yield on KO"));
   assert.ok(battleCard(mon, { snap, t, own: true, battle: field, radarHidden: true }).className.includes("no-radar"));
 });

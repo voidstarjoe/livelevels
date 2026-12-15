@@ -55,25 +55,29 @@ export const RADAR_AXES = ["hp", "atk", "def", "spe", "spd", "spa"];
 // label (stat, IV, tier) in the tier color; the overall verdict sits in the middle.
 // compact: smaller chart (battle card, next to the stage chart) with bigger
 // text relative to it, so it stays readable when scaled down.
-export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false } = {}) {
+// unknown: IVs not known (a trainer's Pokemon): the chart's frame with the
+// stat names and a dash, uncolored, no polygon, no verdict.
+export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false, unknown = false } = {}) {
   const [R, LABEL, LINE, box] = compact ? [72, 101, 15, "-124 -126 248 252"] : [80, 110, 12, "-140 -134 280 268"];
   const at = (i, r) => {
     const a = (i * 60 - 90) * Math.PI / 180;
     return [Math.round(r * Math.cos(a) * 10) / 10, Math.round(r * Math.sin(a) * 10) / 10];
   };
   const ring = (iv, cls) => svg("circle", { class: cls, cx: 0, cy: 0, r: Math.round(iv / ivMax * R * 10) / 10 });
-  const points = RADAR_AXES.map((k, i) => at(i, Math.max(0, Math.min(ivMax, ivs[k])) / ivMax * R).join(",")).join(" ");
+  const points = unknown ? null
+    : RADAR_AXES.map((k, i) => at(i, Math.max(0, Math.min(ivMax, ivs[k])) / ivMax * R).join(",")).join(" ");
   return svg("svg", { class: "radar" + (compact ? " compact" : ""), viewBox: box, role: "img" },
     ring(ivMax, "grid"), ring(21, "grid ring"), ring(10, "grid ring"),
     RADAR_AXES.map((_, i) => { const [x, y] = at(i, R); return svg("line", { class: "grid", x1: 0, y1: 0, x2: x, y2: y }); }),
-    svg("polygon", { class: "poly " + (verdict ? tierClass(verdict) : "none"), points }),
+    unknown ? null : svg("polygon", { class: "poly " + (verdict ? tierClass(verdict) : "none"), points }),
     RADAR_AXES.map((k, i) => {
       const [x, y] = at(i, LABEL);
-      const tier = ivTier(ivs[k]);
-      return svg("text", { class: "label " + tierClass(tier), x, y: y - LINE },
-        [STAT_LABELS[k], ivs[k], tier].map((line, j) => svg("tspan", { x, dy: j ? LINE : 0 }, line)));
+      const tier = unknown ? null : ivTier(ivs[k]);
+      // unknown: two lines (name, dash), set half a line lower so they sit where the three would
+      return svg("text", { class: "label " + (unknown ? "unknown" : tierClass(tier)), x, y: y - LINE + (unknown ? LINE / 2 : 0) },
+        (unknown ? [STAT_LABELS[k], "–"] : [STAT_LABELS[k], ivs[k], tier]).map((line, j) => svg("tspan", { x, dy: j ? LINE : 0 }, line)));
     }),
-    verdict ? svg("text", { class: "verdict " + tierClass(verdict), x: 0, y: 0 }, verdict) : null);
+    verdict && !unknown ? svg("text", { class: "verdict " + tierClass(verdict), x: 0, y: 0 }, verdict) : null);
 }
 
 // A bar styled like the game's HP/EXP bars: colored label, track, fill, and
@@ -226,11 +230,12 @@ export function monCard(mon, label, ctx) {
   const result = foeOfTrainer ? null : analyze(mon, catalog, rules);
   const empty = () => el("div", { class: "slot-empty" });
 
-  // charts: IV radar (not for a trainer's Pokemon); on the field a compact
+  // charts: IV radar; on the field a compact
   // radar with the stage chart at its right
   const ivMax = rules?.ivMax ?? 31;
-  const radar = foeOfTrainer ? null : el("div", { class: "radar-wrap" },
-    ivRadar(mon.ivs, { ivMax, verdict: result?.verdict.tier ?? null, compact: !!ctx.battle }));
+  // (a trainer's Pokemon: IVs unknown, the chart without values)
+  const radar = el("div", { class: "radar-wrap" },
+    ivRadar(mon.ivs, { ivMax, verdict: result?.verdict.tier ?? null, compact: !!ctx.battle, unknown: foeOfTrainer }));
   const stages = ctx.battle
     ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
   const viz = radar || stages
@@ -243,7 +248,7 @@ export function monCard(mon, label, ctx) {
     el("tr", {}, el("th", {}), STAT_KEYS.map((k) => el("th", { class: "num" }, STAT_LABELS[k])),
       el("th", { class: "num" }, t("row.total"))),
   ];
-  if (radar) {
+  if (!foeOfTrainer) {
     // the tiers (and the verdict under the total) are shown only when the
     // radar has no room (.card.no-radar, styles.css)
     const tierUnder = (tier) => el("span", { class: "iv-tier " + tierClass(tier) }, tier);
@@ -327,12 +332,12 @@ export function battleCard(mon, ctx, onOpen) {
   const sp = catalog.species[String(mon.speciesId)];
   const foeOfTrainer = !ctx.own && ctx.trainer;
   const verdict = foeOfTrainer ? null : analyze(mon, catalog, snap.game?.rules)?.verdict.tier ?? null;
-  const radar = foeOfTrainer ? null : el("div", { class: "radar-wrap" },
-    ivRadar(mon.ivs, { ivMax: snap.game?.rules?.ivMax ?? 31, verdict, compact: true }));
+  const radar = el("div", { class: "radar-wrap" },
+    ivRadar(mon.ivs, { ivMax: snap.game?.rules?.ivMax ?? 31, verdict, compact: true, unknown: foeOfTrainer }));
   const fallback = verdict ? el("div", { class: "iv-fallback" }, el("span", { class: "muted" }, "IV"),
     el("span", { class: tierClass(verdict) }, verdict)) : null;
   const stages = ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
-  const viz = el("div", { class: "viz" + (radar ? " battle" : " stages-only") }, radar, fallback, stages);
+  const viz = el("div", { class: "viz" + (stages ? " battle" : "") }, radar, fallback, stages);
   const facts = !ctx.own && sp ? el("dl", { class: "facts" }, el("dt", {}, t("fact.yield")), el("dd", {}, evYieldText(sp.evYield, t),
     ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted" }, ` (${t("fact.yieldPokerus")})`) : null)) : null;
   const firstType = !mon.isEgg && sp ? catalog.types[sp.types[0]] : null;

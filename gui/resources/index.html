@@ -85,6 +85,12 @@
       <div id="rows" class="rows" hidden></div>
     </div>
     <!-- every Pokemon in the PC as one list: filters, sorting; a row opens its card -->
+    <!-- PC and Day Care: two pages of one section (the nav's PC button), swiped sideways;
+         two dots above the nav tell which one is shown (a tap on one goes there) -->
+    <div id="page-dots" class="page-dots" hidden>
+      <button type="button" data-page="box" data-i18n-label="view.box" aria-label="PC"></button>
+      <button type="button" data-page="daycare" data-i18n-label="view.daycare" aria-label="Day Care"></button>
+    </div>
     <div id="screen-box" class="screen" hidden>
       <!-- one line: search, Sort (shows the current order), Filter (with the
            number of active filters); under it the active filters + Clear all -->
@@ -112,6 +118,13 @@
          the opponent's below); a tile opens its full card on the Party screen -->
     <div id="screen-battle" class="screen" hidden>
       <div id="battle"></div>
+    </div>
+    <!-- the Day Care page: beside the PC (a swipe left from the PC; the tabs above both) -->
+    <div id="screen-daycare" class="screen" hidden>
+      <section id="daycare" class="connect">
+        <p class="hint-title" data-i18n="daycare.emptyTitle">Nobody at the Day Care</p>
+        <p class="muted" data-i18n="daycare.empty">Pokémon you leave at a Day Care show up here.</p>
+      </section>
     </div>
     <div id="screen-games" class="screen" hidden>
       <div id="games" class="games"></div>

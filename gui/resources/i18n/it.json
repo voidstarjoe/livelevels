@@ -1,4 +1,7 @@
 {
+  "daycare.empty": "I Pokémon che lasci in una pensione compaiono qui.",
+  "daycare.emptyTitle": "Nessuno in pensione",
+  "view.daycare": "Pensioni",
   "scan.back": "Indietro",
   "scan.cameraFailed": "Impossibile aprire la fotocamera.",
   "scan.denied": "Accesso alla fotocamera negato. Consentilo nelle impostazioni dell'app, o scrivi l'indirizzo.",

@@ -82,6 +82,10 @@
       if (q.has("del")) setTimeout(() => document.querySelectorAll("#games .game-delete")[Number(q.get("del")) || 0]?.click(), 2800);
       const scr = q.get("screen");
       if (scr) setTimeout(() => (scr === "games" ? document.getElementById("games-btn") : document.querySelector(`#nav [data-screen="${scr}"]`))?.click(), 100);
+      // page=daycare (with screen=box): the PC section's other page, by a swipe left
+      if (q.get("page") === "daycare") setTimeout(() => { const e = document.getElementById("screen-box");
+        e.dispatchEvent(new PointerEvent("pointerdown", { clientX: 300, clientY: 300 }));
+        e.dispatchEvent(new PointerEvent("pointerup", { clientX: 100, clientY: 300 })); }, 300);
       if (q.has("drawer")) setTimeout(() => document.querySelector(".drawer:not([hidden]) .drawer-tab")?.click(), 500);
       if (q.has("right")) document.documentElement.classList.add("drawer-right");
       if (q.has("openrow")) setTimeout(() => document.querySelectorAll(".box-row")[Number(q.get("openrow")) || 0]?.click(), 500);

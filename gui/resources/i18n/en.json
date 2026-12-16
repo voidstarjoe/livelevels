@@ -1,4 +1,7 @@
 {
+  "daycare.empty": "Pokémon you leave at a Day Care show up here.",
+  "daycare.emptyTitle": "Nobody at the Day Care",
+  "view.daycare": "Day Care",
   "scan.back": "Back",
   "scan.cameraFailed": "Cannot open the camera.",
   "scan.denied": "Camera access denied. Allow it in the app's settings, or type the address.",

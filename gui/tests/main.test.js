@@ -15,7 +15,7 @@ function boxExampleMon() {
 }
 
 const IDS = ["conn", "info", "game", "settings-form", "settings-apply", "port", "lang", "status", "party", "rows",
-  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "games", "games-btn", "view-title",
+  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "screen-daycare", "page-dots", "games", "games-btn", "view-title",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
   "connect", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
@@ -26,6 +26,12 @@ for (const name of ["box", "main", "settings"]) {
   const b = new FakeElement("button");
   b.dataset.screen = name;
   dom.nav.append(b);
+}
+// the PC section's dots (index.html)
+for (const page of ["box", "daycare"]) {
+  const b = new FakeElement("button");
+  b.dataset.page = page;
+  dom["page-dots"].append(b);
 }
 dom.overlay.hidden = dom.sheet.hidden = dom.scanner.hidden = dom.connect.hidden = true; // hidden in index.html
 const click = (name) => dom.nav.children.find((b) => b.dataset.screen === name).listeners.click[0]();
@@ -456,6 +462,39 @@ test("an empty party: a message in place of the Party screen, not on the PC", ()
 
 test("Settings: each language by its own name", () => {
   assert.deepEqual(dom.lang.children.map((o) => [o.attrs?.value ?? o.value, o.textContent]), [["en", "English"], ["it", "Italiano"]]);
+});
+
+test("PC and Day Care: two pages of the PC button, by a sideways swipe", () => {
+  const swipe = (id, dx, dy = 0) => {
+    dom[id].listeners.pointerdown[0]({ clientX: 200, clientY: 300, timeStamp: 0, target: {} });
+    dom[id].listeners.pointerup[0]({ clientX: 200 + dx, clientY: 300 + dy, timeStamp: 300, target: {} });
+  };
+  click("box");
+  swipe("screen-box", -120);
+  assert.equal(dom["screen-daycare"].hidden, false, "swipe left: the Day Care");
+  assert.equal(dom["view-title"].textContent, "Day Care");
+  assert.equal(dom.nav.children[0].attrs["aria-current"], "page", "still the PC button's section");
+  swipe("screen-daycare", -120);
+  assert.equal(dom["screen-daycare"].hidden, false, "nothing further right");
+  swipe("screen-daycare", 30, 200);
+  assert.equal(dom["screen-daycare"].hidden, false, "a vertical drag: no change");
+  swipe("screen-daycare", 120);
+  assert.equal(dom["screen-box"].hidden, false, "swipe right: back to the PC");
+  const dot = (page) => dom["page-dots"].children.find((b) => b.dataset.page === page);
+  assert.equal(dom["page-dots"].hidden, false);
+  assert.equal(dot("box").attrs["aria-current"], "true", "the PC's dot lit");
+  dot("daycare").listeners.click[0]();
+  assert.equal(dom["screen-daycare"].hidden, false, "a tap on a dot goes there");
+  assert.equal(dot("daycare").attrs["aria-current"], "true");
+  click("main");
+  assert.equal(dom["page-dots"].hidden, true, "the dots only on the PC section");
+  click("box");
+  assert.equal(dom["screen-daycare"].hidden, false, "the PC button: back to the page shown last");
+  dot("box").listeners.click[0]();
+  click("settings");
+  click("box");
+  assert.equal(dom["screen-box"].hidden, false, "…the PC when that was the last");
+  click("main");
 });
 
 test("backend gone: retrying state", () => {

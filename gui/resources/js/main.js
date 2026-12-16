@@ -22,7 +22,12 @@ import { barAnimation } from "./lib/bars.js";
 
 const $ = (id) => document.getElementById(id);
 let i18n, settings, connection, lastSnap = null, connState = "connecting";
-const SCREENS = ["box", "party", "battle", "settings", "games"];
+const SCREENS = ["box", "daycare", "party", "battle", "settings", "games"];
+// the screens showing the game's data (the messages for "nothing to show" take their place)
+const isDataScreen = (s) => s === "party" || s === "battle" || s === "box" || s === "daycare";
+// PC and Day Care: two pages of one section (the nav's PC button), side by side
+const PAGES = ["box", "daycare"];
+let lastPage = "box"; // the PC section's page shown last: the PC button goes back there
 let screen = "party";
 // Analysis sections, one open/closed state per group: "own" (your Pokemon,
 // closed at start) and "wild" (the wild Pokemon you are fighting: open at the
@@ -131,9 +136,13 @@ function updateMainButton() {
 function showScreen(name) {
   if (name !== screen) closeBoxCard(false); // the Box card belongs to the Box screen
   screen = name;
+  if (PAGES.includes(name)) lastPage = name;
   showTitle();
   for (const s of SCREENS) $("screen-" + s).hidden = s !== name;
-  const navOf = (n) => (n === "party" || n === "battle" ? "main" : n);
+  // the PC section's dots: on its pages only, the page shown lit
+  $("page-dots").hidden = !PAGES.includes(name);
+  for (const b of $("page-dots").children) b.setAttribute?.("aria-current", String(b.dataset?.page === name));
+  const navOf = (n) => (n === "party" || n === "battle" ? "main" : n === "daycare" ? "box" : n);
   for (const b of $("nav").children) b.setAttribute?.("aria-current", b.dataset?.screen === navOf(name) ? "page" : "false");
   updateMainButton();
   // a message in place of the screen (nothing to show, an empty party…): it depends on the screen
@@ -142,7 +151,42 @@ function showScreen(name) {
 // the top bar's title: the screen shown
 function showTitle() { if (i18n) $("view-title").textContent = i18n.t("view." + screen); }
 function onNav(name) {
-  showScreen(name === "main" ? mainTarget() : name);
+  showScreen(name === "main" ? mainTarget() : name === "box" ? lastPage : name);
+}
+// the PC section: to the other page, sliding in from the side it lies on
+function showPage(name) {
+  if (name === screen || !PAGES.includes(name)) return;
+  const from = PAGES.indexOf(name) > PAGES.indexOf(screen) ? "page-from-right" : "page-from-left";
+  showScreen(name);
+  render();
+  const el = $("screen-" + name);
+  el.classList?.remove("page-from-right", "page-from-left");
+  void el.offsetWidth; // (restarts the animation)
+  el.classList?.add(from);
+}
+// a sideways swipe on the PC section's pages: left → the next page (Day Care), right → back to the PC.
+// Not while the PC card or a sheet is open (the card has its own swipes); not from a text field.
+function setupPageSwipe() {
+  let start = null;
+  const down = (e) => {
+    if (!PAGES.includes(screen) || !$("overlay").hidden || !$("sheet").hidden) return;
+    if (e.target?.closest?.("input, select, textarea")) return;
+    start = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+  };
+  const up = (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y, dt = Math.max(1, e.timeStamp - start.t);
+    start = null;
+    if (Math.abs(dx) < 1.5 * Math.abs(dy)) return; // mostly vertical: the list scrolled
+    if (Math.abs(dx) < 70 && !(Math.abs(dx) > 35 && Math.abs(dx) / dt > 0.5)) return; // too short and slow
+    const k = PAGES.indexOf(screen) + (dx < 0 ? 1 : -1);
+    if (k >= 0 && k < PAGES.length) showPage(PAGES[k]);
+  };
+  for (const id of ["screen-box", "screen-daycare"]) {
+    $(id).addEventListener("pointerdown", down);
+    $(id).addEventListener("pointerup", up);
+    $(id).addEventListener("pointercancel", () => { start = null; });
+  }
 }
 
 // A section of cards in a carousel (phones: one card per screen, swipe to the
@@ -894,7 +938,7 @@ function renderPage() {
     if (loading && !$("loading").children.length) $("loading").replaceChildren(spinner(t("loading")));
     // a backend of another contract version: what to update, in place of Party / Battle / PC
     const odd = !loading && snap && !isCompatible(snap);
-    $("status").hidden = !(odd && (screen === "party" || screen === "battle" || screen === "box"));
+    $("status").hidden = !(odd && isDataScreen(screen));
     if (odd) {
       $("status-title").textContent = t("incompatible.title");
       $("status-text").textContent = t(mismatchKey(snap));
@@ -903,7 +947,7 @@ function renderPage() {
     // connected, but the game's data couldn't be fetched: a message with Retry, centered
     // (Party / Battle / PC, in place of the screen)
     // (not connected: the connect panel says so instead)
-    $("nodata").hidden = !(catalogState === "failed" && connState === "open" && (screen === "party" || screen === "battle" || screen === "box"));
+    $("nodata").hidden = !(catalogState === "failed" && connState === "open" && isDataScreen(screen));
     // the game of the backend answering now (e.g. its data missing), else none
     $("game").textContent = connState === "open" ? live?.game?.name ?? live?.game?.code ?? "" : "";
     renderConnect(loading);
@@ -917,7 +961,7 @@ function renderPage() {
   const st = snap.status?.state;
   // the backend answers but has nothing to show: a message in place of Party / Battle / PC
   // (Settings stays as it is); the recap ends by itself: a spinner under it
-  $("status").hidden = st === "ok" || !(screen === "party" || screen === "battle" || screen === "box");
+  $("status").hidden = st === "ok" || !isDataScreen(screen);
   if (st !== "ok") {
     $("status-title").textContent = t(`status.${st}.title`);
     $("status-text").textContent = t(`status.${st}.text`, { message: snap.status?.message ?? "" });
@@ -1090,7 +1134,7 @@ function renderConnect(loading) {
   const { t } = i18n;
   const idle = !loading && connState !== "open"; // (connected but nothing to show, e.g. no catalog: not this panel)
   // Party / Battle / PC (in place of the PC's list and toolbar); not in Settings (it has the fields)
-  const show = idle && (screen === "party" || screen === "battle" || screen === "box");
+  const show = idle && isDataScreen(screen);
   $("connect").hidden = !show;
   if (!show) return;
   // which address failed: only after a connection asked for by hand (Connect,
@@ -1402,6 +1446,7 @@ async function main() {
   globalThis.addEventListener?.("keydown", (e) => {
     if (e.key === "Escape" && !$("scanner").hidden) { closeScanner(); return; }
     if (e.key === "Escape" && !$("sheet").hidden) { closeSheet(); return; }
+    if (e.key === "Escape" && screen === "daycare") { showPage("box"); return; }
     if ($("overlay").hidden) return;
     if (e.key === "Escape" && screen === "games" && viewKey) { showScreen("party"); render(); return; }
     if (e.key === "Escape") closeBoxCard();
@@ -1432,6 +1477,8 @@ async function main() {
   });
   if (appMode) setupApp();
   $("games-btn").addEventListener("click", () => { gameToDelete = null; showScreen("games"); render(); });
+  for (const b of $("page-dots").children) b.addEventListener("click", () => showPage(b.dataset.page));
+  setupPageSwipe();
   data.dropOldKeys();
   data.games().then(() => render());
   start();
@@ -1457,6 +1504,7 @@ function setupApp() {
     else if (!$("sheet").hidden) closeSheet();
     else if (!$("overlay").hidden) closeBoxCard();
     else if (screen === "games" && viewKey) { showScreen("party"); render(); }
+    else if (screen === "daycare") showPage("box");
     else if (canGoBack) history.back();
     else app.exitApp?.();
   });

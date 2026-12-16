@@ -715,15 +715,18 @@ main:has(> #connect:not([hidden])) > .screen, main:has(> #nodata:not([hidden])) 
 main:has(> #status:not([hidden])) > .screen { display: none; }
 /* PC | Day Care: two dots just above the nav (the page shown lighter) */
 .page-dots { position: fixed; left: 50%; transform: translateX(-50%); z-index: 9;
-  bottom: calc(3.75rem + env(safe-area-inset-bottom)); display: flex; padding: 0 0.2rem; border-radius: 999px;
-  background: rgb(22 24 29 / 0.7); }
+  /* (bottom + half the height = where the dots always were; a gap above the nav) */
+  bottom: calc(4.15rem + env(safe-area-inset-bottom)); display: flex; padding: 0 0.2rem; border-radius: 0.3rem; }
+/* the dark background, blurred at its edges: it blends with what is under it */
+.page-dots::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: rgb(22 24 29 / 0.7); filter: blur(5px); }
 .page-dots[hidden] { display: none; }
-.page-dots button { width: 1.1rem; height: 1.1rem; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.page-dots button { width: 1.1rem; height: 1.4rem; min-height: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
 .page-dots button::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: 0.5; }
 .page-dots button[aria-current="true"]::before { background: var(--text); opacity: 1; }
 main:has(> #connect:not([hidden])) > .page-dots, main:has(> #nodata:not([hidden])) > .page-dots,
 main:has(> #status:not([hidden])) > .page-dots { display: none; }
-@media (min-width: 760px) { .page-dots { bottom: 0.6rem; } } /* no bottom bar there */
+@media (min-width: 760px) { .page-dots { bottom: 1rem; } } /* no bottom bar there */
 #screen-box, #screen-daycare { touch-action: pan-y; } /* sideways drags come to us (PC | Day Care) */
 #screen-daycare:not([hidden]) { flex: 1; display: flex; flex-direction: column; }
 .screen.page-from-right { animation: page-from-right 0.2s ease-out; }

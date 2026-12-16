@@ -80,6 +80,11 @@ let raw = null, offlineAt = null, catalogState = null;
 // STARTUP_WAIT_MS to answer with a game (decided: the first view is chosen).
 let live = null, viewKey = null, stored = null, decided = false, gameToDelete = null;
 const STARTUP_WAIT_MS = globalThis.ivevStartupWaitMs ?? 2000; // (tests: shorter)
+// Connection lost for LIVE_LOSS_MS (e.g. mGBA closed during a battle): the
+// viewed game stops counting as live and shows as kept (offline, no battle);
+// shorter drops (a reconnect) leave the view as it is.
+const LIVE_LOSS_MS = globalThis.ivevLiveLossMs ?? 5000;
+let liveGone = false, liveLossTimer = null;
 
 async function loadDicts() {
   const dicts = {};
@@ -1305,7 +1310,7 @@ function onSnapshot(snap) {
 // What to show: the viewed game, live if it is, else its kept snapshot; with
 // no game viewed, what the backend says (no game, unsupported…).
 function pickView() {
-  if (viewKey && liveKeyOf(live) === viewKey) { raw = live; offlineAt = null; }
+  if (viewKey && !liveGone && liveKeyOf(live) === viewKey) { raw = live; offlineAt = null; }
   else if (viewKey) {
     const kept = stored?.key === viewKey ? stored : null;
     raw = kept?.snap ?? null;
@@ -1374,9 +1379,19 @@ function openConnection() {
   if (appMode && !settings.host) { connState = "closed"; updateKeepAwake(); decideOffline(); render(); return; } // no PC yet
   connection = connect(settings.port, {
     base: backend(),
-    onState: (s) => { if (s === "open") barsQuietNext = true; connState = s; updateKeepAwake(); render(); },
+    onState: (s) => { if (s === "open") barsQuietNext = true; connState = s; watchLiveLoss(); updateKeepAwake(); render(); },
     onSnapshot: (snap) => onSnapshot(snap),
   });
+}
+// Counts the time without a connection; past LIVE_LOSS_MS the view goes offline.
+function watchLiveLoss() {
+  if (connState === "open") {
+    clearTimeout(liveLossTimer);
+    liveLossTimer = null;
+    liveGone = false; // (the next snapshot makes it live again)
+  } else if (!liveLossTimer && !liveGone) {
+    liveLossTimer = setTimeout(() => { liveLossTimer = null; liveGone = true; pickView(); }, LIVE_LOSS_MS);
+  }
 }
 // (again after Settings → Apply or a new PC: reconnects, the game viewed stays)
 function start() {

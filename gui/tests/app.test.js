@@ -42,6 +42,7 @@ globalThis.Capacitor = {
   },
 };
 
+globalThis.ivevLiveLossMs = 40; // (the real wait: 5 s)
 await import("../resources/js/main.js");
 const settle = () => new Promise((r) => setTimeout(r, 10));
 await settle();
@@ -157,6 +158,38 @@ test("connection lost: data stays, screen may sleep; resume reconnects", () => {
   appListeners.resume();
   assert.equal(sources.length, n + 1, "a new connection at once");
   assert.equal(source().url, "http://10.0.0.5:9000/events");
+});
+
+test("connection lost during a battle: past the wait, the game shows offline, no battle, back on Party", async () => {
+  source().onopen();
+  const battle = { ...snap, seq: 50, opponent: { lastBattle: false, party: [snap.party[1]] },
+    battle: { kind: "wild", double: false, pending: false, active: [
+      { side: "player", position: 0, slot: 1, hp: { current: 30, max: 35 },
+        stats: { atk: 20, def: 18, spe: 22, spa: 16, spd: 14 }, stages: { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 } },
+      { side: "opponent", position: 1, slot: 2, hp: { current: 5, max: 22 },
+        stats: { atk: 13, def: 11, spe: 16, spa: 8, spd: 11 }, stages: { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 } },
+    ] } };
+  const nav = (name) => dom.nav.children.find((b) => b.dataset.screen === name).listeners.click[0]();
+  nav("main");
+  source().handlers.snapshot({ data: JSON.stringify(battle) });
+  await settle();
+  assert.equal(dom["screen-battle"].hidden, false, "the battle started while on Party: Battle");
+  source().onerror();
+  await settle();
+  assert.equal(dom["screen-battle"].hidden, false, "a short drop changes nothing");
+  source().onopen(); // back at once: the wait starts again from zero on the next drop
+  source().onerror();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(dom["screen-battle"].hidden, true);
+  assert.equal(dom["screen-party"].hidden, false);
+  assert.equal(dom.rows.hidden, true, "no battle rows");
+  assert.equal(dom.conn.textContent, "offline");
+  appListeners.resume(); // reconnects; the next snapshot is live again
+  source().onopen();
+  source().handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 51 }) });
+  await settle();
+  assert.equal(dom.conn.textContent, "live");
+  awake.length = 0;
 });
 
 test("the pill opens Settings (change the PC)", () => {

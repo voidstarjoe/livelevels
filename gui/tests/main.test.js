@@ -470,6 +470,16 @@ test("PC and Day Care: two pages of the PC button, by a sideways swipe", () => {
     dom[id].listeners.pointerup[0]({ clientX: 200 + dx, clientY: 300 + dy, timeStamp: 300, target: {} });
   };
   click("box");
+  // a sideways touch: its moves are ours (no browser fling eating the next tap); a vertical one is not
+  const touch = (dx, dy) => {
+    let prevented = 0;
+    dom["screen-box"].listeners.touchstart[0]({ touches: [{ clientX: 200, clientY: 300 }] });
+    for (const k of [1, 2]) dom["screen-box"].listeners.touchmove[0]({ cancelable: true, touches: [{ clientX: 200 + dx * k, clientY: 300 + dy * k }],
+      preventDefault: () => { prevented++; } });
+    return prevented;
+  };
+  assert.equal(touch(-20, 2), 2, "sideways: prevented");
+  assert.equal(touch(2, 20), 0, "vertical: the list scrolls");
   swipe("screen-box", -120);
   assert.equal(dom["screen-daycare"].hidden, false, "swipe left: the Day Care");
   assert.ok(dom["screen-daycare"].classList.contains("page-from-right"), "a swipe: it slides in");

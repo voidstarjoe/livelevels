@@ -186,7 +186,25 @@ function setupPageSwipe() {
     const k = PAGES.indexOf(screen) + (dx < 0 ? 1 : -1);
     if (k >= 0 && k < PAGES.length) showPage(PAGES[k]);
   };
+  // Our sideways drag must not start the browser's fling: the tap stopping it is no click (the
+  // first tap on a row after a swipe was lost on the phone, as with the card and the sheets).
+  // Once a touch goes sideways, its moves are ours; a vertical one is left to the list's scroll.
+  let axis = null, t0 = null;
+  const tstart = (e) => { axis = null; t0 = e.touches?.[0] ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; };
+  const tmove = (e) => {
+    if (!t0 || !PAGES.includes(screen) || !$("overlay").hidden || !$("sheet").hidden) return;
+    const p = e.touches?.[0];
+    if (!p) return;
+    if (!axis) {
+      const dx = Math.abs(p.clientX - t0.x), dy = Math.abs(p.clientY - t0.y);
+      if (dx < 8 && dy < 8) return;
+      axis = dx > dy ? "x" : "y";
+    }
+    if (axis === "x" && e.cancelable) e.preventDefault();
+  };
   for (const id of ["screen-box", "screen-daycare"]) {
+    $(id).addEventListener("touchstart", tstart, { passive: true });
+    $(id).addEventListener("touchmove", tmove, { passive: false });
     $(id).addEventListener("pointerdown", down);
     $(id).addEventListener("pointerup", up);
     $(id).addEventListener("pointercancel", () => { start = null; });

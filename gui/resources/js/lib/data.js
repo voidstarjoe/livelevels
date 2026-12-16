@@ -36,8 +36,8 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
   const knownBoxes = new Map(); // game key -> the latest `boxes` seen
   let lastTimer = null, games = null;
 
-  // a kept catalog from before the item names (`stale`): used as it is (it works offline, without
-  // the held items' names); refreshCatalog() fetches a newer one, once per session, when live
+  // a kept catalog from before the item names or the moves (`stale`): used as it is (it works
+  // offline, without those names); refreshCatalog() fetches a newer one, once per session, when live
   const stale = new Set(), refreshed = new Set();
   const fetchCatalog = async (romId) => {
     const c = await fetchJson(`${base()}/catalog`);
@@ -51,7 +51,7 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
       catalogLoads.set(romId, (async () => {
         let c = await store.get(`cat-${romId}`);
         if (!c) c = await fetchCatalog(romId);
-        else if (!c.items) stale.add(romId);
+        else if (!c.items || !c.moves) stale.add(romId);
         catalogs.set(romId, c);
         return c;
       })().finally(() => catalogLoads.delete(romId)));

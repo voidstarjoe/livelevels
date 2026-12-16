@@ -211,5 +211,73 @@
   "items": {
     "13": "POTION",
     "200": "LEFTOVERS"
+  },
+  "moves": {
+    "16": {
+      "name": "GUST",
+      "type": 2,
+      "power": 40,
+      "accuracy": 100,
+      "pp": 35
+    },
+    "28": {
+      "name": "SAND-ATTACK",
+      "type": 4,
+      "power": 0,
+      "accuracy": 100,
+      "pp": 15
+    },
+    "33": {
+      "name": "TACKLE",
+      "type": 0,
+      "power": 35,
+      "accuracy": 95,
+      "pp": 35
+    },
+    "39": {
+      "name": "TAIL WHIP",
+      "type": 0,
+      "power": 0,
+      "accuracy": 100,
+      "pp": 30
+    },
+    "98": {
+      "name": "QUICK ATTACK",
+      "type": 0,
+      "power": 40,
+      "accuracy": 100,
+      "pp": 30
+    }
+  },
+  "typeChart": [
+    [
+      0,
+      5,
+      0.5
+    ],
+    [
+      0,
+      8,
+      0.5
+    ],
+    [
+      10,
+      12,
+      2
+    ],
+    [
+      12,
+      10,
+      0.5
+    ],
+    [
+      0,
+      7,
+      0
+    ]
+  ],
+  "locations": {
+    "88": "PALLET TOWN",
+    "101": "ROUTE 1"
   }
 }

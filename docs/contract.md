@@ -25,7 +25,8 @@ v2 (2026-12-12) moved `catalog` and `box` out of the snapshot (`GET /catalog`, `
 and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `game.family`,
 `save.playerName`, `save.trainerId`, status `"replay"`; (2026-12-15) `catalog.items`,
 `GET /icon/item` (a GUI that kept an older catalog without `items` fetches it again);
-(2026-12-16) `daycare`.
+(2026-12-16) `daycare`; Mon `moves`, `origin`, battle `active[].moves`, `catalog.moves`,
+`catalog.typeChart`, `catalog.locations` (a GUI that kept an older catalog without `moves` fetches it again).
 
 ## Transport
 
@@ -154,6 +155,8 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | `pokerus` | object | `strain` (0 = never infected), `daysLeft` (0 with strain > 0 = cured) |
 | `isEgg` | bool | |
 | `heldItemId` | int | 0 = none; the name is `catalog.items[id]` |
+| `moves` | array | the known moves in the game's order (empty slots left out): `{ "id", "pp", "ppMax" }`; `id` is a key into `catalog.moves`, `ppMax` counts the PP Ups used (base + 20% of the base each, up to 3) |
+| `origin` | object | `otName` (original trainer's name), `otFemale` (bool: the game writes the name in red), `metLocation` (key into `catalog.locations`), `metLevel` (0 = hatched from an egg), `game` (game of origin: 1 Sapphire, 2 Ruby, 3 Emerald, 4 FireRed, 5 LeafGreen, 15 Colosseum/XD), `ball` (the Poké Ball's item ID, a key into `catalog.items`) |
 
 Box Pokémon have no `stats`, `hp` or `status` (the game does not store them there). Their `level` is
 not stored either: the backend derives it from `exp.total` and the species' growth rate.
@@ -168,7 +171,7 @@ no other field (corrupted data, or wrong addresses for this ROM).
 | `kind` | `"wild"` or `"trainer"` |
 | `double` | bool |
 | `pending` | true while the battle is starting and the Pokémon on the field are not decided yet (`active` may be empty) |
-| `active` | array of `{ "side": "player"\|"opponent", "position": 0–3, "slot": int, "hp": {"current","max"}, "stats": stats (atk..spd, before stages), "stages": stats + `acc`, `eva` (−6..+6), "status", "sleepTurns" (as in Mon, from the battle copy: more current during a battle) }` |
+| `active` | array of `{ "side": "player"\|"opponent", "position": 0–3, "slot": int, "hp": {"current","max"}, "stats": stats (atk..spd, before stages), "stages": stats + `acc`, `eva` (−6..+6), "status", "sleepTurns", "moves" (as in Mon, from the battle copy: more current during a battle; its moves can also differ from the party's, e.g. after Transform or Mimic) }` |
 | `trainer` | object or null | trainer battles: `id`, `classId`, `className` (e.g. "LEADER"), `name` (e.g. "BROCK"; rivals: the name the player chose); null in wild battles |
 
 `slot` points into `party` (player side) or `opponent.party`. Stat stages are battle-only and
@@ -177,7 +180,7 @@ reset when a Pokémon leaves the field.
 ### Catalog
 
 `GET /catalog`: every species of the ROM (internal IDs 1–411 in Gen 3), the abilities they
-use and the item names. `v` and `romId` as in the snapshot. Built once per ROM by the backend (~115 KB).
+use, the item names, the moves, the type chart and the location names. `v` and `romId` as in the snapshot. Built once per ROM by the backend (~115 KB).
 
 | Field | Meaning |
 |---|---|
@@ -185,6 +188,9 @@ use and the item names. `v` and `romId` as in the snapshot. Built once per ROM b
 | `abilities[id]` | `name`, `description` |
 | `types` | type names by ID (ID 9 is the unused `???` type in Gen 3) |
 | `items[id]` | item name (as in the game); unused IDs are left out |
+| `moves[id]` | `name`, `type` (type ID), `power` (0 = no damage; 1 = computed by the move, e.g. Hidden Power), `accuracy` (percent; 0 = never misses), `pp` (base PP) |
+| `typeChart` | `[attacker, defender, factor]` triplets (type IDs; factor 0, 0.5 or 2); pairs not listed are ×1 |
+| `locations[id]` | name of a map section (a Pokémon's `origin.metLocation`) |
 
 ### Box
 

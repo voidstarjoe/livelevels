@@ -14,7 +14,8 @@ function backend() {
   const state = { romId: "rom1", hashes: [...hashes], save: "aaaa0001" };
   const fetchJson = async (url) => {
     calls.push(url);
-    if (url.endsWith("/catalog")) return { v: 2, romId: state.romId, species: { 1: { name: "BULBASAUR" } }, items: { 13: "POTION" } };
+    if (url.endsWith("/catalog")) return { v: 2, romId: state.romId, species: { 1: { name: "BULBASAUR" } }, items: { 13: "POTION" },
+      moves: { 1: { name: "POUND" } } };
     const n = Number(url.match(/\/box\/(\d+)$/)[1]);
     return { v: 2, romId: state.romId, save: state.save, index: n, name: `BOX ${n + 1}`, hash: state.hashes[n], mons: [] };
   };
@@ -55,6 +56,13 @@ test("catalog: one kept before it had the item names is used as it is (offline),
   await down.catalog("rom1");
   assert.equal(await down.refreshCatalog("rom1"), false);
   assert.deepEqual(down.catalogNow("rom1"), old);
+  // one with the item names but from before the moves: stale too
+  const store3 = memoryStore(), be3 = backend();
+  await store3.put("cat-rom1", { ...old, items: { 13: "POTION" } });
+  const noMoves = createData({ store: store3, fetchJson: be3.fetchJson, base: () => "http://x" });
+  await noMoves.catalog("rom1");
+  assert.equal(await noMoves.refreshCatalog("rom1"), true, "no moves: fetched again when live");
+  assert.equal(noMoves.catalogNow("rom1").moves[1].name, "POUND");
 });
 
 test("boxesLoaded: true once the store was read for every box, even if none is there", async () => {

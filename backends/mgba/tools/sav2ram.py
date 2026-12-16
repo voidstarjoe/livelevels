@@ -15,7 +15,7 @@ import struct
 import sys
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
-from ivev_sav import load_sections, parse_mon  # noqa: E402
+from ivev_sav import ORDERS, load_sections, parse_mon  # noqa: E402
 
 PLAYER_PARTY_COUNT = 0x02023FA9
 ENEMY_PARTY = 0x02023FAC
@@ -46,6 +46,10 @@ TRAINER_CLASS_NAMES = 0x082646AC  # ROM gTrainerClassNames (13B each)
 ITEMS = 0x08464448  # ROM gItems (44B each, 377 entries)
 HELD_ITEM_ICON = 0x084F10F0  # ROM held-item marks (2 tiles of 8x8, 4bpp)
 HELD_ITEM_PAL = 0x084F1130  # ROM their palette
+BATTLE_MOVES = 0x082788B0  # ROM gBattleMoves (12B each, 355)
+MOVE_NAMES = 0x0826ED40  # ROM gMoveNames (13B each, 355)
+TYPE_EFFECTIVENESS = 0x08276CFC  # ROM gTypeEffectiveness (3B triplets, 0xFF at the end)
+MAP_NAMES = 0x0847C90C  # ROM sMapNames (u32 ptr each, 213)
 SAVE_BLOCK2_PTR = 0x03005010  # gSaveBlock2Ptr (FRLG+); trainer ID at +0x0A
 FAKE_STORAGE = 0x02029000
 FAKE_SAVE_BLOCK2 = 0x02038000  # arbitrary EWRAM spot; only the name and trainer ID are filled
@@ -71,8 +75,17 @@ def main():
     mon = parse_mon(party[:100], party=True)
     hp = struct.unpack_from("<H", party, 86)[0]
 
+    # its moves, PP and PP Ups (attacks substructure; ppBonuses = growth byte 8)
+    pid0, otid0 = struct.unpack_from("<II", party, 0)
+    plain = b"".join(struct.pack("<I", struct.unpack_from("<I", party, 32 + i)[0] ^ pid0 ^ otid0) for i in range(0, 48, 4))
+    order = ORDERS[pid0 % 24]
+    sub = {order[i]: plain[i * 12:(i + 1) * 12] for i in range(4)}
+
     def battle_mon(stages, status1=0):
         b = bytearray(0x58)
+        b[0x0C:0x14] = sub["A"][0:8]  # moves
+        b[0x24:0x28] = sub["A"][8:12]  # PP
+        b[0x3B] = sub["G"][8]  # PP Ups
         struct.pack_into("<6H", b, 0, mon["species"], *mon["stats"][1:])
         b[24:32] = bytes(stages)
         struct.pack_into("<H", b, 40, hp)
@@ -117,8 +130,16 @@ def main():
         # icons: the tables, the 3 palettes, the graphics of the party and PC species + egg
         for addr, size in ((TRAINERS, 744 * 40), (TRAINER_CLASS_NAMES, 107 * 13), (NATIONAL_DEX, 411 * 2), (MON_ICONS, 440 * 4), (MON_ICON_PAL_IDX, 440), (MON_ICON_PALS, 3 * 8),
                            (ITEMS, 378 * 44),  # one entry past the end: the script finds the end itself
-                           (HELD_ITEM_ICON, 64), (HELD_ITEM_PAL, 32)):
+                           (HELD_ITEM_ICON, 64), (HELD_ITEM_PAL, 32),
+                           (BATTLE_MOVES, 355 * 12), (MOVE_NAMES, 355 * 13), (MAP_NAMES, 213 * 4)):
             regions[addr] = rom[addr - 0x08000000:addr - 0x08000000 + size]
+        end = rom.index(b"\xff", TYPE_EFFECTIVENESS - 0x08000000)
+        while (end - (TYPE_EFFECTIVENESS - 0x08000000)) % 3:  # (0xFF inside a triplet: not the end)
+            end = rom.index(b"\xff", end + 1)
+        regions[TYPE_EFFECTIVENESS] = rom[TYPE_EFFECTIVENESS - 0x08000000:end + 1]
+        for k in range(213):
+            ptr = struct.unpack_from("<I", rom, MAP_NAMES - 0x08000000 + 4 * k)[0]
+            regions.setdefault(ptr, rom[ptr - 0x08000000:ptr - 0x08000000 + 24])
         for k in range(3):
             ptr = struct.unpack_from("<I", rom, MON_ICON_PALS - 0x08000000 + 8 * k)[0]
             regions.setdefault(ptr, rom[ptr - 0x08000000:ptr - 0x08000000 + 32])

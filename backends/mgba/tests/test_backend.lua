@@ -175,6 +175,35 @@ do
   end
   assert(dto.catalogBody() == dto.catalogBody(), "built once")
 
+  -- moves, type chart, location names (the ROM's own values; Gen 3 = vanilla here)
+  local function mv(id) return cat.moves[tostring(id)] end
+  assert(mv(1).name == "POUND" and mv(1).power == 40 and mv(1).type == 0 and mv(1).accuracy == 100 and mv(1).pp == 35, "Pound")
+  assert(mv(33).name == "TACKLE" and mv(33).accuracy == 95, "Tackle (Gen 3: 35 / 95%)")
+  assert(mv(85).name == "THUNDERBOLT" and mv(85).type == 13 and mv(85).power == 95, "Thunderbolt")
+  assert(mv(354).name == "PSYCHO BOOST" and mv(355) == nil and mv(0) == nil, "354 moves")
+  local chart = {}
+  for _, e in ipairs(cat.typeChart) do chart[e[1] .. ">" .. e[2]] = e[3] end
+  assert(#cat.typeChart == 110, "110 type pairs (the Foresight marker left out), got " .. #cat.typeChart)
+  assert(chart["10>12"] == 2 and chart["12>10"] == 0.5 and chart["0>7"] == 0 and chart["13>4"] == 0
+    and chart["0>0"] == nil, "Fire > Grass x2, Grass > Fire x0.5, Normal > Ghost x0, Electric > Ground x0, Normal > Normal not listed")
+  assert(cat.locations["88"] == "PALLET TOWN" and cat.locations["117"] == "ROUTE 17"
+    and cat.locations["0"] == "LITTLEROOT TOWN" and cat.locations["213"] == nil, "met location names")
+
+  -- each Pokemon's moves (PP Ups counted in the max) and origin
+  for _, m in ipairs(got.party) do
+    assert(#m.moves >= 1 and #m.moves <= 4, "1-4 moves")
+    for _, x in ipairs(m.moves) do
+      local base = mv(x.id).pp
+      assert(x.ppMax >= base and x.ppMax <= base + base * 3 // 5 and x.pp <= x.ppMax, "PP within the max")
+    end
+    local o = m.origin
+    assert(type(o.otName) == "string" and type(o.otFemale) == "boolean" and cat.locations[tostring(o.metLocation)]
+      and o.metLevel >= 0 and o.metLevel <= 100 and o.game >= 1 and o.ball >= 1 and o.ball <= 12, "origin")
+  end
+  -- the field's moves come from gBattleMons (the fixture copies party slot 1's there)
+  assert(#b.active[1].moves == #p1.moves and b.active[1].moves[1].id == p1.moves[1].id
+    and b.active[1].moves[1].ppMax == p1.moves[1].ppMax, "battle moves")
+
   -- /box/<n>: the fixture copies party slot 1 into the current box, slot 3
   local cur = got.boxes.current
   local box = D.decode(dto.box(cur))

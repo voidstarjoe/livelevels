@@ -84,6 +84,36 @@
       },
       "isEgg": false,
       "heldItemId": 0,
+      "moves": [
+        {
+          "id": 33,
+          "pp": 35,
+          "ppMax": 35
+        },
+        {
+          "id": 28,
+          "pp": 15,
+          "ppMax": 15
+        },
+        {
+          "id": 16,
+          "pp": 33,
+          "ppMax": 35
+        },
+        {
+          "id": 98,
+          "pp": 30,
+          "ppMax": 30
+        }
+      ],
+      "origin": {
+        "otName": "RED",
+        "otFemale": false,
+        "metLocation": 101,
+        "metLevel": 3,
+        "game": 4,
+        "ball": 4
+      },
       "status": null,
       "sleepTurns": 0,
       "otId": 0
@@ -135,6 +165,31 @@
       },
       "isEgg": false,
       "heldItemId": 0,
+      "moves": [
+        {
+          "id": 33,
+          "pp": 35,
+          "ppMax": 35
+        },
+        {
+          "id": 39,
+          "pp": 30,
+          "ppMax": 30
+        },
+        {
+          "id": 98,
+          "pp": 28,
+          "ppMax": 30
+        }
+      ],
+      "origin": {
+        "otName": "RED",
+        "otFemale": false,
+        "metLocation": 101,
+        "metLevel": 4,
+        "game": 4,
+        "ball": 4
+      },
       "status": null,
       "sleepTurns": 0,
       "otId": 0
@@ -189,6 +244,36 @@
           },
           "isEgg": false,
           "heldItemId": 0,
+          "moves": [
+            {
+              "id": 33,
+              "pp": 35,
+              "ppMax": 35
+            },
+            {
+              "id": 28,
+              "pp": 15,
+              "ppMax": 15
+            },
+            {
+              "id": 16,
+              "pp": 33,
+              "ppMax": 35
+            },
+            {
+              "id": 98,
+              "pp": 30,
+              "ppMax": 30
+            }
+          ],
+          "origin": {
+            "otName": "RED",
+            "otFemale": false,
+            "metLocation": 101,
+            "metLevel": 3,
+            "game": 4,
+            "ball": 4
+          },
           "otId": 0,
           "steps": 208,
           "levelLeft": 13

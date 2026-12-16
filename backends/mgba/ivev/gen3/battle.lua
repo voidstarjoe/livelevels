@@ -37,6 +37,14 @@ function B.mon(battler)
   end
   m.acc, m.eva = ctx.r8(bm + 30) - 6, ctx.r8(bm + 31) - 6
   m.status, m.sleepTurns = pokemon.status(ctx.r32(bm + 0x4C)) -- status1
+  -- the moves as they are in the battle (Transform, Mimic… change them there
+  -- only): u16 moves[4] @0x0C, u8 pp[4] @0x24, ppBonuses @0x3B (checked in the
+  -- game: PP spent show here and, at once, in the party struct too)
+  m.moves, m.pp, m.ppUps = {}, {}, ctx.r8(bm + 0x3B)
+  for i = 1, 4 do
+    m.moves[i] = ctx.r16(bm + 0x0C + 2 * (i - 1))
+    m.pp[i] = ctx.r8(bm + 0x24 + i - 1)
+  end
   return m
 end
 

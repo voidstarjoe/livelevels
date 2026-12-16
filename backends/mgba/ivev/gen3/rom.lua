@@ -159,6 +159,52 @@ function R.itemNames()
   return names
 end
 
+-- Moves: { [id] = { name, type, power, accuracy, pp } } for IDs 1..moveCount-1
+-- (gBattleMoves 12B entries; accuracy 0 = never misses, power 0 = no damage,
+-- 1 = computed by the move, e.g. Hidden Power).
+local MOVE_SIZE, MOVE_NAME_SIZE = 12, 13
+function R.moves()
+  local out = {}
+  for id = 1, ctx.profile.moveCount - 1 do
+    local e = ctx.addr.battleMoves + id * MOVE_SIZE
+    out[id] = { name = text.decode(ctx.addr.moveNames + id * MOVE_NAME_SIZE, MOVE_NAME_SIZE),
+      power = ctx.r8(e + 1), type = ctx.r8(e + 2), accuracy = ctx.r8(e + 3), pp = ctx.r8(e + 4) }
+  end
+  return out
+end
+
+-- A move's PP with `ups` PP Ups used (0-3): +20% of the base each (the game's
+-- CalculatePPWithBonus); nil for an unknown move.
+function R.maxPP(id, ups)
+  if id <= 0 or id >= ctx.profile.moveCount then return nil end
+  local base = ctx.r8(ctx.addr.battleMoves + id * MOVE_SIZE + 4)
+  return base + base * ups // 5
+end
+
+-- Type effectiveness: { { attacker, defender, factor } } with factor 0, 0.5 or
+-- 2 (pairs not listed: 1). The game's 0xFE marker (the Ghost immunities after
+-- it are ignored under Foresight) is skipped.
+function R.typeChart()
+  local out, a = {}, ctx.addr.typeEffectiveness
+  for _ = 1, 200 do
+    local atk = ctx.r8(a)
+    if atk == 0xFF then break end
+    if atk ~= 0xFE then out[#out + 1] = { atk, ctx.r8(a + 1), ctx.r8(a + 2) / 10 } end
+    a = a + 3
+  end
+  return out
+end
+
+-- Map section names (a Pokemon's met location): { [id] = name }.
+function R.locationNames()
+  local out = {}
+  for id = 0, ctx.profile.locationCount - 1 do
+    local ptr = ctx.r32(ctx.addr.mapNames + id * 4)
+    if romPtr(ptr) then out[id] = text.decode(ptr, 24) end
+  end
+  return out
+end
+
 -- Draws 4bpp 8x8 tiles (tilesWide x tilesHigh, row by row) with a palette:
 -- { palette = 16 "#rrggbb", pixels = one hex digit per pixel, row by row }.
 local function tiles(gfx, pal, tilesWide, tilesHigh)

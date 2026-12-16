@@ -62,17 +62,20 @@ local function encodeText(s, len)
 end
 
 -- m: { pid, otid, name, species, item, exp, ivs[6], evs[6], egg, ability,
---      pokerus, party = { status, level, hp, stats[6] } or nil }
+--      pokerus, moves[4], pp[4], ppUps, friendship, metLocation, origin, otName,
+--      party = { status, level, hp, stats[6] } or nil }
 local function encode(m)
+  m.moves, m.pp = m.moves or { 33, 45, 0, 0 }, m.pp or { 35, 40, 0, 0 }
   local ivw = 0
   for i = 1, 6 do ivw = ivw | (m.ivs[i] << (5 * (i - 1))) end
   if m.egg then ivw = ivw | (1 << 30) end
   if m.ability == 1 then ivw = ivw | (1 << 31) end
   local sub = {
-    G = string.pack("<I2I2I4I1I1I2", m.species, m.item, m.exp, 0, 70, 0),
-    A = string.pack("<I2I2I2I2I1I1I1I1", 33, 45, 0, 0, 35, 40, 0, 0),
+    G = string.pack("<I2I2I4I1I1I2", m.species, m.item, m.exp, m.ppUps or 0, m.friendship or 70, 0),
+    A = string.pack("<I2I2I2I2I1I1I1I1", m.moves[1], m.moves[2], m.moves[3], m.moves[4],
+      m.pp[1], m.pp[2], m.pp[3], m.pp[4]),
     E = string.pack("<BBBBBBBBBBBB", m.evs[1], m.evs[2], m.evs[3], m.evs[4], m.evs[5], m.evs[6], 0, 0, 0, 0, 0, 0),
-    M = string.pack("<I1I1I2I4I4", m.pokerus, 88, 0x0123, ivw, 0),
+    M = string.pack("<I1I1I2I4I4", m.pokerus, m.metLocation or 88, m.origin or 0x0123, ivw, 0),
   }
   local order = ORDERS[m.pid % 24 + 1]
   local plain = sub[order:sub(1, 1)] .. sub[order:sub(2, 2)] .. sub[order:sub(3, 3)] .. sub[order:sub(4, 4)]
@@ -82,7 +85,7 @@ local function encode(m)
   local enc = {}
   for i = 1, 48, 4 do enc[#enc + 1] = string.pack("<I4", string.unpack("<I4", plain, i) ~ key) end
   local box = string.pack("<I4I4", m.pid, m.otid) .. encodeText(m.name, 10) .. string.pack("<I1I1", 2, 2)
-    .. encodeText("TEST", 7) .. "\0" .. string.pack("<I2I2", sum & 0xFFFF, 0) .. table.concat(enc)
+    .. encodeText(m.otName or "TEST", 7) .. "\0" .. string.pack("<I2I2", sum & 0xFFFF, 0) .. table.concat(enc)
   assert(#box == 80)
   if not m.party then return box end
   local p = m.party
@@ -106,6 +109,11 @@ do
     else ivs = {} for i = 1, 6 do ivs[i] = (k * 7 + i * 5) % 32 end end
     local m = { pid = pid, otid = otid, name = "Mon" .. k, species = 1 + k * 11, item = 13 + k, exp = 1000 + k * 77,
       ivs = ivs, evs = { k, 252 - k, 3 * k, 255, 0, k % 7 }, egg = k == 5, ability = k % 2, pokerus = k == 7 and 0x13 or 0,
+      -- moves: distinct values in every half of the attack words; PP, PP Ups, origin bits per k
+      moves = { 1 + k, 300 + k, k % 3 == 0 and 0 or 0x0155 - k, 354 - k }, pp = { k, 40 - k, 64 + k, 5 },
+      ppUps = (k * 37) & 0xFF, friendship = 255 - k, metLocation = 0x58 + k,
+      -- met level 0..23, game k % 16, ball (k * 3) % 16, OT female on odd k
+      origin = k | ((k % 16) << 7) | (((k * 3) % 16) << 11) | ((k % 2) << 15), otName = "Ot" .. k,
       party = { status = k == 9 and 0x40 or 0, level = 10 + k, hp = 20 + k, stats = { 30 + k, 31, 32, 33, 34, 35 + k } } }
     local bytes = encode(m)
     poke(AT, bytes)
@@ -120,6 +128,10 @@ do
       assert(d.egg == m.egg and d.abilityNum == m.ability, what .. ": egg/ability bits")
       assert(d.nature == pid % 25 and d.name == m.name, what .. ": nature, nickname")
       assert(d.pokerusStrain == (m.pokerus >> 4) and d.pokerusDays == (m.pokerus & 15), what .. ": Pokerus")
+      for i = 1, 4 do assert(d.moves[i] == m.moves[i] and d.pp[i] == m.pp[i], what .. ": move " .. i .. " and its PP") end
+      assert(d.ppUps == m.ppUps and d.friendship == m.friendship, what .. ": PP Ups, friendship")
+      assert(d.metLocation == m.metLocation and d.metLevel == k and d.metGame == k % 16 and d.ball == (k * 3) % 16
+        and d.otFemale == (k % 2 == 1) and d.otName == m.otName, what .. ": origin")
       if isParty then
         assert(d.level == m.party.level and d.hpCurrent == m.party.hp and sameList(d.stats, m.party.stats), what .. ": party fields")
         assert((d.status == "par") == (k == 9), what .. ": status")
@@ -174,6 +186,11 @@ else
     assert(d and not d.invalid, what .. ": decoded with a valid checksum")
     assert(d.pid == e.pid and d.species == e.species and d.nature == e.nature and d.egg == e.egg, what .. ": identity")
     assert(sameList(d.ivs, e.ivs) and sameList(d.evs, e.evs), what .. ": IVs/EVs")
+    for i = 1, 4 do assert(d.moves[i] == e.moves[i] and d.pp[i] == e.pp[i], what .. ": move " .. i) end
+    assert(d.ppUps == e.ppUps and d.friendship == e.friendship, what .. ": PP Ups, friendship")
+    assert(d.otName == e.otName and d.metLocation == e.metLocation and d.metLevel == e.origin & 0x7F
+      and d.metGame == (e.origin >> 7) & 15 and d.ball == (e.origin >> 11) & 15
+      and d.otFemale == (e.origin >> 15 == 1), what .. ": origin")
     seenOrders[d.pid % 24] = true
   end
   for i = 1, count do

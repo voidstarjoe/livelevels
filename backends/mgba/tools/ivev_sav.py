@@ -89,6 +89,13 @@ def parse_mon(raw, party=False):
         "evs": evs,
         "egg": is_egg,
         "pokerus": sub["M"][0],
+        "moves": list(struct.unpack_from("<4H", sub["A"], 0)),
+        "pp": list(sub["A"][8:12]),
+        "ppUps": sub["G"][8],
+        "friendship": sub["G"][9],
+        "otName": decode_text(raw[20:27]),
+        "metLocation": sub["M"][1],
+        "origin": struct.unpack_from("<H", sub["M"], 2)[0],
         "level": raw[84] if party else None,
         "stats": None,
     }

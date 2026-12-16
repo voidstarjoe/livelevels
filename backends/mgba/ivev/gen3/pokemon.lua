@@ -47,7 +47,7 @@ function P.read(addr, isParty)
   local order = ORDERS[pid % 24 + 1]
   local base = {}
   for i = 1, 4 do base[order:sub(i, i)] = (i - 1) * 3 end -- word index of each substruct
-  local G, E, M = base.G, base.E, base.M
+  local G, A, E, M = base.G, base.A, base.E, base.M
 
   local species = words[G] & 0xFFFF
   if species == 0 then return nil end
@@ -59,6 +59,14 @@ function P.read(addr, isParty)
   local ivs = {}
   for i = 0, 5 do ivs[i + 1] = (ivw >> (5 * i)) & 31 end
   local pkrs = words[M] & 0xFF
+  -- attacks: 4 move IDs (u16), then their PP (u8); PP Ups used: 2 bits per move
+  local moves, pp, ppUps = {}, {}, words[G + 2] & 0xFF
+  for i = 0, 3 do
+    moves[i + 1] = (words[A + (i >> 1)] >> (16 * (i & 1))) & 0xFFFF
+    pp[i + 1] = (words[A + 2] >> (8 * i)) & 0xFF
+  end
+  -- origin: u16 met level (7 bits), game (4), ball (4), OT gender (1)
+  local origin = words[M] >> 16
 
   local mon = {
     pid = pid,
@@ -77,6 +85,16 @@ function P.read(addr, isParty)
     pokerusDays = pkrs & 0x0F,
     pokerus = (pkrs & 0x0F) ~= 0,
     pokerusCured = (pkrs & 0xF0) ~= 0 and (pkrs & 0x0F) == 0,
+    moves = moves,
+    pp = pp,
+    ppUps = ppUps,
+    friendship = (words[G + 2] >> 8) & 0xFF, -- an egg: the egg cycles left before it hatches
+    otName = text.decode(addr + 20, 7),
+    metLocation = (words[M] >> 8) & 0xFF,
+    metLevel = origin & 0x7F, -- 0 = hatched from an egg
+    metGame = (origin >> 7) & 0x0F,
+    ball = (origin >> 11) & 0x0F,
+    otFemale = (origin >> 15) == 1,
   }
   if isParty then
     mon.status, mon.sleepTurns = P.status(r32(addr + 80))

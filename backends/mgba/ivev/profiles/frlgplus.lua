@@ -30,6 +30,8 @@ return {
     steps = 0x88,
     eggPid = 0x118,      -- daycare.offspringPersonality after the 2 mons: not 0 = an egg is waiting
   },
+  moveCount = 355,     -- move IDs 1..354
+  locationCount = 213, -- map sections with a name (the met location of a Pokemon)
   rules = {
     ivMax = 31,
     evCapStat = 252, -- FRLG+ change; vanilla Gen 3 is 255
@@ -76,5 +78,11 @@ return {
     heldItemIcon      = 0x084F10F0, -- the party menu's held-item marks: 4bpp, 2 tiles of 8x8
                                     -- (item, mail); found by its SpriteSheet {ptr, 0x40, tag 0xD750}
     heldItemPal       = 0x084F1130, -- their palette (SpritePalette tag 0xD750)
+    battleMoves       = 0x082788B0, -- gBattleMoves, 12B per move: effect, power, type, accuracy, PP,
+                                    -- effect chance, target, priority, flags (Pound 40/100/35)
+    moveNames         = 0x0826ED40, -- gMoveNames, 13B per move (355 with the empty 0, last PSYCHO BOOST)
+    typeEffectiveness = 0x08276CFC, -- gTypeEffectiveness: {attacker, defender, x10} triplets, 0xFE
+                                    -- before the ones Foresight ignores, 0xFF at the end (110 pairs)
+    mapNames          = 0x0847C90C, -- sMapNames, u32 ptr per map section (213; PALLET TOWN = 0x58)
   },
 }

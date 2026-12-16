@@ -26,6 +26,18 @@ local function stats5(a)
   return o
 end
 
+-- the known moves (empty slots left out): { id, pp, ppMax }
+local function movesDto(ids, pp, ups)
+  local out = json.array()
+  for i = 1, 4 do
+    local id = ids[i]
+    if id ~= 0 then
+      out[#out + 1] = { id = id, pp = pp[i], ppMax = rom.maxPP(id, (ups >> (2 * (i - 1))) & 3) or json.null }
+    end
+  end
+  return out
+end
+
 local function monDto(m, slot)
   if m.invalid then return { slot = slot, invalid = true } end
   local sp = m.species
@@ -51,6 +63,9 @@ local function monDto(m, slot)
     pokerus = { strain = m.pokerusStrain, daysLeft = m.pokerusDays },
     isEgg = m.egg,
     heldItemId = m.heldItem,
+    moves = movesDto(m.moves, m.pp, m.ppUps),
+    origin = { otName = m.otName, otFemale = m.otFemale, metLocation = m.metLocation, metLevel = m.metLevel,
+      game = m.metGame, ball = m.ball },
   }
   if m.stats then
     d.status = m.status or json.null
@@ -174,7 +189,8 @@ local function readBattle(partyRaw, enemyRaw)
         stages.acc, stages.eva = bm.acc, bm.eva
         active[#active + 1] = { side = side[1], position = b, slot = slot,
           hp = { current = bm.hp, max = bm.maxHP }, stats = stats5(bm.stats), stages = stages,
-          status = bm.status or json.null, sleepTurns = bm.sleepTurns }
+          status = bm.status or json.null, sleepTurns = bm.sleepTurns,
+          moves = movesDto(bm.moves, bm.pp, bm.ppUps) }
         found = true
       end
     end
@@ -281,8 +297,14 @@ local function fullCatalog()
     full.romId, full.tbl = id, c
     c.items = {}
     for itemId, name in pairs(rom.itemNames()) do c.items[tostring(itemId)] = name end
+    c.moves = {}
+    for moveId, mv in pairs(rom.moves()) do c.moves[tostring(moveId)] = mv end
+    c.typeChart = json.array()
+    for i, e in ipairs(rom.typeChart()) do c.typeChart[i] = json.array(e) end
+    c.locations = {}
+    for loc, name in pairs(rom.locationNames()) do c.locations[tostring(loc)] = name end
     full.text = json.encode({ v = dto.VERSION, romId = id, species = c.species, abilities = c.abilities, types = c.types,
-      items = c.items })
+      items = c.items, moves = c.moves, typeChart = c.typeChart, locations = c.locations })
   end
   return full
 end

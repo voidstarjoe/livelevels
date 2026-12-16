@@ -222,7 +222,8 @@ local function saveInfo()
   local id = saveId()
   if not id then return json.null end
   local ptr = saveBlock2()
-  return { id = id, playerName = text.decode(ptr, 8), trainerId = ctx.r16(ptr + 0x0A) }
+  -- (+8: the player's gender, 0 = boy, 1 = girl)
+  return { id = id, playerName = text.decode(ptr, 8), playerFemale = ctx.r8(ptr + 8) == 1, trainerId = ctx.r16(ptr + 0x0A) }
 end
 
 -- The PC boxes in the snapshot: the current box and one hash per box (its

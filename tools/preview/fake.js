@@ -1,6 +1,6 @@
 // Preview: a fake backend (contract v2) for screenshots, from the dumped files.
 // Query: nobattle, trainer, down (backend unreachable), slowbox (the PC never
-// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>, drawer (open the party drawer), right (drawer on the right). games (seeds two more kept games, opens the Games page after the index is written; del=<n> then taps a bin). hpdrop (a second snapshot 1.5 s later: less HP, a level up).
+// arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>, drawer (open the party drawer), right (drawer on the right). games (seeds two more kept games, opens the Games page after the index is written; del=<n> then taps a bin). hpdrop (a second snapshot 1.5 s later: less HP, a level up). flip (turns the cards to their back). bopen (opens your Pokemon's card from the Battle screen). analysis (opens the Analysis).
 // app: as the Android app (a fake Capacitor; with a fresh profile no PC is set,
 // so the "Connect to the PC" panel shows). items, double: see below. hang: the
 // backend never answers nor fails; with press, Connect is pressed after the
@@ -60,7 +60,7 @@
         trainer: { id: 414, classId: 84, className: "LEADER", name: "BROCK" } };
       // a double battle: each Pokemon on the field also at position + 2 (the next party slot)
       if (q.has("double") && snap.battle) snap.battle = { ...snap.battle, double: true,
-        active: [...snap.battle.active, ...snap.battle.active.map((a) => ({ ...a, position: a.position + 2, slot: a.slot + 1 }))] };
+        active: [...snap.battle.active, ...snap.battle.active.map((a) => ({ ...a, position: a.position + 2, slot: a.slot + 1, moves: undefined }))] };
       this.readyState = 1; this.onopen?.();
       const hpIdx = Number(q.get("hpdrop")) || 0; // which party Pokemon (hpdrop=N)
       if (q.has("hpdrop")) { // starts full (party and field)
@@ -103,6 +103,13 @@
         }
       }, 500);
       if (q.has("sort")) setTimeout(() => document.getElementById("box-sort")?.click(), 500);
+      // analysis (opens the Analysis of the visible cards)
+      if (q.has("analysis")) setTimeout(() => [...document.querySelectorAll(".an-header")].find((b) => b.offsetParent)?.click(), 800);
+      // bopen (the Battle screen: tap your Pokemon's card → its full card on Party)
+      if (q.has("bopen")) setTimeout(() => [...document.querySelectorAll("#battle .bcard, #battle .btile")].at(q.get("bopen") === "foe" ? 0 : -1)?.click(), 600);
+      // flip (turn the cards to their back; flip=<ms> later than the default 1 s)
+      if (q.has("flip")) setTimeout(() => [...document.querySelectorAll(".flip-btn")]
+        .find((b) => b.offsetParent)?.click(), Number(q.get("flip")) || 1000);
     }
   };
 })();
@@ -122,6 +129,32 @@ if (new URLSearchParams(location.search).has("games")) {
 }
 
 // measure: a box with the page's sizes (overflow checks)
+// cardbottoms: each visible card's bottom vs its row's visible bottom (cut cards)
+if (new URLSearchParams(location.search).has("cardbottoms")) setTimeout(() => {
+  const out = [];
+  for (const c of document.querySelectorAll(".card")) {
+    const b = c.getBoundingClientRect();
+    if (!b.width || b.left < 0 || b.left >= innerWidth) continue;
+    let clip = c.parentElement;
+    while (clip && getComputedStyle(clip).overflowY === "visible") clip = clip.parentElement;
+    const cb = clip?.getBoundingClientRect();
+    out.push(`${c.querySelector(".card-head")?.textContent.slice(0, 10)} top ${b.top.toFixed(2)} bottom ${b.bottom.toFixed(2)} h ${b.height.toFixed(2)} | clip ${clip?.className} ${cb?.top.toFixed(2)}-${cb?.bottom.toFixed(2)} sh ${clip?.scrollHeight} ch ${clip?.clientHeight}`);
+  }
+  for (const car of document.querySelectorAll(".rows .carousel, #party .carousel")) {
+    if (car.scrollHeight <= car.clientHeight) continue;
+    const cb = car.getBoundingClientRect(), lim = cb.top + car.clientHeight + 1;
+    for (const e of car.querySelectorAll("*")) {
+      const r = e.getBoundingClientRect();
+      if (r.width && r.bottom - car.scrollTop > lim - (cb.top - car.getBoundingClientRect().top)) {
+        if (r.bottom > cb.top + car.clientHeight + 1) out.push(`over: ${e.tagName}.${e.className?.baseVal ?? e.className} bottom ${r.bottom.toFixed(1)} > ${(cb.top + car.clientHeight).toFixed(1)}`);
+      }
+    }
+  }
+  const box = document.createElement("pre");
+  box.style.cssText = "position:fixed;left:0;top:30%;z-index:99;background:#000;color:#0f0;font-size:11px;margin:0;padding:4px;white-space:pre-wrap";
+  box.textContent = out.join("\n");
+  document.body.append(box);
+}, 3000);
 if (new URLSearchParams(location.search).has("measure")) setTimeout(() => {
   const d = document.documentElement, r = (id) => { const b = document.getElementById(id)?.getBoundingClientRect(); return b ? `${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}` : "-"; };
   const box = document.createElement("pre");

@@ -28,3 +28,8 @@ test("no pull-to-refresh while a card or a sheet is open", () => {
   assert.match(rule("html.modal, html.modal body"), /overscroll-behavior-y: none/);
 });
 
+
+test("the card's back (a scroll box): a sideways swipe on it still moves the cards; in the PC overlay vertical drags stay the code's", () => {
+  assert.doesNotMatch(rule(".card > .card-back"), /overscroll-behavior/, "contain would keep the swipe from the carousel");
+  assert.match(rule(".overlay .card-back"), /touch-action: pan-x/);
+});

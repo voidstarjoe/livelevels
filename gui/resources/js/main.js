@@ -42,6 +42,27 @@ function toggleAnalysis(group) {
     a.querySelector(".an-header")?.setAttribute("aria-expanded", String(analysisOpen[group]));
   }
 }
+// the cards' back (moves, origin): one state per view, shared by its cards like the
+// Analysis (party: the Party screen, in battle too; pc: the PC and Day Care cards).
+// The Battle screen's cards turn one by one (battleFlipped: their keys);
+// turned in place (no re-render) so the turn animates
+const flipped = { party: false, pc: false };
+const battleFlipped = new Set(); // side + pid of the Battle screen's cards showing their back
+function toggleBattleFlip(key) {
+  const on = !battleFlipped.delete(key);
+  if (on) battleFlipped.add(key);
+  for (const c of document.querySelectorAll(`.card[data-flip="b-${key}"]`)) {
+    c.classList.toggle("flipped", on);
+    c.querySelector(".flip-btn")?.setAttribute("aria-pressed", String(on));
+  }
+}
+function toggleFlip(group) {
+  flipped[group] = !flipped[group];
+  for (const c of document.querySelectorAll(`.card[data-flip="${group}"]`)) {
+    c.classList.toggle("flipped", flipped[group]);
+    c.querySelector(".flip-btn")?.setAttribute("aria-pressed", String(flipped[group]));
+  }
+}
 let wasInBattle = false;
 // the Android app (Capacitor): the PC's address comes from the settings
 // (typed, or the pairing QR code), see the connect panel below
@@ -358,7 +379,7 @@ const vizObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObs
 function watchRadarRoom() {
   if (!vizObserver) return;
   vizObserver.disconnect();
-  for (const v of document.querySelectorAll("#screen-party .carousel .card > .viz, #battle .card > .viz, #overlay .card > .viz")) {
+  for (const v of document.querySelectorAll("#screen-party .carousel .card > .viz, #battle .card .bc-body > .viz, #overlay .card > .viz")) {
     vizObserver.observe(v);
   }
 }
@@ -807,7 +828,7 @@ function renderOverlay() {
       cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
     const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc,
       radarHidden: radarHidden.overlay, analysisGroup: "pc", analysisOpen: analysisOpen.pc,
-      onToggleAnalysis: () => toggleAnalysis("pc") });
+      onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipped.pc, onFlip: () => toggleFlip("pc") });
     c.append(el("span", { class: "card-handle", "aria-hidden": "true" }));
     return c;
   };
@@ -1040,14 +1061,14 @@ function renderPage() {
     const active = b && !b.pending ? snap.battle.active : [];
     const activeOf = (side, slot) => active.find((a) => a.side === side && a.slot === slot) ?? null;
     const game = snap.game.romId; // icons come from the ROM
-    const iconFor = (id) => icons.get(game, id);
+    const iconFor = (id, centered = false) => icons.get(game, id, centered);
     const fold = (group) => ({ analysisGroup: group, analysisOpen: analysisOpen[group],
-      onToggleAnalysis: () => toggleAnalysis(group) });
+      onToggleAnalysis: () => toggleAnalysis(group), flipGroup: "party", flipped: flipped.party, onFlip: () => toggleFlip("party") });
     const trainer = snap.battle?.kind === "trainer"; // a trainer's Pokemon: no IV radar, no analysis
     const inBattle = !!snap.battle; // also while the field isn't set yet (pending)
     const started = inBattle && !wasInBattle, ended = !inBattle && wasInBattle;
     wasInBattle = inBattle;
-    if (started) analysisOpen.wild = true; // a new battle: the wild one's analysis opens
+    if (started) { analysisOpen.wild = true; battleFlipped.clear(); } // a new battle: the wild one's analysis opens, the cards' fronts
     // where you were when the battle ended (read before the rows get hidden)
     const endIndex = !ended ? null : screen === "party" && currentRow() === "own" ? slideIndex(rowsView.own)
       : battleNav.ownOnField[0] ?? 0;
@@ -1057,7 +1078,9 @@ function renderPage() {
     const ctxFor = (m, own) => {
       const a = activeOf(own ? "player" : "opponent", m.slot);
       const rival = a && !b.double ? active.find((x) => x.side !== a.side) ?? null : null;
-      return { snap, t, own, battle: a, rival, trainer: !own && trainer, pokerusNote, icons: iconFor,
+      // the other side's Pokemon on the field, left to right as on the game's screen (the back's × columns)
+      const targets = a ? fieldOrder(active, a.side === "player" ? "opponent" : "player") : null;
+      return { snap, t, own, battle: a, rival, targets, trainer: !own && trainer, pokerusNote, icons: iconFor,
         radarHidden: radarHidden[inBattle ? (own ? "own" : "foe") : "party"],
         ...fold(own ? "own" : "wild") };
     };
@@ -1095,7 +1118,8 @@ function renderPage() {
         const own = side === "player";
         const m = (own ? party : foes).find((x) => x.slot === a.slot);
         const make = snap.battle.double ? battleTile : battleCard;
-        return m ? make(m, { ...ctxFor(m, own), battle: a, radarHidden: radarHidden.battle },
+        return m ? make(m, { ...ctxFor(m, own), battle: a, radarHidden: radarHidden.battle,
+          flipGroup: `b-${side}${m.pid}`, flipped: battleFlipped.has(`${side}${m.pid}`), onFlip: () => toggleBattleFlip(`${side}${m.pid}`) },
           () => openCard(own ? "own" : "foe", a.slot)) : null;
       }).filter(Boolean);
       const half = (cls, list) => el("div", { class: "bhalf " + cls },
@@ -1145,8 +1169,10 @@ function renderGames() {
     const isLive = g.key === lk;
     const info = (tag, attrs) => el(tag, attrs,
       el("span", { class: "game-name" }, g.name),
-      el("span", { class: "game-player" }, el("span", {}, g.playerName ?? "?"),
-        g.trainerId != null ? el("span", { class: "game-id" }, String(g.trainerId).padStart(5, "0")) : null),
+      // as a card's OT line: the name in the game's blue / red, then "ID 12345" muted
+      el("span", { class: "game-player" },
+        el("span", { class: g.playerFemale == null ? null : g.playerFemale ? "ot-f" : "ot-m" }, g.playerName ?? "?"),
+        g.trainerId != null ? el("span", { class: "muted" }, `  ID ${String(g.trainerId).padStart(5, "0")}`) : null),
       el("span", { class: "game-seen" }, t("games.seen", { when: when(g.seenAt) }))); // (live too: always there)
     // delete: the row keeps the game's details, the question and its buttons under them
     if (gameToDelete === g.key) {

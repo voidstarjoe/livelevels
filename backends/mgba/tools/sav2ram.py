@@ -115,7 +115,7 @@ def main():
             b"".join(secs[k][:0xF80] for k in range(1, 5))[RIVAL_NAME_OFF:RIVAL_NAME_OFF + 8],
         # save identity: the trainer ID (SaveBlock2 = section 0)
         SAVE_BLOCK2_PTR: struct.pack("<I", FAKE_SAVE_BLOCK2),
-        FAKE_SAVE_BLOCK2: secs[0][0x00:0x08],  # the player's name
+        FAKE_SAVE_BLOCK2: secs[0][0x00:0x09],  # the player's name and gender
         FAKE_SAVE_BLOCK2 + 0x0A: secs[0][0x0A:0x0E],
     }
     if len(sys.argv) > 3:

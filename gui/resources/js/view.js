@@ -2,7 +2,7 @@
 // names and nature; IV radar chart; stats table, EXP bar, Hidden Power,
 // ability, analysis, EV yield). Mobile first: see styles.css.
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, applyStage,
-  expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf } from "./lib/mechanics.js";
+  expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf, isSpecialType, typeFactor, ppState } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts, shortCount } from "./lib/format.js";
 import { abilityOf, speciesName } from "./lib/model.js";
@@ -230,6 +230,90 @@ const colored = (text) => markedParts(text).map((p) => (p.kind ? el("span", { cl
 // Opponents: only the Stats row in the table; in trainer battles also no IV
 // radar and no analysis (the stage chart stays).
 export const CARD_SECTIONS = 5;
+// The back of a card (the flip button turns it; the header stays): the moves
+// and where the Pokemon comes from.
+const HIDDEN_POWER = 237;
+const GAMES = { 1: "Sapphire", 2: "Ruby", 3: "Emerald", 4: "FireRed", 5: "LeafGreen", 15: "Colosseum/XD" };
+// met locations that aren't map sections (Gen 3)
+const MET_SPECIAL = { 253: "met.giftEgg", 254: "met.trade", 255: "met.fateful" };
+// the damage factor of a move on the field (STAB x type chart): 0, .25, .375, .5, .75,
+// 1, 1.5, 2, 3, 4, 6 (the column's header says ×; no 0 before the point)
+const factorText = (f) => String(f).replace(/^0\./, ".");
+// colored on the grades' scale: x0 red (E-) up to x4 green (A+), evenly; x6 purple (S, "ideal")
+const FACTOR_TIERS = { 0: "E-", 0.25: "E+", 0.375: "D-", 0.5: "D+", 0.75: "C-", 1: "C+", 1.5: "B-", 2: "B+", 3: "A-", 4: "A+", 6: "S" };
+function movesTable(mon, ctx) {
+  const { snap, t } = ctx;
+  const catalog = snap.catalog, rules = snap.game?.rules;
+  const sp = catalog.species[String(mon.speciesId)];
+  const moves = ctx.battle?.moves ?? mon.moves ?? [];
+  // on the field: STAB x the type chart against each Pokemon of the other side on the field
+  // (doubles: one column each, headed by its icon, left to right as on the game's screen)
+  const targets = (ctx.targets ?? (ctx.rival ? [ctx.rival] : [])).map((x) => {
+    const m = (x.side === "opponent" ? snap.opponent?.party : snap.party)?.find((p) => p.slot === x.slot);
+    const types = m ? catalog.species[String(m.speciesId)]?.types : null;
+    return types ? { mon: m, types } : null;
+  }).filter(Boolean);
+  const vs = catalog.typeChart ? targets : [];
+  const vsHead = vs.length === 1 ? [el("th", { class: "num" }, "×")]
+    : vs.map((v) => el("th", { class: "num vs" }, el("img", { class: "vs-icon", alt: "", src: ctx.icons?.(v.mon.speciesId, true) ?? "" })));
+  const head = el("tr", {}, el("th", {}), el("th", {}), el("th", {}, t("move.cat")), el("th", { class: "num" }, t("move.pow")),
+    el("th", { class: "num" }, t("move.acc")), el("th", { class: "num" }, t("move.pp")), vsHead);
+  const rows = moves.map((m) => {
+    const info = catalog.moves?.[String(m.id)];
+    let type = info?.type, power = info?.power;
+    if (m.id === HIDDEN_POWER) { const hp = hiddenPower(mon.ivs); type = hp.typeId; power = hp.power; }
+    const special = type == null || !power ? null : isSpecialType(type, rules);
+    // (nothing where there is no value: status moves, moves that never miss)
+    const cat = special == null ? "" : special ? "SpA" : "Atk";
+    const pow = power == null ? "?" : power === 0 ? "" : power === 1 ? t("move.varies") : String(power);
+    const acc = info == null ? "?" : info.accuracy === 0 ? "" : String(info.accuracy);
+    const pp = ppState(m.pp, m.ppMax);
+    const stab = sp?.types.includes(type) ? 1.5 : 1;
+    const mult = vs.map((v) => {
+      if (!power) return el("td", {});
+      const f = typeFactor(catalog.typeChart, type, v.types) * stab;
+      return el("td", { class: "num factor " + (FACTOR_TIERS[f] ? tierClass(FACTOR_TIERS[f]) : "") }, factorText(f));
+    });
+    return el("tr", {},
+      el("td", {}, type != null ? typeBadge(catalog.types[type]) : null),
+      el("td", { class: "move-name" }, info?.name ?? `#${m.id}`),
+      el("td", { class: "muted" }, cat), el("td", { class: "num" }, pow), el("td", { class: "num" }, acc),
+      el("td", { class: "num" + (pp ? " pp-" + pp : "") }, `${m.pp}/${m.ppMax ?? "?"}`), mult);
+  });
+  return el("table", { class: "moves" }, el("tbody", {}, head, rows));
+}
+function originList(mon, ctx) {
+  const { snap, t } = ctx;
+  const o = mon.origin;
+  if (!o) return null;
+  const place = MET_SPECIAL[o.metLocation] ? t(MET_SPECIAL[o.metLocation])
+    : snap.catalog.locations?.[String(o.metLocation)] ?? `#${o.metLocation}`;
+  const met = o.metLevel === 0 ? t("met.hatched", { place }) : t("met.at", { level: o.metLevel, place });
+  const tid = String((mon.otId ?? 0) & 0xFFFF).padStart(5, "0");
+  return el("dl", { class: "facts origin" },
+    el("dt", {}, t("origin.ot")), el("dd", {}, el("span", { class: o.otFemale ? "ot-f" : "ot-m" }, o.otName),
+      el("span", { class: "muted" }, `  ID ${tid}`)),
+    el("dt", {}, t("origin.met")), el("dd", {}, met),
+    el("dt", {}, t("origin.ball")), el("dd", {}, snap.catalog.items?.[String(o.ball)] ?? `#${o.ball}`),
+    el("dt", {}, t("origin.game")), el("dd", {}, GAMES[o.game] ?? `#${o.game}`));
+}
+function cardBack(mon, ctx) {
+  const { t } = ctx;
+  return el("div", { class: "card-back" },
+    el("h4", { class: "back-title" }, t("back.origin")), originList(mon, ctx),
+    el("h4", { class: "back-title" }, t("back.moves")), movesTable(mon, ctx));
+}
+// the round button at the card's bottom right that turns it
+function flipButton(ctx) {
+  const icon = svg("svg", { viewBox: "0 0 24 24", width: 18, height: 18, "aria-hidden": "true" },
+    svg("path", { d: "M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 3.5v5.2h-5.2M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20.5v-5.2h5.2",
+      fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+  const b = el("button", { type: "button", class: "flip-btn", "aria-label": ctx.t("card.flip"),
+    "aria-pressed": String(!!ctx.flipped) }, icon);
+  b.addEventListener("click", () => ctx.onFlip?.());
+  return b;
+}
+
 export function monCard(mon, label, ctx) {
   const { snap, t } = ctx;
   const catalog = snap.catalog;
@@ -314,7 +398,7 @@ export function monCard(mon, label, ctx) {
   const open = !!ctx.analysisOpen;
   const analysis = lines ? el("div", { class: "analysis" + (open ? " open" : ""), "data-group": ctx.analysisGroup ?? null },
     el("button", { type: "button", class: "an-header", "aria-expanded": String(open) },
-      el("span", {}, lines[0].text.replace(/:$/, "")), el("span", { class: "chev", "aria-hidden": "true" }, "▸")),
+      el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, lines[0].text.replace(/:$/, ""))),
     el("div", { class: "an-body" }, el("div", { class: "an-inner" },
       el("dl", {}, lines.slice(1).map((l) => [el("dt", {}, l.label),
         el("dd", {}, l.tier ? [el("span", { class: tierClass(l.tier) }, l.tier), colored(l.text.slice(l.tier.length))]
@@ -329,7 +413,10 @@ export function monCard(mon, label, ctx) {
   const hpNow = ctx.battle?.hp ?? mon.hp;
   const fainted = !mon.isEgg && hpNow?.current === 0 ? " fainted" : "";
   const noRadar = radar && ctx.radarHidden ? " no-radar" : "";
-  return el("article", { class: "card" + typeClass + fainted + noRadar }, cardHeader(mon, ctx), viz, table, facts, analysis);
+  // the front's sections (children 2-5) turn away when the card is flipped (one shared state, main.js)
+  const back = ctx.onFlip ? [cardBack(mon, ctx), flipButton(ctx)] : [];
+  const flipped = ctx.onFlip && ctx.flipped ? " flipped" : "";
+  return el("article", { class: "card" + typeClass + fainted + noRadar + flipped, "data-flip": ctx.onFlip ? ctx.flipGroup ?? null : null }, cardHeader(mon, ctx), viz, table, facts, analysis, back);
 }
 
 // Battle screen, singles: a stripped-down card (same header, styles and
@@ -350,14 +437,23 @@ export function battleCard(mon, ctx, onOpen) {
     el("span", { class: tierClass(verdict) }, verdict)) : null;
   const stages = ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
   const viz = el("div", { class: "viz" + (stages ? " battle" : "") }, radar, fallback, stages);
-  // the footer: the ability's name (its description is on the full card), the opponent's EV yield
-  const facts = tileFooter(mon, sp, ctx);
+  // the back (ctx.onFlip: the Battle screen's own state): the moves only, behind the charts
+  const flip = !!ctx.onFlip;
+  const body = el("div", { class: "bc-body" }, viz, flip ? el("div", { class: "bc-back" }, movesTable(mon, ctx)) : null);
+  // the footer: the ability's name (its description is on the full card), the opponent's EV
+  // yield; the turn arrow in the middle
+  const facts = tileFooter(mon, sp, ctx, flip ? flipButton(ctx) : null);
   const firstType = !mon.isEgg && sp ? catalog.types[sp.types[0]] : null;
   const hpNow = ctx.battle?.hp ?? mon.hp;
-  const b = el("button", { type: "button", class: "card bcard" + (firstType ? ` type-${typeSlug(firstType)}` : "")
-    + (hpNow?.current === 0 ? " fainted" : "") + (radar && ctx.radarHidden ? " no-radar" : "") },
-  cardHeader(mon, ctx), viz, facts);
-  b.addEventListener("click", () => onOpen?.());
+  // (a button-like element, not a <button>: the turn arrow inside is a real button)
+  const b = el("div", { role: "button", tabindex: 0, class: "card bcard" + (firstType ? ` type-${typeSlug(firstType)}` : "")
+    + (hpNow?.current === 0 ? " fainted" : "") + (radar && ctx.radarHidden ? " no-radar" : "") + (flip && ctx.flipped ? " flipped" : ""),
+  "data-flip": flip ? ctx.flipGroup ?? null : null },
+  cardHeader(mon, ctx), body, facts);
+  b.addEventListener("click", (e) => { if (!e?.target?.closest?.(".flip-btn")) onOpen?.(); });
+  b.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target === b) { e.preventDefault(); onOpen?.(); }
+  });
   return b;
 }
 
@@ -404,15 +500,16 @@ export function battleTile(mon, ctx, onOpen) {
 
 // The footer of a Battle screen card or tile: the ability on the left, the
 // opponent's EV yield on the right, each with a small label above its value
-function tileFooter(mon, sp, ctx) {
+function tileFooter(mon, sp, ctx, flipBtn = null) {
   const { snap, t } = ctx;
   const ability = mon.isEgg ? null : abilityOf(snap.catalog, mon);
   const block = (cls, label, value) => el("span", { class: cls }, el("span", { class: "bt-label muted" }, label), el("span", {}, value));
   const yieldEl = !ctx.own && sp ? block("bt-ev", t("battle.yield"), [evYieldText(sp.evYield, t),
     ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted", title: t("fact.yieldPokerus") }, " (×2)") : null]) : null;
-  if (!ability && !yieldEl) return null;
+  if (!ability && !yieldEl && !flipBtn) return null;
   return el("div", { class: "bt-yield" },
-    ability ? block("bt-ability", t("fact.ability"), el("strong", {}, ability.name)) : el("span"), yieldEl);
+    ability ? block("bt-ability", t("fact.ability"), el("strong", {}, ability.name)) : el("span"), flipBtn,
+    yieldEl ?? (flipBtn ? el("span") : null));
 }
 
 // The one loading indicator of the app (every wait for data uses it): a

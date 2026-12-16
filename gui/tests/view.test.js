@@ -10,6 +10,7 @@ import { installFakeDom } from "./fakedom.js";
 installFakeDom();
 
 const { monCard, battleCard, battleTile, boxRow, ivRadar, RADAR_AXES } = await import("../resources/js/view.js");
+const { hiddenPower, isSpecialType } = await import("../resources/js/lib/mechanics.js");
 import { snap } from "./example.js";
 const en = JSON.parse(readFileSync(new URL("../resources/i18n/en.json", import.meta.url)));
 const { t } = createI18n({ en }, "en");
@@ -330,7 +331,7 @@ test("analysis: collapsible, closed unless the shared state is open; the header 
   const btn = closed.children[0];
   assert.equal(btn.tag, "button");
   assert.equal(btn.attrs["aria-expanded"], "false");
-  assert.ok(btn.textContent.startsWith("Analysis (as PIDGEOT") && !btn.textContent.includes("):"), btn.textContent);
+  assert.ok(btn.textContent.startsWith("▸Analysis (as PIDGEOT") && !btn.textContent.includes("):"), "the chevron first: " + btn.textContent);
   assert.ok(closed.children[1].textContent.includes("Verdict"), "the body is there (height animated by CSS)");
   btn.listeners.click[0]();
   assert.equal(toggled, 1);
@@ -449,9 +450,11 @@ test("Battle screen, singles: a stripped-down card (header, radar + stage chart,
     stages: { atk: 1, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 }, status: null };
   let opened = 0;
   const own = battleCard(mon, { snap, t, own: true, battle: field, icons: () => null }, () => opened++);
-  assert.equal(own.tag, "button");
+  assert.equal(own.attrs.role, "button", "acts as a button (a real one can't hold the turn arrow)");
+  assert.equal(String(own.attrs.tabindex), "0");
   assert.ok(own.className.startsWith("card bcard"));
-  assert.deepEqual(own.children.map((c) => c.className), ["card-head", "viz battle", "bt-yield"], "no table, no analysis");
+  assert.deepEqual(own.children.map((c) => c.className), ["card-head", "bc-body", "bt-yield"], "no table, no analysis");
+  assert.deepEqual(own.children[1].children.map((c) => c.className), ["viz battle"], "no turn handler: no back");
   assert.deepEqual(own.children[2].children.map((c) => c.className), ["bt-ability"], "your own: the ability's name only");
   assert.ok(own.textContent.includes("220/351"), "the card's EXP bar");
   assert.equal(own.findAll((e) => e.className === "iv-fallback").length, 1, "the verdict, shown when the radar has no room");
@@ -459,7 +462,7 @@ test("Battle screen, singles: a stripped-down card (header, radar + stage chart,
   assert.equal(opened, 1);
   const foe = battleCard(mon, { snap, t, own: false, trainer: true, battle: { ...field, side: "opponent" },
     foeOf: { kind: "trainer", trainer: null }, icons: () => null });
-  assert.deepEqual(foe.children.map((c) => c.className), ["card-head", "viz battle", "bt-yield"], "trainer: the radar without values; a footer");
+  assert.deepEqual(foe.children.map((c) => c.className), ["card-head", "bc-body", "bt-yield"], "trainer: the radar without values; a footer");
   assert.deepEqual(foe.children[2].children.map((c) => c.className), ["bt-ability", "bt-ev"], "one line: the ability left, the EV yield right");
   const [abl, ev] = foe.children[2].children;
   assert.deepEqual(abl.children.map((c) => c.className), ["bt-label muted", ""], "a small label above the value");
@@ -467,6 +470,23 @@ test("Battle screen, singles: a stripped-down card (header, radar + stage chart,
   assert.equal(ev.children[0].textContent, "EV yield", "no 'on KO'");
   assert.ok(ev.children[1].textContent.startsWith("+"));
   assert.ok(battleCard(mon, { snap, t, own: true, battle: field, radarHidden: true }).className.includes("no-radar"));
+  // its back: the moves only; the arrow in the footer's middle; tapping it turns, it doesn't open
+  let flips = 0;
+  const turnable = battleCard(mon, { snap, t, own: false, battle: { ...field, side: "opponent" }, icons: () => null,
+    onFlip: () => flips++, flipGroup: "battle" }, () => opened++);
+  assert.equal(turnable.attrs["data-flip"], "battle");
+  const back = turnable.children[1].children[1];
+  assert.equal(back.className, "bc-back");
+  assert.deepEqual(back.children.map((c) => c.className), ["moves"], "only the moves table");
+  const foot = turnable.children[2].children;
+  assert.deepEqual(foot.map((c) => c.className), ["bt-ability", "flip-btn", "bt-ev"], "ability | arrow | EV yield");
+  foot[1].listeners.click[0]();
+  turnable.listeners.click[0]({ target: { closest: (sel) => (sel === ".flip-btn" ? foot[1] : null) } });
+  assert.deepEqual([flips, opened], [1, 1], "the arrow turns the card; the card doesn't open");
+  const ownTurnable = battleCard(mon, { snap, t, own: true, battle: field, icons: () => null, onFlip() {}, flipped: true });
+  assert.ok(ownTurnable.className.includes("flipped"));
+  assert.deepEqual(ownTurnable.children[2].children.map((c) => c.className), ["bt-ability", "flip-btn", ""],
+    "your own (no EV yield): an empty cell keeps the arrow in the middle");
 });
 
 test("a Pokemon failing the checksum: the game's '?' icon (species 0) and a message in the card", () => {
@@ -476,4 +496,94 @@ test("a Pokemon failing the checksum: the game's '?' icon (species 0) and a mess
   assert.deepEqual(asked, [0]);
   const text = (e) => [e.textContent ?? "", ...(e.children ?? []).map(text)].join(" ");
   assert.ok(text(card).includes("Unreadable data"));
+});
+
+test("card back: moves (type, category by type, power, accuracy, PP colored like the game) and origin; the flip button", () => {
+  const mon = snap.party[0]; // PIDGEY: Tackle, Sand-Attack, Gust 33/35, Quick Attack
+  let flips = 0;
+  const card = monCard(mon, "#1", { snap, t, own: true, icons: () => null, onFlip: () => flips++ });
+  const back = card.findAll((e) => e.className === "card-back")[0];
+  assert.ok(back, "the back is drawn with the card (turned by CSS)");
+  assert.ok(!card.className.includes("flipped"), "front first");
+  const rows = back.findAll((e) => e.tag === "tr").slice(1).map((r) => r.children.map((c) => c.textContent));
+  assert.deepEqual(rows, [
+    ["Normal", "TACKLE", "Atk", "35", "95", "35/35"],
+    ["Ground", "SAND-ATTACK", "", "", "100", "15/15"],
+    ["Flying", "GUST", "Atk", "40", "100", "33/35"],
+    ["Normal", "QUICK ATTACK", "Atk", "40", "100", "30/30"]]);
+  const text = back.textContent;
+  for (const want of ["Moves", "Origin", "RED", "ID ", "ROUTE 1, Lv. 3", "FireRed"]) assert.ok(text.includes(want), want);
+  assert.ok(text.indexOf("Origin") < text.indexOf("Moves"), "Origin first");
+  assert.equal(card.attrs["data-flip"], undefined, "no group given");
+  assert.equal(monCard(mon, "#1", { snap, t, own: true, icons: () => null, onFlip() {}, flipGroup: "pc" }).attrs["data-flip"], "pc",
+    "its view's group (each view turns its own cards)");
+  // PP: half, a quarter, none (FRLG's summary colors)
+  const ppClass = (pp) => monCard({ ...mon, moves: [{ id: 33, pp, ppMax: 35 }] }, "#1", { snap, t, own: true, icons: () => null, onFlip() {} })
+    .findAll((e) => (e.className ?? "").startsWith("num pp-") || e.className === "num")
+    .find((e) => e.textContent === `${pp}/35`).className;
+  assert.deepEqual([ppClass(35), ppClass(17), ppClass(8), ppClass(0)], ["num", "num pp-half", "num pp-low", "num pp-out"]);
+  const ppAt = (pp, ppMax) => monCard({ ...mon, moves: [{ id: 33, pp, ppMax }] }, "#1", { snap, t, own: true, icons: () => null, onFlip() {} })
+    .findAll((e) => e.textContent === `${pp}/${ppMax}` && e.tag === "td")[0].className;
+  assert.deepEqual([ppAt(10, 40), ppAt(20, 40), ppAt(21, 40)], ["num pp-low", "num pp-half", "num"], "a quarter, a half: included");
+  // Hidden Power: its type and power from the IVs (the ROM says Normal, 1)
+  const hpCat = { ...snap.catalog, moves: { ...snap.catalog.moves, 237: { name: "HIDDEN POWER", type: 0, power: 1, accuracy: 100, pp: 15 } } };
+  const hpRow = monCard({ ...mon, moves: [{ id: 237, pp: 15, ppMax: 15 }] }, "#1", { snap: { ...snap, catalog: hpCat }, t, own: true,
+    icons: () => null, onFlip() {} }).findAll((e) => e.className === "moves")[0].findAll((e) => e.tag === "tr")[1];
+  const hp = hiddenPower(mon.ivs);
+  assert.deepEqual(hpRow.children.slice(0, 4).map((c) => c.textContent),
+    [snap.catalog.types[hp.typeId], "HIDDEN POWER", isSpecialType(hp.typeId, snap.game.rules) ? "SpA" : "Atk", String(hp.power)]);
+  // hatched: the place it hatched
+  const hatched = monCard({ ...mon, origin: { ...mon.origin, metLevel: 0 } }, "#1", { snap, t, own: true, icons: () => null, onFlip() {} });
+  assert.ok(hatched.textContent.includes("ROUTE 1, hatched"));
+  // the flip button: the shared state's toggle; a card drawn while flipped shows its back
+  const btn = card.findAll((e) => e.className === "flip-btn")[0];
+  btn.listeners.click[0]();
+  assert.equal(flips, 1);
+  assert.ok(monCard(mon, "#1", { snap, t, own: true, icons: () => null, onFlip() {}, flipped: true }).className.includes("flipped"));
+  assert.equal(monCard(mon, "#1", { snap, t, own: true, icons: () => null }).findAll((e) => e.className === "card-back").length, 0,
+    "no flip handler: no back (e.g. a card nobody can turn)");
+});
+
+test("card back on the field (singles): STAB x type chart against the rival", () => {
+  const [mon, rivalMon] = snap.party; // PIDGEY (Normal/Flying) vs RATTATA (Normal)
+  const battle = { side: "player", slot: mon.slot, moves: mon.moves, hp: mon.hp, stats: mon.stats,
+    stages: { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 } };
+  const rival = { ...battle, slot: rivalMon.slot };
+  const chart = [[0, 5, 0.5], [2, 6, 2], [0, 7, 0]];
+  const s2 = { ...snap, catalog: { ...snap.catalog, typeChart: chart } };
+  const card = monCard(mon, "#1", { snap: s2, t, own: true, battle, rival, icons: () => null, onFlip() {} });
+  const last = (r) => r.children.at(-1);
+  const body = card.findAll((e) => e.className === "moves")[0].findAll((e) => e.tag === "tr");
+  assert.equal(last(body[0]).textContent, "×", "the column");
+  assert.deepEqual(body.slice(1).map((r) => [last(r).textContent, last(r).className]),
+    [["1.5", "num factor tier tier-Bm"], ["", ""], ["1.5", "num factor tier tier-Bm"], ["1.5", "num factor tier tier-Bm"]], "STAB on Normal and Flying moves, Sand-Attack: no damage");
+  // against a Ghost: Normal moves x0 (the chart), Flying x1.5
+  const ghost = { ...s2, party: [mon, { ...rivalMon, speciesId: 16 }],
+    catalog: { ...s2.catalog, species: { ...s2.catalog.species, 16: { ...s2.catalog.species[16], types: [7] } } } };
+  const vsGhost = monCard({ ...mon, speciesId: 19 }, "#1", { snap: ghost, t, own: true, battle, rival, icons: () => null, onFlip() {} })
+    .findAll((e) => e.className === "moves")[0].findAll((e) => e.tag === "tr").slice(1).map((r) => last(r).textContent);
+  assert.equal(vsGhost[0], "0");
+  // Vine Whip (Grass, STAB) on a Grass/Poison: 1.5 x 1/2 x 1/2 = 3/8
+  const grassy = { ...s2, party: [mon, { ...rivalMon, speciesId: 16 }], catalog: { ...s2.catalog,
+    typeChart: [[12, 12, 0.5], [12, 3, 0.5]],
+    moves: { ...s2.catalog.moves, 22: { name: "VINE WHIP", type: 12, power: 35, accuracy: 100, pp: 10 } },
+    species: { ...s2.catalog.species, 16: { ...s2.catalog.species[16], types: [12, 3] } } } };
+  const vine = monCard({ ...mon, speciesId: 16 }, "#1", { snap: grassy, t, own: true,
+    battle: { ...battle, moves: [{ id: 22, pp: 10, ppMax: 10 }] }, rival, icons: () => null, onFlip() {} })
+    .findAll((e) => e.className === "moves")[0].findAll((e) => e.tag === "tr")[1];
+  assert.deepEqual([last(vine).textContent, last(vine).className], [".375", "num factor tier tier-Dm"]);
+  // the field's moves (gBattleMons) over the party's: e.g. after Mimic
+  const mimic = monCard(mon, "#1", { snap: s2, t, own: true, battle: { ...battle, moves: [{ id: 39, pp: 5, ppMax: 5 }] }, rival,
+    icons: () => null, onFlip() {} }).findAll((e) => e.className === "move-name").map((e) => e.textContent);
+  assert.deepEqual(mimic, ["TAIL WHIP"]);
+  // doubles: one column per Pokemon of the other side on the field, its icon on top, in the order given
+  const two = [{ side: "player", slot: rivalMon.slot }, { side: "player", slot: mon.slot }];
+  const dbl = monCard(mon, "#1", { snap: s2, t, own: true, battle, targets: two, icons: (id, centered) => `icon-${id}-${centered}`, onFlip() {} })
+    .findAll((e) => e.className === "moves")[0].findAll((e) => e.tag === "tr");
+  assert.deepEqual(dbl[0].findAll((e) => e.tag === "img").map((i) => i.attrs.src), [`icon-${rivalMon.speciesId}-true`, `icon-${mon.speciesId}-true`]);
+  assert.deepEqual(dbl[1].children.slice(-2).map((c) => c.textContent), ["1.5", "1.5"], "Tackle: STAB on both");
+  assert.equal(dbl[2].children.length, 8, "Sand-Attack: two empty cells");
+  // out of battle: no such column
+  const plain = monCard(mon, "#1", { snap: s2, t, own: true, icons: () => null, onFlip() {} });
+  assert.equal(plain.findAll((e) => e.className === "moves")[0].findAll((e) => e.tag === "tr")[0].children.length, 6);
 });

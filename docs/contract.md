@@ -26,7 +26,7 @@ and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `gam
 `save.playerName`, `save.trainerId`, status `"replay"`; (2026-12-15) `catalog.items`,
 `GET /icon/item` (a GUI that kept an older catalog without `items` fetches it again);
 (2026-12-16) `daycare`; Mon `moves`, `origin`, battle `active[].moves`, `catalog.moves`,
-`catalog.typeChart`, `catalog.locations` (a GUI that kept an older catalog without `moves` fetches it again).
+`catalog.typeChart`, `catalog.locations`, `save.playerFemale` (a GUI that kept an older catalog without `moves` fetches it again).
 
 ## Transport
 
@@ -108,7 +108,7 @@ more (e.g. a pairing token) can be added later. Example QR:
 | `party` | Mon[] | the player's party |
 | `opponent` | object | `lastBattle` (bool: data from a finished battle), `party`: Mon[] |
 | `battle` | Battle or null | null when not in battle |
-| `save` | object or null | the save being played: `id`, `playerName`, `trainerId` (the ID number the game shows, for display only). null before a game is started. `id` is opaque to the GUI: chosen by the backend, unique within `game.family` (FRLG+: the player's trainer ID, 8 hex digits: TID + SID; games with 16-bit IDs and no SID would add the player's name). `game.family` + `save.id` identify a game for the GUI (its kept data: boxes, last snapshot) |
+| `save` | object or null | the save being played: `id`, `playerName`, `playerFemale` (bool: the player's character is a girl; the game writes the name in red), `trainerId` (the ID number the game shows, for display only). null before a game is started. `id` is opaque to the GUI: chosen by the backend, unique within `game.family` (FRLG+: the player's trainer ID, 8 hex digits: TID + SID; games with 16-bit IDs and no SID would add the player's name). `game.family` + `save.id` identify a game for the GUI (its kept data: boxes, last snapshot) |
 | `daycare` | Daycare[] or null | the Day Cares holding Pokémon (see [Day Care](#day-care)); empty when nobody is there, null if not readable or the game has none |
 | `boxes` | object or null | PC boxes: `current` (0-based: the box last opened in the PC), `hashes` (one string per box, so its length is the number of boxes: 14 in Gen 3; a hash changes when the box's Pokémon or name change). null if the PC data is not readable yet |
 

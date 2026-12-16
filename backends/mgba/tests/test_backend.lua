@@ -129,6 +129,7 @@ do
   assert(type(got.save.playerName) == "string" and #got.save.playerName > 0 and #got.save.playerName <= 7,
     "player name (1-7 characters)")
   assert(got.save.trainerId == tonumber(got.save.id:sub(5), 16), "trainer ID shown = low 16 bits of the id")
+  assert(type(got.save.playerFemale) == "boolean", "the player's gender")
   assert(#got.boxes.hashes == 14 and got.boxes.current >= 0 and got.boxes.current < 14, "14 box hashes")
   for _, h in ipairs(got.boxes.hashes) do assert(h:match("^%x%x%x%x%x%x%x%x$"), "box hash") end
 

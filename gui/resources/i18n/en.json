@@ -209,5 +209,22 @@
   "view.settings": "Settings",
   "conn.incompatibleInfo": "Incompatible backend (contract v{v}, this app reads v{expected})",
   "status.replay.title": "Quest Log Recap",
-  "status.replay.text": "Your data shows when the recap ends."
+  "status.replay.text": "Your data shows when the recap ends.",
+  "back.moves": "Moves",
+  "back.origin": "Origin",
+  "card.flip": "Flip the card",
+  "move.cat": "Cat",
+  "move.pow": "Pow",
+  "move.acc": "Acc",
+  "move.pp": "PP",
+  "move.varies": "var",
+  "origin.ot": "OT",
+  "origin.met": "Met",
+  "origin.ball": "Ball",
+  "origin.game": "Game",
+  "met.at": "{place}, Lv. {level}",
+  "met.hatched": "{place}, hatched",
+  "met.giftEgg": "Egg received",
+  "met.trade": "In-game trade",
+  "met.fateful": "Fateful encounter"
 }

@@ -59,8 +59,6 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 .game-open { flex: 1; min-width: 0; display: grid; gap: 0.2rem; text-align: left; background: none; border: 0;
   color: inherit; font: inherit; padding: 0.6rem 0.7rem; cursor: pointer; }
 .game-name { font-weight: 700; }
-.game-player { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; }
-.game-id { color: var(--muted); font-size: 0.92em; }
 .game-seen { font-size: 0.85rem; color: var(--muted); }
 .game-corner { margin: 0.55rem 0.6rem 0 0; flex: none; }
 .game-delete { background: none; border: 0; color: var(--muted); padding: 0.1rem; cursor: pointer; display: grid; }
@@ -145,7 +143,7 @@ main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)
      for the arrow */
   .slide { padding: 0 0.5rem; }
   .row.foe .slide { padding-bottom: 2rem; }
-  .row.own .slide { padding-top: 2rem; }
+  .row.own .slide { padding-top: 2rem; padding-bottom: 2px; } /* (its bottom edge not on the row's edge: high-density screens cut it there) */
   .slide > .card { min-height: 0; }
 
   /* out of battle the party carousel fills the room between the bars too */
@@ -163,6 +161,7 @@ main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)
     flex: 1 1 0; min-height: 0; overflow-y: hidden;
     grid-template-rows: auto minmax(var(--viz-min, 0px), 1fr) auto auto minmax(0, max-content);
   }
+  #screen-party.fill .carousel { padding-bottom: 2px; } /* (as under your row's cards in battle) */
   #screen-party.fill .card > .viz, .rows .card > .viz { align-self: stretch; container-type: size; }
   #screen-party.fill .viz .radar-wrap, .rows .viz .radar-wrap { flex: none; max-width: none; }
   #screen-party.fill .viz .radar, .rows .viz .radar { width: auto; max-width: 100%; height: min(305px, 100cqh); }
@@ -247,6 +246,69 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @keyframes hint-up { 0%, 100% { translate: 0 -0.1rem; } 50% { translate: 0 -0.6rem; } }
 @media (prefers-reduced-motion: reduce) { .row-hint { animation: none; } }
 .card > * { align-self: start; } /* a section taller in the next card leaves space below, not inside */
+/* The card's back (moves, origin): it takes the room of the sections under the
+   header (contain: size: it never makes the card taller; a long back scrolls).
+   The flip button (bottom right) turns the sections away and the back in; the
+   header stays (the front's sections = the card's children 2-5). "best": a 3D turn (one perspective for the whole card, so the
+   sections turn like one panel); "normal" (html.anim-normal): squeezed to the
+   middle and opened again (2D, cheaper); reduced motion: at once. The hidden
+   side gets visibility: hidden once the turn is over (no taps, no focus). */
+.card:has(> .flip-btn) { position: relative; perspective: 1400px; }
+/* (the back is placed first: the front's sections need their rows named) */
+.card:has(> .flip-btn) > :nth-child(2) { grid-area: 2 / 1; }
+.card:has(> .flip-btn) > :nth-child(3) { grid-area: 3 / 1; }
+.card:has(> .flip-btn) > :nth-child(4) { grid-area: 4 / 1; }
+.card:has(> .flip-btn) > :nth-child(5) { grid-area: 5 / 1; }
+.card > .card-back { grid-row: 2 / -1; grid-column: 1; align-self: stretch; contain: size; min-height: 0;
+  overflow-y: auto; padding-bottom: 1.8rem; }
+/* (no overscroll-behavior here: "contain" kept a sideways swipe on the back from reaching
+   the carousel, so the cards didn't move. In the PC overlay a vertical drag is ours (the
+   card follows it down), a sideways one the carousel's: like the card itself, pan-x) */
+.overlay .card-back { touch-action: pan-x; }
+/* the turn: the front's sections (a full card: children 2-5; the Battle screen's card: its charts)
+   and the back */
+:is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz), :is(.card > .card-back, .bc-body > .bc-back) { backface-visibility: hidden; }
+:is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz) { transition: transform 0.45s ease, visibility 0s; }
+:is(.card > .card-back, .bc-body > .bc-back) { transform: rotateY(180deg); visibility: hidden; transition: transform 0.45s ease, visibility 0s linear 0.45s; }
+:is(.card.flipped:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bcard.flipped .bc-body > .viz) { transform: rotateY(-180deg); visibility: hidden; transition: transform 0.45s ease, visibility 0s linear 0.45s; }
+:is(.card.flipped > .card-back, .bcard.flipped .bc-body > .bc-back) { transform: none; visibility: visible; transition: transform 0.45s ease, visibility 0s; }
+html.anim-normal :is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz) { transition: transform 0.14s ease-out 0.14s, visibility 0s linear 0.14s; }
+html.anim-normal :is(.card > .card-back, .bc-body > .bc-back) { transform: scaleX(0); transition: transform 0.14s ease-in, visibility 0s linear 0.14s; }
+html.anim-normal :is(.card.flipped:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bcard.flipped .bc-body > .viz) { transform: scaleX(0); transition: transform 0.14s ease-in, visibility 0s linear 0.14s; }
+html.anim-normal :is(.card.flipped > .card-back, .bcard.flipped .bc-body > .bc-back) { transform: none; transition: transform 0.14s ease-out 0.14s, visibility 0s linear 0.14s; }
+@media (prefers-reduced-motion: reduce) { :is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz), :is(.card > .card-back, .bc-body > .bc-back) { transition: none !important; } }
+/* (as tall as the Analysis header and as far from the bottom as the card's padding: a closed
+   Analysis' title and the arrow share their middle line) */
+.flip-btn { position: absolute; right: 0.2rem; bottom: 0.6rem; z-index: 1; display: grid; place-items: center;
+  width: 2.2rem; height: 2.2rem; min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); }
+.flip-btn[aria-pressed="true"] { color: var(--accent); } /* lit while the back shows */
+/* no room taken for it: the Analysis title stops short of it, and the
+   last line at the card's bottom (the Analysis text, or the facts when there is
+   no Analysis) keeps its right end clear */
+.card:has(> .flip-btn) .an-header { padding-right: 2.2rem; }
+.card:has(> .flip-btn) .analysis dl > dd:last-of-type,
+.card:has(> .flip-btn):has(> .slot-empty:nth-child(5)) > .facts > dd:last-of-type { padding-right: 1.8rem; }
+.back-title { margin: 0.9rem 0 0.35rem; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted); }
+.back-title:first-child { margin-top: 0.4rem; }
+.card-back dl.origin { margin-top: 0.7rem; }
+table.moves { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+table.moves th { font-weight: normal; color: var(--muted); font-size: 0.75rem; text-align: left; padding: 0 0.3rem 0.2rem; }
+table.moves td { padding: 0.3rem; border-top: 1px solid var(--border); white-space: nowrap; }
+table.moves :is(th, td):first-child { padding-left: 0; }
+table.moves :is(th, td):last-child { padding-right: 0; }
+table.moves .num { text-align: right; }
+table.moves .type { display: inline-block; min-width: 4.2rem; text-align: center; }
+table.moves .move-name { width: 100%; }
+.pp-half { color: var(--warn); }
+.pp-low { color: #f0883e; }
+.pp-out { color: var(--bad); }
+.factor { font-weight: 600; }
+/* doubles: one × column per Pokemon of the other side, headed by its icon */
+table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
+.vs-icon { display: block; width: 28px; height: 28px; margin-left: auto; image-rendering: pixelated; }
+.ot-m { color: #58a8f8; }
+.ot-f { color: #f87890; }
 /* a Pokemon whose data fails the checksum: the "?" icon and a message, centered over every section */
 .card.invalid { display: flex; align-items: center; justify-content: center; }
 .card.invalid > .invalid-body { align-self: center; display: flex; flex-direction: column;
@@ -310,12 +372,20 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 #battle .bcard > * { align-self: stretch; }
 #battle .bcard > .card-head { margin-bottom: 0.6rem; }
 #battle .bcard .stages { gap: 0.15rem; }
-#battle .bcard > .viz { flex: 1 1 0; min-height: 0; margin-bottom: 0; container-type: size; }
+/* the charts and, behind them, the moves (the card's back): one area that turns */
+#battle .bcard > .bc-body { flex: 1 1 0; min-height: 0; display: grid; perspective: 1400px; }
+#battle .bc-body > * { grid-area: 1 / 1; min-height: 0; }
+#battle .bc-body > .viz { margin-bottom: 0; container-type: size; }
+#battle .bc-body > .bc-back { contain: size; overflow-y: auto; }
 /* a stage chart alone (trainer's Pokemon) never gets squeezed */
-#battle .bcard > .viz.stages-only { flex: 1 0 auto; container-type: normal; }
+#battle .bcard > .bc-body:has(> .viz.stages-only) { flex: 1 0 auto; }
+#battle .bc-body > .viz.stages-only { container-type: normal; }
 #battle .bcard .viz.battle .radar-wrap { flex: 0 1 50%; max-width: 240px; min-width: 0; }
 #battle .bcard .viz .radar { width: auto; max-width: 100%; height: min(244px, 100cqh); }
 #battle .bcard > .bt-yield { margin-top: 0.4rem; font-size: 0.9rem; }
+/* ability | the turn arrow, in the middle of the card's bottom side | EV yield */
+#battle .bcard > .bt-yield:has(> .flip-btn) { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+#battle .bt-yield > .flip-btn { position: static; }
 .iv-fallback { display: none; }
 .card.no-radar .iv-fallback { display: grid; justify-items: center; flex: 0 1 50%; font-size: 0.85rem; }
 .card.no-radar .iv-fallback .tier { font-size: 2rem; line-height: 1.1; }
@@ -473,7 +543,7 @@ dl dd { margin: 0; min-width: 0; }
 /* collapsible: the header is the toggle; the body animates its height
    (grid rows 0fr -> 1fr) */
 .an-header {
-  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%;
+  display: flex; align-items: center; gap: 0.6rem; width: 100%;
   min-height: 2.2rem; padding: 0.3rem 0; border: 0; background: none; color: var(--accent);
   font-size: 0.85rem; text-align: left; cursor: pointer;
 }
@@ -678,6 +748,7 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
   flex: 1 1 0; min-height: 0; gap: 0.6rem; grid-auto-flow: column; grid-auto-columns: 100%;
   grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, max-content);
   overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+  padding-bottom: 2px; /* (the cards' bottom edge not on the clipping edge: high-density screens cut it there) */
 }
 .overlay .carousel::-webkit-scrollbar { display: none; }
 .overlay .carousel > * { scroll-snap-align: center; scroll-snap-stop: always; }

@@ -184,5 +184,22 @@
   "view.settings": "Impostazioni",
   "conn.incompatibleInfo": "Backend incompatibile (contratto v{v}, questa app legge la v{expected})",
   "status.replay.title": "Riassunto del Quest Log",
-  "status.replay.text": "I tuoi dati compaiono quando il riassunto finisce."
+  "status.replay.text": "I tuoi dati compaiono quando il riassunto finisce.",
+  "back.moves": "Mosse",
+  "back.origin": "Origine",
+  "card.flip": "Gira la carta",
+  "move.cat": "Cat",
+  "move.pow": "Pow",
+  "move.acc": "Acc",
+  "move.pp": "PP",
+  "move.varies": "var",
+  "origin.ot": "OT",
+  "origin.met": "Incontro",
+  "origin.ball": "Ball",
+  "origin.game": "Gioco",
+  "met.at": "{place}, Lv. {level}",
+  "met.hatched": "{place}, schiuso",
+  "met.giftEgg": "Uovo ricevuto",
+  "met.trade": "Scambio nel gioco",
+  "met.fateful": "Fateful encounter"
 }

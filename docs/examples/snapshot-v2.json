@@ -203,6 +203,7 @@
   "save": {
     "id": "1a2b3c4d",
     "playerName": "RED",
+    "playerFemale": false,
     "trainerId": 12345
   },
   "daycare": [

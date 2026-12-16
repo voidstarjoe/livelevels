@@ -44,12 +44,12 @@ function fakeIndexedDB(kv) {
   };
   return { open: () => { const r = {}; later(() => { r.result = db; r.onsuccess?.(); }); return r; } };
 }
-const game = (save, name, seenAt) => ({
-  snap: { ...rawSnap, save: { id: save, playerName: name, trainerId: 7 }, battle: null },
-  entry: { key: `frlgplus_${save}`, family: "frlgplus", saveId: save, name: "Pokemon FRLG+", playerName: name, trainerId: 7,
+const game = (save, name, seenAt, female) => ({
+  snap: { ...rawSnap, save: { id: save, playerName: name, playerFemale: female, trainerId: 7 }, battle: null },
+  entry: { key: `frlgplus_${save}`, family: "frlgplus", saveId: save, name: "Pokemon FRLG+", playerName: name, playerFemale: female, trainerId: 7,
     romId: rawSnap.game.romId, party: [], boxCount: 14, seenAt },
 });
-const A = game("aaaa0001", "ASH", 100), B = game("bbbb0002", "MISTY", 200);
+const A = game("aaaa0001", "ASH", 100, false), B = game("bbbb0002", "MISTY", 200, true);
 const kv = new Map([
   ["games", [A.entry, B.entry]],
   [`last-${A.entry.key}`, { snap: A.snap, savedAt: 100 }],
@@ -82,6 +82,10 @@ test("startup: no live game, several kept → after the wait, the Games page (mo
   assert.equal(dom["screen-games"].hidden, false);
   assert.deepEqual(rows().map((r) => text(r).includes("MISTY") ? "B" : "A"), ["B", "A"]);
   assert.ok(text(rows()[0]).includes("00007"));
+  // the player as a card's OT line: the name in the game's red (a girl) / blue, then "ID 00007" muted
+  const player = rows()[0].findAll((e) => e.className === "game-player")[0];
+  assert.deepEqual(player.children.map((c) => [c.className, c.textContent]), [["ot-f", "MISTY"], ["muted", "  ID 00007"]]);
+  assert.equal(rows()[1].findAll((e) => e.className === "ot-m")[0]?.textContent, "ASH");
   assert.ok(!kv.has("last"), "the key from before games is dropped");
 });
 

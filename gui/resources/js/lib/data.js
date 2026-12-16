@@ -24,7 +24,7 @@ export function gameKey(snap) {
 function gameEntry(snap, key, seenAt) {
   return {
     key, family: snap.game.family, saveId: snap.save.id, name: snap.game.name ?? snap.game.family,
-    playerName: snap.save.playerName ?? null, trainerId: snap.save.trainerId ?? null, romId: snap.game.romId ?? null,
+    playerName: snap.save.playerName ?? null, playerFemale: snap.save.playerFemale ?? null, trainerId: snap.save.trainerId ?? null, romId: snap.game.romId ?? null,
     boxCount: snap.boxes?.hashes?.length ?? 0, seenAt,
   };
 }

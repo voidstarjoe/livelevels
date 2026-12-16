@@ -7,7 +7,7 @@ import { memoryStore } from "../resources/js/lib/store.js";
 
 const hashes = Array.from({ length: 14 }, (_, n) => `h${n}`);
 const snapOf = (hs, save = "aaaa0001", extra = {}) => ({ game: { family: "fam", name: "Game", romId: "rom1" },
-  save: { id: save, playerName: "P" + save.slice(-1), trainerId: 1 }, boxes: { current: 0, hashes: hs }, ...extra });
+  save: { id: save, playerName: "P" + save.slice(-1), playerFemale: true, trainerId: 1 }, boxes: { current: 0, hashes: hs }, ...extra });
 const gk = (save) => `fam_${save}`;
 function backend() {
   const calls = [];
@@ -126,7 +126,7 @@ test("the latest snapshot of each game is kept, with an index of the games (writ
   const games = await data.games();
   assert.deepEqual(games.map((g) => g.key), [gk("bbbb0002"), gk("aaaa0001")], "most recently seen first");
   assert.deepEqual(games[1], { key: gk("aaaa0001"), family: "fam", saveId: "aaaa0001", name: "Game", playerName: "P1",
-    trainerId: 1, romId: "rom1", boxCount: 14, seenAt: 100 });
+    playerFemale: true, trainerId: 1, romId: "rom1", boxCount: 14, seenAt: 100 });
   assert.deepEqual(data.gamesNow().map((g) => g.key), games.map((g) => g.key));
   // the next launch reads the index
   const again = createData({ store, fetchJson: async () => ({}), base: () => "x" });

@@ -60,6 +60,28 @@ export function isSpecialType(typeId, rules) {
 
 // Hidden Power type ID and power from the IVs (Gen 3 formula). The 16
 // possible types are all types except Normal (0) and "???" (9).
+// A move's type against a defender's types (1 or 2): the product of the type
+// chart's factors (catalog.typeChart: [attacker, defender, factor]; pairs not
+// listed are x1). null without a chart (a catalog from before the moves).
+export function typeFactor(chart, moveType, defTypes) {
+  if (!chart) return null;
+  let f = 1;
+  for (const d of new Set(defTypes)) {
+    const e = chart.find(([a, b]) => a === moveType && b === d);
+    if (e) f *= e[2];
+  }
+  return f;
+}
+
+// PP left as the game colors it (FRLG summary): "out" at 0, "low" up to a
+// quarter of the max, "half" up to half, else null.
+export function ppState(pp, max) {
+  if (pp === 0) return "out";
+  if (max && pp <= max / 4) return "low";
+  if (max && pp <= max / 2) return "half";
+  return null;
+}
+
 export function hiddenPower(ivs) {
   let t = 0, p = 0;
   STAT_KEYS.forEach((k, i) => {

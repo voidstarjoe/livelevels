@@ -472,6 +472,7 @@ test("PC and Day Care: two pages of the PC button, by a sideways swipe", () => {
   click("box");
   swipe("screen-box", -120);
   assert.equal(dom["screen-daycare"].hidden, false, "swipe left: the Day Care");
+  assert.ok(dom["screen-daycare"].classList.contains("page-from-right"), "a swipe: it slides in");
   assert.equal(dom["view-title"].textContent, "Day Care");
   assert.equal(dom.nav.children[0].attrs["aria-current"], "page", "still the PC button's section");
   swipe("screen-daycare", -120);
@@ -490,6 +491,7 @@ test("PC and Day Care: two pages of the PC button, by a sideways swipe", () => {
   assert.equal(dom["page-dots"].hidden, true, "the dots only on the PC section");
   click("box");
   assert.equal(dom["screen-daycare"].hidden, false, "the PC button: back to the page shown last");
+  assert.ok(!dom["screen-daycare"].classList.contains("page-from-right"), "no slide-in when coming from another screen");
   dot("box").listeners.click[0]();
   click("settings");
   click("box");

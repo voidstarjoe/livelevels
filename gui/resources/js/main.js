@@ -138,7 +138,11 @@ function showScreen(name) {
   screen = name;
   if (PAGES.includes(name)) lastPage = name;
   showTitle();
-  for (const s of SCREENS) $("screen-" + s).hidden = s !== name;
+  for (const s of SCREENS) {
+    $("screen-" + s).hidden = s !== name;
+    // (the PC section's slide-in is for a swipe only: an element shown again would replay it)
+    $("screen-" + s).classList?.remove("page-from-right", "page-from-left");
+  }
   // the PC section's dots: on its pages only, the page shown lit
   $("page-dots").hidden = !PAGES.includes(name);
   for (const b of $("page-dots").children) b.setAttribute?.("aria-current", String(b.dataset?.page === name));

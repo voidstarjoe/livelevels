@@ -108,8 +108,31 @@
       // bopen (the Battle screen: tap your Pokemon's card → its full card on Party)
       if (q.has("bopen")) setTimeout(() => [...document.querySelectorAll("#battle .bcard, #battle .btile")].at(q.get("bopen") === "foe" ? 0 : -1)?.click(), 600);
       // flip (turn the cards to their back; flip=<ms> later than the default 1 s)
-      if (q.has("flip")) setTimeout(() => [...document.querySelectorAll(".flip-btn")]
-        .find((b) => b.offsetParent)?.click(), Number(q.get("flip")) || 1000);
+      if (q.get("anim") === "normal") document.documentElement.classList.add("anim-normal"); // (Settings → Animations)
+      if (q.has("flip")) setTimeout(() => {
+        // (flipn=<i>: the i-th visible arrow, else the first)
+        const btn = [...document.querySelectorAll(".flip-btn")].filter((b) => b.offsetParent)[Number(q.get("flipn")) || 0];
+        btn?.click();
+        // redraw: a changed snapshot 100 ms into the turn (the cards are drawn again)
+        if (q.has("redraw")) setTimeout(() => {
+          const s2 = structuredClone(snap); s2.party[0].hp.current = Math.max(1, s2.party[0].hp.current - 1);
+          this.h.snapshot?.({ data: JSON.stringify({ ...s2, seq: 3 }) });
+        }, 100);
+        // fliptrace: the turning parts' computed transform during the turn
+        if (q.has("fliptrace")) {
+          let card = btn?.closest(".card, .btile"); const log = [];
+          const sample = (ms) => {
+            // (a redraw replaces the card: follow the new one)
+            if (!card?.isConnected) card = [...document.querySelectorAll(".flip-btn")].find((x) => x.offsetParent)?.closest(".card, .btile");
+            const front = card?.querySelector(".viz, .stages"), back = card?.querySelector(".card-back, .bc-back, .bt-back");
+            log.push(`${ms}ms ${card?.isConnected ? "" : "?"} front ${getComputedStyle(front).transform} back ${getComputedStyle(back).transform}`);
+          };
+          for (const ms of [0, 60, 150, 300, 600]) setTimeout(() => sample(ms), ms);
+          setTimeout(() => { const pre = document.createElement("pre");
+            pre.style.cssText = "position:fixed;left:0;top:20%;z-index:99;background:#000;color:#0f0;font-size:10px;white-space:pre-wrap;margin:0";
+            pre.textContent = card?.className + "\n" + log.join("\n"); document.body.append(pre); }, 700);
+        }
+      }, Number(q.get("flip")) || 1000);
     }
   };
 })();

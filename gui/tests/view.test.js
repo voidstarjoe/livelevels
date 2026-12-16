@@ -415,11 +415,12 @@ test("Battle screen tile: the essentials, a button that opens the card", () => {
     stages: { atk: 1, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 }, status: null };
   let opened = 0;
   const own = battleTile(mon, { snap, t, own: true, battle: field, icons: () => null }, () => opened++);
-  assert.equal(own.tag, "button");
+  assert.equal(own.attrs.role, "button", "acts as a button (a real one can't hold the turn arrow)");
   const text = own.textContent;
-  for (const want of ["PIDGEY", "Lv.13", "Docile", "220/351", `0/${mon.hp.max}`, "Atk", "FNT"]) {
+  for (const want of ["PIDGEY", "Lv.13", "220/351", `0/${mon.hp.max}`, "Atk", "FNT"]) {
     assert.ok(text.includes(want), `missing "${want}" in: ${text}`);
   }
+  assert.ok(!text.includes("Docile"), "no nature in a tile (its stats already show it)");
   assert.ok(own.findAll((e) => e.className === "stages").length === 1, "stage chart");
   assert.ok(own.findAll((e) => e.className.startsWith("gbar ")).length === 2, "HP and EXP bars");
   assert.ok(!text.includes("EV "), "no EV yield on your own");
@@ -437,11 +438,7 @@ test("Battle screen tile: the essentials, a button that opens the card", () => {
   assert.deepEqual(foot.children.map((c) => c.className), ["bt-ability", "bt-ev"], "the ability left, the EV yield right");
   assert.equal(foot.children[1].children[0].textContent, "EV yield", "labeled in a tile too");
   assert.ok(!wild.textContent.includes("220/351"), "no EXP");
-  const verdict = wild.findAll((e) => e.className === "bt-iv");
-  assert.equal(verdict.length, 1);
-  assert.match(verdict[0].textContent, /^[A-ES][+-]?$/, "only the grade, no 'IV' label");
-  const trainer = battleTile(mon, { snap, t, own: false, trainer: true, battle: foeField, icons: () => null });
-  assert.equal(trainer.findAll((e) => e.className === "bt-iv").length, 0, "a trainer's Pokemon: no IV verdict");
+  assert.equal(wild.findAll((e) => e.className === "bt-iv").length, 0, "no IV grade in a tile (the full card has it)");
 });
 
 test("Battle screen, singles: a stripped-down card (header, radar + stage chart, EV yield), a button", () => {
@@ -586,4 +583,36 @@ test("card back on the field (singles): STAB x type chart against the rival", ()
   // out of battle: no such column
   const plain = monCard(mon, "#1", { snap: s2, t, own: true, icons: () => null, onFlip() {} });
   assert.equal(plain.findAll((e) => e.className === "moves")[0].findAll((e) => e.tag === "tr")[0].children.length, 6);
+});
+
+test("Battle screen tile (doubles): its back = the moves behind the stage chart; the arrow in its corner turns it, the tile doesn't open", () => {
+  const mon = snap.party[0];
+  const field = { side: "player", position: 0, slot: 1, hp: mon.hp, stats: mon.stats,
+    stages: { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 }, status: null };
+  let flips = 0, opened = 0;
+  const tile = battleTile(mon, { snap, t, own: true, battle: field, icons: () => null, onFlip: () => flips++,
+    flipGroup: "b-player1", flipped: true }, () => opened++);
+  assert.ok(tile.className.includes("flipped"));
+  assert.equal(tile.attrs["data-flip"], "b-player1");
+  const turn = tile.findAll((e) => e.className === "bt-turn")[0];
+  assert.deepEqual(turn.children.map((c) => c.className), ["bt-front", "bt-back"]);
+  assert.deepEqual(turn.children[0].children.map((c) => c.className), ["gbar exp", "stages"],
+    "your own: the EXP bar turns away with the stage chart (the header keeps name, level and HP)");
+  assert.equal(tile.findAll((e) => e.className === "bt-bars")[0].children.length, 1, "only the HP bar stays");
+  const table = turn.children[1].children[0];
+  assert.equal(table.className, "moves compact");
+  // per move: its name, the labels, the values (one table: the columns line up)
+  const trs = table.findAll((e) => e.tag === "tr");
+  assert.deepEqual(trs.slice(0, 3).map((r) => r.className), ["mv-name", "mv-labels", "mv-values"]);
+  assert.equal(trs.length, 3 * mon.moves.length);
+  assert.ok(trs[0].textContent.includes("TACKLE"));
+  assert.deepEqual(trs[1].children.map((c) => c.textContent), ["Cat", "Pow", "Acc", "PP"]);
+  assert.deepEqual(trs[2].children.map((c) => c.textContent), ["Atk", "35", "95", "35/35"]);
+  const arrow = tile.children.at(-1);
+  assert.equal(arrow.className, "flip-btn", "a child of the tile (its corner)");
+  arrow.listeners.click[0]();
+  tile.listeners.click[0]({ target: { closest: (sel) => (sel === ".flip-btn" ? arrow : null) } });
+  assert.deepEqual([flips, opened], [1, 0]);
+  assert.equal(battleTile(mon, { snap, t, own: true, battle: field, icons: () => null }).findAll((e) => e.className === "bt-turn").length, 0,
+    "no turn handler: no back");
 });

@@ -266,17 +266,17 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
    card follows it down), a sideways one the carousel's: like the card itself, pan-x) */
 .overlay .card-back { touch-action: pan-x; }
 /* the turn: the front's sections (a full card: children 2-5; the Battle screen's card: its charts)
-   and the back */
-:is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz), :is(.card > .card-back, .bc-body > .bc-back) { backface-visibility: hidden; }
-:is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz) { transition: transform 0.45s ease, visibility 0s; }
-:is(.card > .card-back, .bc-body > .bc-back) { transform: rotateY(180deg); visibility: hidden; transition: transform 0.45s ease, visibility 0s linear 0.45s; }
-:is(.card.flipped:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bcard.flipped .bc-body > .viz) { transform: rotateY(-180deg); visibility: hidden; transition: transform 0.45s ease, visibility 0s linear 0.45s; }
-:is(.card.flipped > .card-back, .bcard.flipped .bc-body > .bc-back) { transform: none; visibility: visible; transition: transform 0.45s ease, visibility 0s; }
-html.anim-normal :is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz) { transition: transform 0.14s ease-out 0.14s, visibility 0s linear 0.14s; }
-html.anim-normal :is(.card > .card-back, .bc-body > .bc-back) { transform: scaleX(0); transition: transform 0.14s ease-in, visibility 0s linear 0.14s; }
-html.anim-normal :is(.card.flipped:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bcard.flipped .bc-body > .viz) { transform: scaleX(0); transition: transform 0.14s ease-in, visibility 0s linear 0.14s; }
-html.anim-normal :is(.card.flipped > .card-back, .bcard.flipped .bc-body > .bc-back) { transform: none; transition: transform 0.14s ease-out 0.14s, visibility 0s linear 0.14s; }
-@media (prefers-reduced-motion: reduce) { :is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz), :is(.card > .card-back, .bc-body > .bc-back) { transition: none !important; } }
+   and the back; a doubles tile: its stage chart, with your EXP bar) and the back */
+:is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz, .bt-turn > .bt-front), :is(.card > .card-back, .bc-body > .bc-back, .bt-turn > .bt-back) { backface-visibility: hidden; }
+:is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz, .bt-turn > .bt-front) { transition: transform 0.45s ease, visibility 0s; }
+:is(.card > .card-back, .bc-body > .bc-back, .bt-turn > .bt-back) { transform: rotateY(180deg); visibility: hidden; transition: transform 0.45s ease, visibility 0s linear 0.45s; }
+:is(.card.flipped:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bcard.flipped .bc-body > .viz, .btile.flipped .bt-turn > .bt-front) { transform: rotateY(-180deg); visibility: hidden; transition: transform 0.45s ease, visibility 0s linear 0.45s; }
+:is(.card.flipped > .card-back, .bcard.flipped .bc-body > .bc-back, .btile.flipped .bt-turn > .bt-back) { transform: none; visibility: visible; transition: transform 0.45s ease, visibility 0s; }
+html.anim-normal :is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz, .bt-turn > .bt-front) { transition: transform 0.14s ease-out 0.14s, visibility 0s linear 0.14s; }
+html.anim-normal :is(.card > .card-back, .bc-body > .bc-back, .bt-turn > .bt-back) { transform: scaleX(0); transition: transform 0.14s ease-in, visibility 0s linear 0.14s; }
+html.anim-normal :is(.card.flipped:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bcard.flipped .bc-body > .viz, .btile.flipped .bt-turn > .bt-front) { transform: scaleX(0); transition: transform 0.14s ease-in, visibility 0s linear 0.14s; }
+html.anim-normal :is(.card.flipped > .card-back, .bcard.flipped .bc-body > .bc-back, .btile.flipped .bt-turn > .bt-back) { transform: none; transition: transform 0.14s ease-out 0.14s, visibility 0s linear 0.14s; }
+@media (prefers-reduced-motion: reduce) { :is(.card:has(> .card-back) > :nth-child(n+2):nth-child(-n+5), .bc-body > .viz, .bt-turn > .bt-front), :is(.card > .card-back, .bc-body > .bc-back, .bt-turn > .bt-back) { transition: none !important; } }
 /* (as tall as the Analysis header and as far from the bottom as the card's padding: a closed
    Analysis' title and the arrow share their middle line) */
 .flip-btn { position: absolute; right: 0.2rem; bottom: 0.6rem; z-index: 1; display: grid; place-items: center;
@@ -383,9 +383,11 @@ table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
 #battle .bcard .viz.battle .radar-wrap { flex: 0 1 50%; max-width: 240px; min-width: 0; }
 #battle .bcard .viz .radar { width: auto; max-width: 100%; height: min(244px, 100cqh); }
 #battle .bcard > .bt-yield { margin-top: 0.4rem; font-size: 0.9rem; }
-/* ability | the turn arrow, in the middle of the card's bottom side | EV yield */
-#battle .bcard > .bt-yield:has(> .flip-btn) { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
-#battle .bt-yield > .flip-btn { position: static; }
+/* ability | the turn arrow, in the middle of the card's bottom side, resting on the values'
+   line (its icon's bottom on their baseline) | EV yield */
+#battle .bcard > .bt-yield:has(> .flip-btn) { display: grid; grid-template-columns: 1fr auto 1fr; align-items: last baseline; }
+#battle .bt-yield > .flip-btn { position: static; width: 2.2rem; height: auto; }
+#battle .bt-yield > .flip-btn svg { translate: 0 3px; } /* (the drawn arrow ends ~3px above its box) */
 .iv-fallback { display: none; }
 .card.no-radar .iv-fallback { display: grid; justify-items: center; flex: 0 1 50%; font-size: 0.85rem; }
 .card.no-radar .iv-fallback .tier { font-size: 2rem; line-height: 1.1; }
@@ -393,21 +395,39 @@ table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
    the EV yield at the bottom; wide tile: the stage chart at the right */
 .bt-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.6rem; }
 .bt-body > .stages { margin-block: auto; }
+.btile { position: relative; }
+.btile > .flip-btn { top: 0.1rem; right: 0.1rem; bottom: auto; width: 1.9rem; height: 1.9rem; }
+.btile:has(> .flip-btn) .bt-head { padding-right: 1.5rem; } /* (the name stops short of the arrow) */
+/* the stage chart and, behind it, the moves (the tile's back) */
+.bt-turn { display: grid; perspective: 1400px; min-height: 0; flex: 1 1 0; }
+.bt-turn > * { grid-area: 1 / 1; min-width: 0; min-height: 0; }
+/* the front: your EXP bar on top, the stage chart in the middle of the room left */
+.bt-front { display: flex; flex-direction: column; gap: 0.3rem; }
+.bt-front > .stages { margin-block: auto; }
+/* (the EXP bar as close to the HP bar as before: the room between the header and the turning
+   area is 0.6rem, between the two bars 0.3rem) */
+.bt-front > .gbar.exp { margin-top: -0.3rem; }
+/* (contain: size: the back takes the room the chart leaves, never more; a longer list scrolls) */
+.bt-back { contain: size; overflow-y: auto; overflow-x: hidden; font-size: 0.8em; }
+/* a doubles tile's moves: per move a row with its name, a row of labels, a row of values;
+   one table, so the columns line up from move to move */
+table.moves.compact th, table.moves.compact td { padding: 0 0.1rem; border: 0; }
+table.moves.compact .mv-name td { padding: 0.35rem 0 0.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
+table.moves.compact .mv-name:first-child td { padding-top: 0; }
+table.moves.compact .mv-labels th { font-size: 0.8em; padding-bottom: 0; }
+table.moves.compact .vs-icon { width: 20px; height: 20px; }
+table.moves.compact .type { min-width: 0; }
 @container (min-width: 21rem) { .bt-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.8rem; align-items: center; } .bt-body > .stages { margin-block: 0; } }
 .bt-info { display: grid; gap: 0.4rem; min-width: 0; }
 /* the name with the IV verdict in the top right corner; the level at the right of the nature */
-.bt-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 0.45rem; row-gap: 0.1rem;
-  align-items: center; grid-template-areas: "icon name iv" "icon nat lvl" ". types types"; }
+.bt-head { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.45rem; row-gap: 0.1rem;
+  align-items: center; grid-template-areas: "icon name" "icon lvl" ". types"; }
 .bt-head .icon { grid-area: icon; width: 40px; height: 40px; align-self: start; }
 .bt-head .name { grid-area: name; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
 .bt-head .name strong { font-size: 1rem; }
-.bt-head .level { grid-area: lvl; text-align: right; }
-.bt-head .bt-iv { grid-area: iv; text-align: right; }
-.bt-head .nature { grid-area: nat; margin-top: 0; align-self: start; }
+.bt-head .level { grid-area: lvl; }
 .bt-head .types { grid-area: types; margin-top: 0.15rem; }
-.bt-iv { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
-.bt-iv .tier { font-size: 1rem; }
 .btile .gbar { margin-top: 0; }
 .bt-bars { display: grid; gap: 0.3rem; }
 .btile .held-item { grid-column: auto; margin-top: 0; }
@@ -428,12 +448,11 @@ table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
   .btile .gbar { height: 1rem; }
   .btile .status-row { margin-top: 0; }
   .bt-yield { margin-top: 0.2rem; }
+  .bt-front > .gbar.exp { margin-top: -0.05rem; } /* (here the gap above is 0.35rem) */
 }
 @container (max-width: 15rem) {
   .bt-head .types { display: none; }
-  /* the nature gets its row too; the level under it */
-  .bt-head { grid-template-areas: "icon name iv" "icon nat nat" "icon lvl lvl"; }
-  .bt-head .level { text-align: left; }
+  .bt-head { grid-template-areas: "icon name" "icon lvl"; }
 }
 
 /* card header (cont.) */

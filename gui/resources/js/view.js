@@ -241,7 +241,7 @@ const MET_SPECIAL = { 253: "met.giftEgg", 254: "met.trade", 255: "met.fateful" }
 const factorText = (f) => String(f).replace(/^0\./, ".");
 // colored on the grades' scale: x0 red (E-) up to x4 green (A+), evenly; x6 purple (S, "ideal")
 const FACTOR_TIERS = { 0: "E-", 0.25: "E+", 0.375: "D-", 0.5: "D+", 0.75: "C-", 1: "C+", 1.5: "B-", 2: "B+", 3: "A-", 4: "A+", 6: "S" };
-function movesTable(mon, ctx) {
+function movesTable(mon, ctx, compact = false) {
   const { snap, t } = ctx;
   const catalog = snap.catalog, rules = snap.game?.rules;
   const sp = catalog.species[String(mon.speciesId)];
@@ -254,10 +254,10 @@ function movesTable(mon, ctx) {
     return types ? { mon: m, types } : null;
   }).filter(Boolean);
   const vs = catalog.typeChart ? targets : [];
-  const vsHead = vs.length === 1 ? [el("th", { class: "num" }, "×")]
-    : vs.map((v) => el("th", { class: "num vs" }, el("img", { class: "vs-icon", alt: "", src: ctx.icons?.(v.mon.speciesId, true) ?? "" })));
-  const head = el("tr", {}, el("th", {}), el("th", {}), el("th", {}, t("move.cat")), el("th", { class: "num" }, t("move.pow")),
-    el("th", { class: "num" }, t("move.acc")), el("th", { class: "num" }, t("move.pp")), vsHead);
+  const vsHead = () => (vs.length === 1 ? [el("th", { class: "num" }, "×")]
+    : vs.map((v) => el("th", { class: "num vs" }, el("img", { class: "vs-icon", alt: "", src: ctx.icons?.(v.mon.speciesId, true) ?? "" }))));
+  const labels = () => [el("th", {}, t("move.cat")), el("th", { class: "num" }, t("move.pow")),
+    el("th", { class: "num" }, t("move.acc")), el("th", { class: "num" }, t("move.pp")), vsHead()];
   const rows = moves.map((m) => {
     const info = catalog.moves?.[String(m.id)];
     let type = info?.type, power = info?.power;
@@ -274,13 +274,17 @@ function movesTable(mon, ctx) {
       const f = typeFactor(catalog.typeChart, type, v.types) * stab;
       return el("td", { class: "num factor " + (FACTOR_TIERS[f] ? tierClass(FACTOR_TIERS[f]) : "") }, factorText(f));
     });
-    return el("tr", {},
-      el("td", {}, type != null ? typeBadge(catalog.types[type]) : null),
-      el("td", { class: "move-name" }, info?.name ?? `#${m.id}`),
-      el("td", { class: "muted" }, cat), el("td", { class: "num" }, pow), el("td", { class: "num" }, acc),
-      el("td", { class: "num" + (pp ? " pp-" + pp : "") }, `${m.pp}/${m.ppMax ?? "?"}`), mult);
+    const badge = type != null ? typeBadge(catalog.types[type]) : null, name = info?.name ?? `#${m.id}`;
+    const values = [el("td", { class: "muted" }, cat), el("td", { class: "num" }, pow), el("td", { class: "num" }, acc),
+      el("td", { class: "num" + (pp ? " pp-" + pp : "") }, `${m.pp}/${m.ppMax ?? "?"}`), mult];
+    // compact (a doubles tile): the move's name on a row of its own, then the labels, then the values
+    return compact
+      ? [el("tr", { class: "mv-name" }, el("td", { colspan: 4 + vs.length }, badge, " ", el("span", { class: "move-name" }, name))),
+        el("tr", { class: "mv-labels" }, labels()), el("tr", { class: "mv-values" }, values)]
+      : el("tr", {}, el("td", {}, badge), el("td", { class: "move-name" }, name), values);
   });
-  return el("table", { class: "moves" }, el("tbody", {}, head, rows));
+  const head = compact ? null : el("tr", {}, el("th", {}), el("th", {}), labels());
+  return el("table", { class: "moves" + (compact ? " compact" : "") }, el("tbody", {}, head, rows));
 }
 function originList(mon, ctx) {
   const { snap, t } = ctx;
@@ -474,27 +478,34 @@ export function battleTile(mon, ctx, onOpen) {
   const name = speciesName(snap, mon.speciesId);
   const url = ctx.icons?.(mon.isEgg ? "egg" : mon.speciesId) ?? null;
   const hp = ctx.battle?.hp ?? mon.hp ?? null;
-  const eff = natureEffect(mon.natureId);
-  const verdict = ctx.own || !ctx.trainer ? analyze(mon, catalog, snap.game?.rules)?.verdict.tier ?? null : null;
   const firstType = sp ? catalog.types[sp.types[0]] : null;
-  const b = el("button", { type: "button", class: "btile" + (firstType ? ` type-${typeSlug(firstType)}` : "")
-    + (hp?.current === 0 ? " fainted" : "") }, el("div", { class: "bt-body" }, el("div", { class: "bt-info" },
+  const flip = !!ctx.onFlip;
+  const stages = ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
+  const exp = hp && ctx.own && mon.exp ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null;
+  // the stage chart (your own: with the EXP bar above it) and, behind them, the moves (the
+  // tile's back): one area that turns; the header (name, level, HP) stays
+  const turn = flip ? el("div", { class: "bt-turn" }, el("div", { class: "bt-front" }, exp, stages),
+    el("div", { class: "bt-back" }, movesTable(mon, ctx, true))) : stages;
+  // (a button-like element, not a <button>: the turn arrow in its top right corner is a real button)
+  const b = el("div", { role: "button", tabindex: 0, class: "btile" + (firstType ? ` type-${typeSlug(firstType)}` : "")
+    + (hp?.current === 0 ? " fainted" : "") + (flip && ctx.flipped ? " flipped" : ""),
+  "data-flip": flip ? ctx.flipGroup ?? null : null }, el("div", { class: "bt-body" }, el("div", { class: "bt-info" },
     el("div", { class: "bt-head" },
       monIcon(url, markOf(mon, ctx.icons)),
       el("div", { class: "name" }, el("strong", {}, name), genderMark(genderOf(mon.pid, sp?.genderRatio)),
         isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null),
+      // (no nature, no IV grade: in a battle the stats already say what they do; the full card has them)
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : el("span"),
-      el("div", { class: "nature" }, el("strong", {}, NATURES[mon.natureId]),
-        eff ? [" ", el("span", { class: "nature-eff" }, `(+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`)] : null),
-      verdict ? el("div", { class: "bt-iv", title: "IV" }, el("span", { class: tierClass(verdict) }, verdict)) : el("span"),
       sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(catalog.types[id]))) : null),
-    hp ? el("div", { class: "bt-bars" }, hpBlock(hp, barKey(mon, ctx)),
-      ctx.own && mon.exp ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null) : null,
+    hp ? el("div", { class: "bt-bars" }, hpBlock(hp, barKey(mon, ctx)), flip ? null : exp) : null,
     itemLine(mon, snap, t)),
-    ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null),
+    turn),
     // the opponent's EV yield: a footer at the bottom of the tile
-    tileFooter(mon, sp, ctx));
-  b.addEventListener("click", () => onOpen?.());
+    tileFooter(mon, sp, ctx), flip ? flipButton(ctx) : null);
+  b.addEventListener("click", (e) => { if (!e?.target?.closest?.(".flip-btn")) onOpen?.(); });
+  b.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target === b) { e.preventDefault(); onOpen?.(); }
+  });
   return b;
 }
 

@@ -44,23 +44,42 @@ function toggleAnalysis(group) {
 }
 // the cards' back (moves, origin): one state per view, shared by its cards like the
 // Analysis (party: the Party screen, in battle too; pc: the PC and Day Care cards).
-// The Battle screen's cards turn one by one (battleFlipped: their keys);
-// turned in place (no re-render) so the turn animates
+// The Battle screen's cards and tiles turn one by one (battleFlipped: their keys).
+// Turned in place so the turn animates. A redraw during the turn (a snapshot, an
+// icon) draws the new cards on the side they are turning from (flipShown), then
+// resumeTurns() starts their turn at the point the old ones had reached.
 const flipped = { party: false, pc: false };
 const battleFlipped = new Set(); // side + pid of the Battle screen's cards showing their back
-function toggleBattleFlip(key) {
-  const on = !battleFlipped.delete(key);
-  if (on) battleFlipped.add(key);
-  for (const c of document.querySelectorAll(`.card[data-flip="b-${key}"]`)) {
+const turns = new Map(); // data-flip value -> { at: performance.now() of the last turn, on }
+const TURN_MS = 500; // (the turn: 0.45 s "best", 0.28 s "normal")
+const turning = (sel) => { const t = turns.get(sel); return t && performance.now() - t.at < TURN_MS ? t : null; };
+// the side to draw a card on: during its turn, the side it turns from
+const flipShown = (sel, on) => (turning(sel) ? !on : on);
+function turn(sel, on) {
+  turns.set(sel, { at: performance.now(), on });
+  for (const c of document.querySelectorAll(`[data-flip="${sel}"]`)) {
     c.classList.toggle("flipped", on);
     c.querySelector(".flip-btn")?.setAttribute("aria-pressed", String(on));
   }
 }
+function toggleBattleFlip(key) {
+  const on = !battleFlipped.delete(key);
+  if (on) battleFlipped.add(key);
+  turn(`b-${key}`, on);
+}
 function toggleFlip(group) {
   flipped[group] = !flipped[group];
-  for (const c of document.querySelectorAll(`.card[data-flip="${group}"]`)) {
-    c.classList.toggle("flipped", flipped[group]);
-    c.querySelector(".flip-btn")?.setAttribute("aria-pressed", String(flipped[group]));
+  turn(group, flipped[group]);
+}
+function resumeTurns() {
+  for (const c of document.querySelectorAll("[data-flip]")) {
+    const t = turning(c.dataset.flip);
+    if (!t || c.classList.contains("flipped") === t.on) continue;
+    void c.offsetWidth; // (its side before the turn applied)
+    c.classList.toggle("flipped", t.on);
+    c.querySelector(".flip-btn")?.setAttribute("aria-pressed", String(t.on));
+    const elapsed = performance.now() - t.at;
+    for (const a of c.getAnimations?.({ subtree: true }) ?? []) if (a.transitionProperty) a.currentTime = elapsed;
   }
 }
 let wasInBattle = false;
@@ -828,7 +847,7 @@ function renderOverlay() {
       cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
     const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc,
       radarHidden: radarHidden.overlay, analysisGroup: "pc", analysisOpen: analysisOpen.pc,
-      onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipped.pc, onFlip: () => toggleFlip("pc") });
+      onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipShown("pc", flipped.pc), onFlip: () => toggleFlip("pc") });
     c.append(el("span", { class: "card-handle", "aria-hidden": "true" }));
     return c;
   };
@@ -837,6 +856,7 @@ function renderOverlay() {
   track.replaceChildren(...slots.map((k) => card(list[k])));
   showSlide(track, slots.indexOf(i), false);
   watchRadarRoom();
+  resumeTurns();
 }
 function onOverlayScroll() {
   clearTimeout(overlayTimer);
@@ -991,6 +1011,7 @@ const mismatchKey = (snap) => (snap.v > CONTRACT_VERSION ? "incompatible.newer" 
 function render() {
   renderPage();
   animateBars();
+  resumeTurns();
 }
 // the held-item mark's image for a Pokemon holding an item (null otherwise / while it loads)
 const heldMark = (game, m) => (m.heldItemId > 0 && !m.isEgg ? icons.get(game, "item") : null);
@@ -1063,7 +1084,7 @@ function renderPage() {
     const game = snap.game.romId; // icons come from the ROM
     const iconFor = (id, centered = false) => icons.get(game, id, centered);
     const fold = (group) => ({ analysisGroup: group, analysisOpen: analysisOpen[group],
-      onToggleAnalysis: () => toggleAnalysis(group), flipGroup: "party", flipped: flipped.party, onFlip: () => toggleFlip("party") });
+      onToggleAnalysis: () => toggleAnalysis(group), flipGroup: "party", flipped: flipShown("party", flipped.party), onFlip: () => toggleFlip("party") });
     const trainer = snap.battle?.kind === "trainer"; // a trainer's Pokemon: no IV radar, no analysis
     const inBattle = !!snap.battle; // also while the field isn't set yet (pending)
     const started = inBattle && !wasInBattle, ended = !inBattle && wasInBattle;
@@ -1119,14 +1140,14 @@ function renderPage() {
         const m = (own ? party : foes).find((x) => x.slot === a.slot);
         const make = snap.battle.double ? battleTile : battleCard;
         return m ? make(m, { ...ctxFor(m, own), battle: a, radarHidden: radarHidden.battle,
-          flipGroup: `b-${side}${m.pid}`, flipped: battleFlipped.has(`${side}${m.pid}`), onFlip: () => toggleBattleFlip(`${side}${m.pid}`) },
+          flipGroup: `b-${side}${m.pid}`, flipped: flipShown(`b-${side}${m.pid}`, battleFlipped.has(`${side}${m.pid}`)), onFlip: () => toggleBattleFlip(`${side}${m.pid}`) },
           () => openCard(own ? "own" : "foe", a.slot)) : null;
       }).filter(Boolean);
       const half = (cls, list) => el("div", { class: "bhalf " + cls },
         list.length ? list : spinner(t("loading"))); // the field isn't known yet
-      // between the halves a discreet divider: the opponent's above, yours below
+      // between the halves a discreet divider: "VS" (the opponent's half above, yours below)
       const divider = el("div", { class: "bdivider", "aria-hidden": "true" },
-        el("span", {}, "▲ " + t("battle.opponent") + " · " + t("battle.yours") + " ▼"));
+        el("span", {}, "VS"));
       $("battle").replaceChildren(half("foe", tiles("opponent")), divider, half("own", tiles("player")));
       $("battle").hidden = false;
     } else {

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { createI18n } from "../resources/js/lib/i18n.js";
 import { calcStats, hiddenPower, ivTier, applyStage, STAT_KEYS } from "../resources/js/lib/mechanics.js";
 import { analyze, finalForm, roleOf } from "../resources/js/lib/analysis.js";
-import { analysisLines, analysisPlain, evYieldText } from "../resources/js/lib/format.js";
+import { analysisLines, analysisPlain, evYieldText, shortCount } from "../resources/js/lib/format.js";
 import { abilityOf } from "../resources/js/lib/model.js";
 
 const golden = JSON.parse(readFileSync(new URL("./fixtures/analysis-golden.json", import.meta.url)));
@@ -47,4 +47,9 @@ test("evolution chains and roles of known species", () => {
   assert.equal(role(18), "physical");   // Pidgeot
   assert.equal(role(113), "defensive"); // Chansey
   assert.equal(role(213), "defensive"); // Shuckle
+});
+
+test("shortCount: the Day Care's steps kept short, one decimal cut (never more than the real count)", () => {
+  assert.deepEqual([0, 208, 999, 1000, 2399, 999950, 999999, 1000000, 12345678].map(shortCount),
+    ["0", "208", "999", "1.0K", "2.3K", "999.9K", "999.9K", "1.0M", "12.3M"]);
 });

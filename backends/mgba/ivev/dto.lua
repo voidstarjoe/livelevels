@@ -225,6 +225,47 @@ local function boxSummary()
   return { current = storage.current(ptr), hashes = hashes }
 end
 
+-- The Day Cares (docs/contract.md `daycare`): only those with Pokemon. A Pokemon
+-- there is kept as it was left: the game adds its steps to its EXP (1 per step,
+-- up to the max level's) only when it is taken back, and levels it up then. It is
+-- sent as it will be then (EXP, level), with `steps` and `levelLeft` (its level
+-- when left: the fee is 100 + 100 per level gained).
+local function daycareMon(addr, slot, dc)
+  local m = pokemon.read(addr, false)
+  if not m then return nil end
+  if m.invalid then return monDto(m, slot) end
+  local steps = ctx.r32(addr + dc.steps)
+  local left = rom.levelFromExp(m.species, m.exp)
+  local g = rom.growthRate(m.species)
+  local then_ = {}
+  for k, v in pairs(m) do then_[k] = v end
+  if g <= 5 then then_.exp = math.max(m.exp, math.min(m.exp + steps, rom.expForLevel(g, 100))) end
+  local d = monDto(then_, slot)
+  d.steps = steps
+  d.levelLeft = left or json.null
+  return d
+end
+local function readDaycare()
+  local dc = ctx.profile.daycare
+  local sb1 = ctx.addr.saveBlock1Ptr and ctx.r32(ctx.addr.saveBlock1Ptr) or 0
+  if not dc or sb1 < 0x02000000 or sb1 >= 0x02040000 then return json.null end
+  local places = json.array()
+  local function place(id, base, count, extra)
+    local mons = json.array()
+    for i = 0, count - 1 do
+      local d = daycareMon(sb1 + base + i * dc.monSize, i + 1, dc)
+      if d then mons[#mons + 1] = d end
+    end
+    if #mons == 0 then return end
+    local p = { place = id, mons = mons }
+    for k, v in pairs(extra or {}) do p[k] = v end
+    places[#places + 1] = p
+  end
+  place("route5", dc.route5, 1)
+  place("fourIsland", dc.fourIsland, 2, { eggReady = ctx.r32(sb1 + dc.fourIsland + dc.eggPid) ~= 0 })
+  return places
+end
+
 -- exposed for tests/tools: catalog of the given species (+ evolution chains)
 dto.catalog = buildCatalog
 
@@ -319,6 +360,7 @@ function dto.build(env)
   snap.battle = readBattle(partyRaw, enemyRaw)
   snap.save = saveInfo()
   snap.boxes = boxSummary()
+  snap.daycare = readDaycare()
   return snap
 end
 

@@ -393,6 +393,11 @@ const battleNav = { ownOnField: [] };
 // Every PC Pokemon in one list (lib/boxlist.js) with filters and sorting; a
 // row opens the Pokemon's card in an overlay (the list stays as it was under
 // it). The list is rebuilt only when its inputs change.
+// The Day Care page: its rows in order (the card overlay swipes through them), redrawn when they change
+const daycareView = { list: [], key: null };
+// whose rows the card overlay shows: the PC's or the Day Care's
+let cardKind = "box";
+const cardList = () => (cardKind === "daycare" ? daycareView.list : boxView.list);
 const boxView = { filters: { text: "", types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [], holds: false },
   sort: "position", reverse: false,
   list: [], index: -1, snap: null, key: null };
@@ -442,6 +447,35 @@ function renderBox(snap) {
   if (!$("overlay").hidden) renderOverlay();
 }
 function refreshBox() { boxView.key = null; if (boxView.snap) renderBox(boxView.snap); }
+
+// The Day Care page: a list per Day Care holding Pokemon (under its place's name), rows as in the
+// PC with the steps walked instead of the box; nobody anywhere: the message. The Pokemon are as
+// they will be when taken back (the backend adds the steps); a tap opens the card.
+function renderDaycare(snap) {
+  const { t } = i18n;
+  const places = snap.daycare ?? [];
+  const key = JSON.stringify([places, i18n.lang, iconLoads]);
+  if (key !== daycareView.key) {
+    daycareView.key = key;
+    const rowIcon = (id) => (snap.game?.romId ? icons.get(snap.game.romId, id, true) : null);
+    const list = [];
+    const sections = places.map((pl) => {
+      const entries = boxEntries([{ index: 0, mons: pl.mons }], snap).map((e) => ({ ...e, steps: e.mon.steps ?? 0 }));
+      const rows = entries.map((e) => {
+        const i = list.push(e) - 1;
+        return boxRow(e, { snap, icons: rowIcon }, () => openBoxCard(i, "daycare"));
+      });
+      const head = el("div", { class: "box-head", "aria-hidden": "true" }, el("span"), el("span", {}, t("box.colPokemon")),
+        el("span", {}, t("box.colLv")), el("span", {}, t("box.colIv")), el("span", {}, t("box.colSteps")));
+      return el("div", { class: "dc-place" }, el("h2", { class: "dc-title" }, t("daycare.place." + pl.place)), head, ...rows);
+    });
+    daycareView.list = list;
+    $("daycare").replaceChildren(...sections);
+    $("daycare").hidden = !list.length;
+    $("daycare-empty").hidden = !!list.length;
+  }
+  if (!$("overlay").hidden && cardKind === "daycare") renderOverlay(); // (the steps, live)
+}
 
 // active filters as chips, each with a × that removes it
 function renderActiveFilters() {
@@ -738,14 +772,17 @@ function setupBoxTools() {
 // after a swipe settles, the window moves and the current card is the middle one.
 let overlayTimer = null;
 function renderOverlay() {
-  const { t } = i18n, list = boxView.list, snap = boxView.snap;
+  const { t } = i18n, list = cardList(), snap = cardKind === "daycare" ? lastSnap : boxView.snap;
   if (!list.length || !snap) { closeBoxCard(false); return; }
   boxView.index = Math.max(0, Math.min(boxView.index, list.length - 1));
   const i = boxView.index;
   const iconOf = (id) => (snap.game?.romId ? icons.get(snap.game.romId, id) : null);
   // each card carries its own swipe-down hint (it moves with the card)
   const card = (e) => {
-    const c = monCard(e.mon, `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf,
+    // a Day Care's Pokemon: the steps and the fee (100 + 100 per level gained) under its EXP bar
+    const dc = cardKind !== "daycare" ? null : { steps: e.mon.steps ?? 0,
+      cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
+    const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc,
       radarHidden: radarHidden.overlay, analysisGroup: "pc", analysisOpen: analysisOpen.pc,
       onToggleAnalysis: () => toggleAnalysis("pc") });
     c.append(el("span", { class: "card-handle", "aria-hidden": "true" }));
@@ -777,7 +814,8 @@ function setPull(dy, fade) {
   $("overlay-track").style.transform = dy ? `translateY(${dy})` : "";
   $("overlay").style.setProperty("--fade", String(fade));
 }
-function openBoxCard(i) {
+function openBoxCard(i, kind = "box") {
+  cardKind = kind;
   boxView.index = i;
   const ov = $("overlay");
   placeOverlay();
@@ -1064,6 +1102,7 @@ function renderPage() {
     watchRadarRoom();
 
     renderBox(snap);
+    renderDaycare(snap);
   }
 }
 
@@ -1456,7 +1495,7 @@ async function main() {
     if (e.key === "Escape") closeBoxCard();
     else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       const k = boxView.index + (e.key === "ArrowRight" ? 1 : -1);
-      if (k >= 0 && k < boxView.list.length) { boxView.index = k; renderOverlay(); }
+      if (k >= 0 && k < cardList().length) { boxView.index = k; renderOverlay(); }
     }
   });
   showScreen("party");

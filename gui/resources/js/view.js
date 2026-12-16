@@ -4,7 +4,7 @@
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, applyStage,
   expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
-import { analysisLines, evYieldText, markedParts } from "./lib/format.js";
+import { analysisLines, evYieldText, markedParts, shortCount } from "./lib/format.js";
 import { abilityOf, speciesName } from "./lib/model.js";
 
 export function el(tag, attrs = {}, ...children) {
@@ -94,7 +94,9 @@ function gameBar(kind, label, fraction, fillClass, text, key = null, pos = null)
 
 // which Pokemon a bar belongs to (its side + pid): the same key in every view
 // (card, battle tile), so a change animates wherever it shows; none in the PC
-const barKey = (mon, ctx) => (ctx.box || mon.pid == null ? null : `${ctx.own ? "o" : "f"}${mon.pid}`);
+// (PC cards: none, nothing moves there; a Day Care's Pokemon: its EXP grows with the steps)
+const barKey = (mon, ctx) => (mon.pid == null ? null : ctx.daycare ? `d${mon.pid}`
+  : ctx.box ? null : `${ctx.own ? "o" : "f"}${mon.pid}`);
 
 // HP bar like the game's: 48 pixels, green/yellow/red; "cur/max" inside.
 export function hpBlock(hp, key = null) {
@@ -201,7 +203,15 @@ function cardHeader(mon, ctx) {
         eff ? [" ", el("span", { class: "nature-eff" }, `(+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`)] : null)),
     hp && !mon.isEgg ? hpBlock(hp, barKey(mon, ctx)) : null,
     ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null,
+    ctx.daycare ? daycareLine(ctx.daycare, t) : null,
     itemLine(mon, snap, t));
+}
+// A Day Care's Pokemon: under the EXP bar, the steps walked (exact) on the left and the fee to
+// take it back on the right (they change together with the bar)
+function daycareLine({ steps, cost }, t) {
+  return el("div", { class: "nature daycare-line" },
+    el("span", {}, el("strong", {}, t("daycare.steps")), " ", el("span", { class: "nature-eff" }, steps.toLocaleString("en-US"))),
+    cost != null ? el("span", {}, el("strong", {}, t("daycare.cost")), " ", el("span", { class: "nature-eff" }, `${cost.toLocaleString("en-US")}₽`)) : null);
 }
 
 // Analysis text with its judgement words colored (an-good / an-warn / an-bad).
@@ -427,7 +437,8 @@ export function boxRow(e, { snap, icons }, onOpen) {
       e.types.length ? el("span", { class: "types" }, e.types.map((id) => typeBadge(snap.catalog.types[id]))) : null),
     el("span", { class: "br-lv num" }, mon.level ?? ""),
     el("span", { class: "br-iv" }, e.grade ? el("span", { class: tierClass(e.grade) }, e.grade) : ""),
-    el("span", { class: "br-box num" }, e.box + 1));
+    // the last column: the box, or (Day Care) the steps walked, kept short
+    el("span", { class: "br-box num" }, e.steps != null ? shortCount(e.steps) : e.box + 1));
   b.addEventListener("click", () => onOpen?.());
   return b;
 }

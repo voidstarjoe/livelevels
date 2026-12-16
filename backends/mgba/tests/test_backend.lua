@@ -96,6 +96,28 @@ local function sameShape(want, have, path, skip)
   end
 end
 
+-- the Day Cares: nobody in the fixture; a Pokemon left at Route 5 (the party's first, as a
+-- BoxPokemon) is sent as it will be when taken back: EXP + steps, the level reached
+do
+  assert(got.daycare and got.daycare.__array and #got.daycare == 0, "nobody at the Day Care: an empty list")
+  local p = ctx.profile
+  local sb1 = emu:read32(p.addr.saveBlock1Ptr)
+  local mon = {}
+  for i = 0, 79 do mon[#mon + 1] = string.char(emu:read8(p.addr.playerParty + i)) end
+  local steps = 5000
+  table.insert(regions, 1, { sb1 + p.daycare.route5, table.concat(mon) .. string.rep("\0", 56) .. string.pack("<I4", steps) })
+  local s2 = D.decode(json.encode(dto.build({ backend = backend, gameCode = "AGB-BPRE", state = "ok" })))
+  table.remove(regions, 1)
+  assert(#s2.daycare == 1 and s2.daycare[1].place == "route5", "Route 5's Day Care")
+  local dm, pm = s2.daycare[1].mons[1], got.party[1]
+  assert(dm.pid == pm.pid and dm.steps == steps, "the Pokemon and its steps")
+  assert(dm.levelLeft == pm.level, "its level when left")
+  assert(dm.exp.total == pm.exp.total + steps, "EXP as when taken back")
+  assert(dm.level > pm.level and dm.exp.total >= dm.exp.levelStart and dm.exp.total < dm.exp.nextLevel, "the level reached")
+  assert(dm.stats == nil and dm.hp == nil, "no stats (like the PC)")
+  print("OK: Day Care")
+end
+
 do
   assert(got.type == "snapshot" and got.v == 2 and got.status.state == "ok", "envelope")
   -- seq/time are added when publishing; the example's ids are made up

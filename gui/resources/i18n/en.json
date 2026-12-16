@@ -1,4 +1,9 @@
 {
+  "box.colSteps": "Steps",
+  "daycare.cost": "Cost:",
+  "daycare.steps": "Steps:",
+  "daycare.place.fourIsland": "Four Island",
+  "daycare.place.route5": "Route 5",
   "daycare.empty": "Pokémon you leave at a Day Care show up here.",
   "daycare.emptyTitle": "Nobody at the Day Care",
   "view.daycare": "Day Care",

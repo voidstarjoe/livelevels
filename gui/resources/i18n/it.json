@@ -1,4 +1,9 @@
 {
+  "box.colSteps": "Passi",
+  "daycare.cost": "Costo:",
+  "daycare.steps": "Passi:",
+  "daycare.place.fourIsland": "Four Island",
+  "daycare.place.route5": "Route 5",
   "daycare.empty": "I Pokémon che lasci in una pensione compaiono qui.",
   "daycare.emptyTitle": "Nessuno in pensione",
   "view.daycare": "Pensioni",

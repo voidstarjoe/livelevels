@@ -21,6 +21,15 @@ return {
   -- trainer classes whose name is the rival's (the player's choice, in the save)
   rivalClasses = { [81] = true, [89] = true, [90] = true }, -- RIVAL, RIVAL, CHAMPION
   rivalNameOffset = 0x3A4C, -- in SaveBlock1
+  -- the Day Cares, in SaveBlock1 (FRLG+ include/global.h; offsets checked by the ROM's literals
+  -- and, Route 5, in the game 2026-12-16). DaycareMon = BoxPokemon 80B, mail 56B, u32 steps @0x88.
+  daycare = {
+    route5 = 0x3C98,     -- route5DayCareMon: one Pokemon, no eggs
+    fourIsland = 0x2F7C, -- daycare.mons[2] (FRLG+ header comment says 0x2F80: stale)
+    monSize = 0x8C,
+    steps = 0x88,
+    eggPid = 0x118,      -- daycare.offspringPersonality after the 2 mons: not 0 = an egg is waiting
+  },
   rules = {
     ivMax = 31,
     evCapStat = 252, -- FRLG+ change; vanilla Gen 3 is 255

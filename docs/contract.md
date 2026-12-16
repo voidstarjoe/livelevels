@@ -24,7 +24,8 @@ Principles:
 v2 (2026-12-12) moved `catalog` and `box` out of the snapshot (`GET /catalog`, `GET /box/<n>`)
 and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `game.family`,
 `save.playerName`, `save.trainerId`, status `"replay"`; (2026-12-15) `catalog.items`,
-`GET /icon/item` (a GUI that kept an older catalog without `items` fetches it again).
+`GET /icon/item` (a GUI that kept an older catalog without `items` fetches it again);
+(2026-12-16) `daycare`.
 
 ## Transport
 
@@ -107,6 +108,7 @@ more (e.g. a pairing token) can be added later. Example QR:
 | `opponent` | object | `lastBattle` (bool: data from a finished battle), `party`: Mon[] |
 | `battle` | Battle or null | null when not in battle |
 | `save` | object or null | the save being played: `id`, `playerName`, `trainerId` (the ID number the game shows, for display only). null before a game is started. `id` is opaque to the GUI: chosen by the backend, unique within `game.family` (FRLG+: the player's trainer ID, 8 hex digits: TID + SID; games with 16-bit IDs and no SID would add the player's name). `game.family` + `save.id` identify a game for the GUI (its kept data: boxes, last snapshot) |
+| `daycare` | Daycare[] or null | the Day Cares holding Pokémon (see [Day Care](#day-care)); empty when nobody is there, null if not readable or the game has none |
 | `boxes` | object or null | PC boxes: `current` (0-based: the box last opened in the PC), `hashes` (one string per box, so its length is the number of boxes: 14 in Gen 3; a hash changes when the box's Pokémon or name change). null if the PC data is not readable yet |
 
 When `status.state` is not `"ok"`, the other state fields may be empty or missing.
@@ -196,6 +198,17 @@ use and the item names. `v` and `romId` as in the snapshot. Built once per ROM b
 | `name` | the box name set in the game |
 | `hash` | the same hash the snapshot lists for this box (a GUI keeps it to know when to fetch again) |
 | `mons` | Mon[] of the occupied slots (`slot` 1–30), without `stats`, `hp`, `status` |
+
+### Day Care
+
+One entry per Day Care holding Pokémon (FRLG: `"route5"` keeps one, no eggs; `"fourIsland"`
+keeps two and makes eggs):
+
+| Field | Meaning |
+|---|---|
+| `place` | `"route5"`, `"fourIsland"` |
+| `mons` | Mon[] (`slot` 1–2), without `stats`, `hp`, `status`, **as they will be when taken back**: the game keeps a Pokémon as it was left and adds 1 EXP per step only then (up to the max level's EXP), so `exp` and `level` already include the steps. Plus `steps` (walked since it was left) and `levelLeft` (its level when left; the fee is 100 + 100 per level gained) |
+| `eggReady` | `"fourIsland"` only: an egg is waiting to be picked up |
 
 ## Example
 

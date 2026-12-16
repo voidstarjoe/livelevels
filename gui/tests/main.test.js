@@ -15,7 +15,7 @@ function boxExampleMon() {
 }
 
 const IDS = ["conn", "info", "game", "settings-form", "settings-apply", "port", "lang", "status", "party", "rows",
-  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "screen-daycare", "page-dots", "games", "games-btn", "view-title",
+  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "screen-daycare", "page-dots", "daycare", "daycare-empty", "games", "games-btn", "view-title",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
   "connect", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
@@ -496,6 +496,37 @@ test("PC and Day Care: two pages of the PC button, by a sideways swipe", () => {
   click("settings");
   click("box");
   assert.equal(dom["screen-box"].hidden, false, "…the PC when that was the last");
+  click("main");
+});
+
+test("Day Care: a list per Day Care with Pokemon, steps short in the row; the card: exact steps and the fee, live", async () => {
+  const left = snap.party[0];
+  const dcMon = (steps) => ({ ...left, stats: undefined, hp: undefined, status: undefined, slot: 1, steps, levelLeft: left.level - 2 });
+  const send = (daycare, seq) => source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq, battle: null, daycare }) });
+  const text = (e) => [e.textContent ?? "", ...(e.children ?? []).map(text)].join("");
+  send([{ place: "route5", mons: [dcMon(1234)] }], 201);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(dom.daycare.hidden, false);
+  assert.equal(dom["daycare-empty"].hidden, true);
+  const place = dom.daycare.children[0];
+  assert.equal(place.children[0].textContent, "Route 5", "only the Day Care holding Pokemon, under its place");
+  const row = place.children.find((c) => c.className === "box-row");
+  assert.equal(row.children.at(-1).textContent, "1.2K", "the steps, short");
+  click("box");
+  dom["page-dots"].children.find((b) => b.dataset.page === "daycare").listeners.click[0]();
+  row.listeners.click[0]();
+  assert.equal(dom.overlay.hidden, false, "a tap opens the card");
+  const card = () => text(dom["overlay-track"].children[0]);
+  assert.ok(card().includes("Steps: 1,234") && card().includes("Cost: 300₽"), "exact steps; 100 + 100 per level gained");
+  const bars = (e) => [...(e.className?.includes?.("gbar") ? [e] : []), ...(e.children ?? []).flatMap(bars)];
+  const expBar = bars(dom["overlay-track"].children[0]).find((b) => b.className.includes("exp"));
+  assert.equal(expBar?.attrs["data-key"], "d" + left.pid, "its EXP bar is animated (keyed) like the party's");
+  send([{ place: "route5", mons: [dcMon(1300)] }], 202);
+  assert.ok(card().includes("Steps: 1,300"), "the open card follows the steps");
+  dom.overlay.hidden = true;
+  send([], 203);
+  assert.equal(dom.daycare.hidden, true);
+  assert.equal(dom["daycare-empty"].hidden, false, "nobody: the message");
   click("main");
 });
 

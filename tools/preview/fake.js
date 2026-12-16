@@ -51,6 +51,9 @@
     async go() {
       const snap = await (await realFetch("/snap.json")).json();
       if (q.has("nobattle")) snap.battle = null;
+      // daycare: the party's first two Pokemon left at the Day Cares (Route 5, Four Island)
+      if (q.has("daycare")) snap.daycare = [0, 1].map((i) => ({ place: i ? "fourIsland" : "route5",
+        mons: [{ ...snap.party[i], stats: undefined, hp: undefined, status: undefined, slot: 1, steps: i ? 208 : 23456, levelLeft: snap.party[i].level - 1 }] }));
       if (q.has("items")) for (const [i, item] of [[0, 13], [2, 200]]) if (snap.party[i]) snap.party[i].heldItemId = item;
       if (q.has("pending") && snap.battle) snap.battle = { ...snap.battle, pending: true, active: [] };
       if (q.has("trainer") && snap.battle) snap.battle = { ...snap.battle, kind: "trainer",
@@ -86,6 +89,7 @@
       if (q.get("page") === "daycare") setTimeout(() => { const e = document.getElementById("screen-box");
         e.dispatchEvent(new PointerEvent("pointerdown", { clientX: 300, clientY: 300 }));
         e.dispatchEvent(new PointerEvent("pointerup", { clientX: 100, clientY: 300 })); }, 300);
+      if (q.has("dcopen")) setTimeout(() => document.querySelector("#daycare .box-row")?.click(), 700); // the first Day Care card
       if (q.has("drawer")) setTimeout(() => document.querySelector(".drawer:not([hidden]) .drawer-tab")?.click(), 500);
       if (q.has("right")) document.documentElement.classList.add("drawer-right");
       if (q.has("openrow")) setTimeout(() => document.querySelectorAll(".box-row")[Number(q.get("openrow")) || 0]?.click(), 500);

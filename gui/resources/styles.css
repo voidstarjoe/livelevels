@@ -908,3 +908,11 @@ input.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 /* the camera couldn't be opened: no frame, the message in the middle */
 .scanner.failed .scanner-frame { display: none; }
 .scanner.failed p { position: static; padding: 0 1.5rem; max-width: 24rem; }
+
+/* Day Care: one list per Day Care holding Pokemon, under its place's name; rows as in the PC (steps instead of the box) */
+.daycare-lists { display: grid; gap: 1.1rem; }
+.daycare-lists[hidden] { display: none; }
+.dc-place { display: grid; gap: 0.35rem; }
+.dc-title { margin: 0 0 0.15rem; padding: 0 0.2rem; font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+/* the card: steps on the left, the fee on the right, under the EXP bar */
+.daycare-line { grid-column: 2 / -1; margin-top: 0.35rem; display: flex; justify-content: space-between; gap: 0.8rem; }

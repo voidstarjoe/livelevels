@@ -62,6 +62,8 @@ local function monDto(m, slot)
     evs = stats6(m.evs),
     pokerus = { strain = m.pokerusStrain, daysLeft = m.pokerusDays },
     isEgg = m.egg,
+    -- an egg: the egg cycles left before it hatches
+    friendship = m.friendship,
     heldItemId = m.heldItem,
     moves = movesDto(m.moves, m.pp, m.ppUps),
     origin = { otName = m.otName, otFemale = m.otFemale, metLocation = m.metLocation, metLevel = m.metLevel,
@@ -132,6 +134,7 @@ end
 -- catalog: every referenced species + its evolution chain, and their abilities
 local function buildCatalog(speciesIds)
   local species, abilities = {}, {}
+  local eggMoves = rom.eggMoves()
   local function add(sp)
     local key = tostring(sp)
     if species[key] or not rom.validSpecies(sp) then return end
@@ -150,6 +153,11 @@ local function buildCatalog(speciesIds)
       evYield = stats6(rom.evYield(sp)),
       abilities = json.array(ab),
       evolutions = evos,
+      eggCycles = rom.eggCycles(sp),
+      eggGroups = json.array(rom.eggGroups(sp)),
+      learnset = json.array(rom.learnset(sp)),
+      eggMoves = json.array(eggMoves[sp] or {}),
+      machines = json.array(rom.machines(sp)),
     }
     for _, id in ipairs(ab) do
       local name = rom.abilityName(id)
@@ -160,7 +168,7 @@ local function buildCatalog(speciesIds)
   for _, sp in ipairs(speciesIds) do add(sp) end
   local types = json.array()
   for id = 0, #rom.TYPE_NAMES do types[id + 1] = rom.TYPE_NAMES[id] end
-  return { species = species, abilities = abilities, types = types }
+  return { species = species, abilities = abilities, types = types, machines = json.array(rom.machineMoves()) }
 end
 
 -- The Pokemon on the field, found by personality (not by party index: while
@@ -279,8 +287,18 @@ local function readDaycare()
     places[#places + 1] = p
   end
   place("route5", dc.route5, 1)
-  place("fourIsland", dc.fourIsland, 2, { eggReady = ctx.r32(sb1 + dc.fourIsland + dc.eggPid) ~= 0 })
+  local eggPid = ctx.r32(sb1 + dc.fourIsland + dc.eggPid)
+  place("fourIsland", dc.fourIsland, 2, { eggReady = eggPid ~= 0, eggPid = eggPid ~= 0 and eggPid or json.null })
   return places
+end
+
+-- The step counter of the eggs (0-255): every egg in the party loses a cycle
+-- when it reaches 255 (one step later it starts again from 0).
+local function eggSteps()
+  local dc = ctx.profile.daycare
+  local sb1 = ctx.addr.saveBlock1Ptr and ctx.r32(ctx.addr.saveBlock1Ptr) or 0
+  if not dc or not dc.eggSteps or sb1 < 0x02000000 or sb1 >= 0x02040000 then return json.null end
+  return ctx.r8(sb1 + dc.fourIsland + dc.eggSteps)
 end
 
 -- exposed for tests/tools: catalog of the given species (+ evolution chains)
@@ -308,7 +326,7 @@ local function fullCatalog()
     c.expMax = json.array()
     for g = 0, 5 do c.expMax[g + 1] = rom.expForLevel(g, 100) end
     full.text = json.encode({ v = dto.VERSION, romId = id, species = c.species, abilities = c.abilities, types = c.types,
-      items = c.items, moves = c.moves, typeChart = c.typeChart, locations = c.locations, expMax = c.expMax })
+      machines = c.machines, items = c.items, moves = c.moves, typeChart = c.typeChart, locations = c.locations, expMax = c.expMax })
   end
   return full
 end
@@ -369,6 +387,8 @@ function dto.build(env)
       ivMax = p.rules.ivMax, evCapStat = p.rules.evCapStat, evCapTotal = p.rules.evCapTotal,
       maxLevel = p.rules.maxLevel, physicalSpecial = p.rules.physicalSpecial,
       natureBoost = json.array({ p.rules.natureBoost[1], p.rules.natureBoost[2] }),
+      hatchAbilities = p.rules.hatchAbilities or false,
+      timeEvolutions = p.rules.timeEvolutions or json.null,
     },
     settings = { ivCalc = json.null, evCalc = json.null },
   }
@@ -387,6 +407,7 @@ function dto.build(env)
   snap.save = saveInfo()
   snap.boxes = boxSummary()
   snap.daycare = readDaycare()
+  snap.eggSteps = eggSteps()
   return snap
 end
 

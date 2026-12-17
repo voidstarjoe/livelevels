@@ -43,6 +43,15 @@ function R.growthRate(sp) return ctx.r8(entry(sp) + 19) end
 -- is female when (pid & 0xFF) < ratio
 function R.genderRatio(sp) return ctx.r8(entry(sp) + 16) end
 
+-- egg cycles to hatch (an egg's friendship byte counts them down, one per 256 steps)
+function R.eggCycles(sp) return ctx.r8(entry(sp) + 17) end
+
+-- the species' two egg groups (the same twice when it has one)
+function R.eggGroups(sp)
+  local e = entry(sp)
+  return { ctx.r8(e + 20), ctx.r8(e + 21) }
+end
+
 -- National Pokedex number (nil for the unused "old Unown" slots 252-276 and
 -- anything outside the table, e.g. the egg)
 R.DEX_SPECIES = 411 -- the table covers internal species 1..411
@@ -117,6 +126,75 @@ function R.finalForm(sp)
     sp = next(targets)
   end
   return sp, false
+end
+
+-- Level-up moves: { {level, move}, ... } in the game's order (u16 entries
+-- level << 9 | move, 0xFFFF at the end; gLevelUpLearnsets = u32 pointer per species).
+local MAX_LEARNSET = 64
+function R.learnset(sp)
+  local out = {}
+  if not R.validSpecies(sp) or not ctx.addr.levelUpLearnsets then return out end
+  local ptr = ctx.r32(ctx.addr.levelUpLearnsets + sp * 4)
+  if ptr < 0x08000000 or ptr >= 0x0A000000 then return out end
+  for i = 0, MAX_LEARNSET - 1 do
+    local v = ctx.r16(ptr + i * 2)
+    if v == 0xFFFF then break end
+    out[#out + 1] = { v >> 9, v & 0x1FF }
+  end
+  return out
+end
+
+-- Egg moves: { [species] = {move, ...} } (gEggMoves: u16 list, 20000 + species
+-- before each species' moves, 0xFFFF at the end).
+local EGG_MOVES_OFFSET, MAX_EGG_MOVE_ENTRIES = 20000, 4000
+function R.eggMoves()
+  local out, cur = {}, nil
+  local base = ctx.addr.eggMoves
+  if not base then return out end
+  for i = 0, MAX_EGG_MOVE_ENTRIES - 1 do
+    local v = ctx.r16(base + i * 2)
+    if v == 0xFFFF then break end
+    if v > EGG_MOVES_OFFSET then
+      cur = {}
+      out[v - EGG_MOVES_OFFSET] = cur
+    elseif cur then
+      cur[#cur + 1] = v
+    end
+  end
+  return out
+end
+
+-- The moves of the TMs and HMs, in machine order (TM01 = 1): { move, ... }.
+function R.machineMoves()
+  local out, a = {}, ctx.addr
+  if not a.machineMoves then return out end
+  for i = 0, ctx.profile.machineCount - 1 do out[i + 1] = ctx.r16(a.machineMoves + i * 2) end
+  return out
+end
+
+-- The machines a species can learn: { index, ... } (0 = TM01). FRLG+ keeps a
+-- u8 list per species (0xFF at the end, a pointer per species); vanilla Gen 3
+-- a 64-bit mask per species.
+function R.machines(sp)
+  local out, a = {}, ctx.addr
+  if not R.validSpecies(sp) or not a.tmhmLearnsets then return out end
+  local n = ctx.profile.machineCount
+  if ctx.profile.tmhmFormat == "list" then
+    local ptr = ctx.r32(a.tmhmLearnsets + sp * 4)
+    if ptr < 0x08000000 or ptr >= 0x0A000000 then return out end
+    for i = 0, n do
+      local v = ctx.r8(ptr + i)
+      if v == 0xFF or v >= n then break end
+      out[#out + 1] = v
+    end
+  else
+    local lo, hi = ctx.r32(a.tmhmLearnsets + sp * 8), ctx.r32(a.tmhmLearnsets + sp * 8 + 4)
+    for i = 0, n - 1 do
+      local w = i < 32 and lo or hi
+      if (w >> (i % 32)) & 1 == 1 then out[#out + 1] = i end
+    end
+  end
+  return out
 end
 
 -- EXP needed to reach `level` for a growth rate (0-5)

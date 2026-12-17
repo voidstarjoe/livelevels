@@ -29,8 +29,11 @@ return {
     monSize = 0x8C,
     steps = 0x88,
     eggPid = 0x118,      -- daycare.offspringPersonality after the 2 mons: not 0 = an egg is waiting
+    eggSteps = 0x11C,    -- daycare.stepCounter (u8): every egg in the party loses a cycle when it hits 255
   },
   moveCount = 355,     -- move IDs 1..354
+  machineCount = 58,   -- TM01..TM50, HM01..HM08
+  tmhmFormat = "list", -- FRLG+ change: a u8 list of machines per species (vanilla: a 64-bit mask)
   locationCount = 213, -- map sections with a name (the met location of a Pokemon)
   rules = {
     ivMax = 31,
@@ -39,6 +42,12 @@ return {
     maxLevel = 100,
     physicalSpecial = "by-type",
     natureBoost = { 110, 90 },
+    -- FRLG+ changes (src/daycare.c, pokemon.c): Flame Body / Magma Armor in the party
+    -- halve the steps to hatch (vanilla FRLG: no effect); the "day"/"night"
+    -- friendship evolutions (Espeon, Umbreon) need outdoors / indoors instead
+    -- (vanilla FRLG has no clock: they never happen)
+    hatchAbilities = true,
+    timeEvolutions = "location",
   },
   addr = {
     -- RAM
@@ -84,5 +93,14 @@ return {
     typeEffectiveness = 0x08276CFC, -- gTypeEffectiveness: {attacker, defender, x10} triplets, 0xFE
                                     -- before the ones Foresight ignores, 0xFF at the end (110 pairs)
     mapNames          = 0x0847C90C, -- sMapNames, u32 ptr per map section (213; PALLET TOWN = 0x58)
+    levelUpLearnsets  = 0x08288C50, -- gLevelUpLearnsets, u32 ptr per species to u16 (level << 9 | move),
+                                    -- 0xFFFF at the end (5 refs; Bulbasaur 1 Tackle, 4 Growl, 7 Leech Seed)
+    eggMoves          = 0x0828A4C4, -- gEggMoves, u16: 20000 + species, its moves...; 0xFFFF at the end
+                                    -- (2 refs; 165 species, 1138 entries as in FRLG+'s egg_moves.h)
+    tmhmLearnsets     = 0x0827E6D0, -- gTMHMLearnsets, u32 ptr per species to a u8 list of machines,
+                                    -- 0xFF at the end (1 ref; Bulbasaur TM06 TM09 TM10...)
+    machineMoves      = 0x084F14F0, -- sTMHMMoves, u16 move per machine (2 refs; Focus Punch, Dragon
+                                    -- Claw, Water Pulse...; HMs Cut Fly Surf Strength Flash Rock Smash
+                                    -- Waterfall Dive)
   },
 }

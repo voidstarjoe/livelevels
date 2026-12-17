@@ -151,3 +151,36 @@ while i != -1:
             print(f"  gTrainerBattleOpponent_A candidate 0x{a:08X} ({n} times next to gTrainers, {c[a]} refs)")
         break
     i = d.find(enc("BROCK") + b"\xff", i + 1)
+
+
+# Moves learned (breeding): find Bulbasaur's lists by their first entries, then
+# the pointer tables (entries 0 and 1 both point to Bulbasaur's list).
+def find_all(b):
+    out, i = [], d.find(b)
+    while i >= 0:
+        out.append(i)
+        i = d.find(b, i + 1)
+    return out
+
+
+def u16s(*v):
+    return struct.pack("<%dH" % len(v), *v)
+
+
+# gLevelUpLearnsets: u16 (level << 9 | move): 1 Tackle, 4 Growl, 7 Leech Seed, 10 Vine Whip
+for off in find_all(u16s((1 << 9) | 33, (4 << 9) | 45, (7 << 9) | 73, (10 << 9) | 22)):
+    for p in find_all(struct.pack("<I", 0x08000000 + off)):
+        if refs(0x08000000 + p - 4):
+            print(f"gLevelUpLearnsets 0x{0x08000000 + p - 4:08X} ({refs(0x08000000 + p - 4)} refs)")
+# gEggMoves: 20000 + species, then its moves (Bulbasaur: Light Screen, Skull Bash, Safeguard, Charm)
+for off in find_all(u16s(20001, 113, 130, 219, 204)):
+    print(f"gEggMoves 0x{0x08000000 + off:08X} ({refs(0x08000000 + off)} refs)")
+# sTMHMMoves: Focus Punch, Dragon Claw, Water Pulse, Calm Mind, Roar
+for off in find_all(u16s(264, 337, 352, 347, 46)):
+    print(f"sTMHMMoves 0x{0x08000000 + off:08X} ({refs(0x08000000 + off)} refs)")
+# gTMHMLearnsets, FRLG+ format: u8 machine list per species, 0xFF at the end
+# (Bulbasaur TM06 TM09 TM10 TM11 TM17...); vanilla Gen 3 uses a 64-bit mask instead
+for off in find_all(bytes([5, 8, 9, 10, 16, 18, 20, 21, 26, 31, 35, 41, 42, 43, 44, 50, 53, 54, 55, 0xFF])):
+    for p in find_all(struct.pack("<I", 0x08000000 + off)):
+        if refs(0x08000000 + p - 4):
+            print(f"gTMHMLearnsets 0x{0x08000000 + p - 4:08X} ({refs(0x08000000 + p - 4)} refs; list format)")

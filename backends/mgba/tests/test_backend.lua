@@ -115,7 +115,24 @@ do
   assert(dm.exp.total == pm.exp.total + steps, "EXP as when taken back")
   assert(dm.level > pm.level and dm.exp.total >= dm.exp.levelStart and dm.exp.total < dm.exp.nextLevel, "the level reached")
   assert(dm.stats == nil and dm.hp == nil, "no stats (like the PC)")
-  print("OK: Day Care")
+  assert(s2.eggSteps == 0, "the eggs' step counter")
+
+  -- Four Island: two Pokemon (the party's first two) and an egg waiting; the step counter
+  local function boxMon(i)
+    local b = {}
+    for k = 0, 79 do b[#b + 1] = string.char(emu:read8(p.addr.playerParty + i * 100 + k)) end
+    return table.concat(b) .. string.rep("\0", 56)
+  end
+  local fi = boxMon(0) .. string.pack("<I4", 300) .. boxMon(1) .. string.pack("<I4", 300)
+    .. string.pack("<I4I1", 0x12345678, 200)
+  table.insert(regions, 1, { sb1 + p.daycare.fourIsland, fi })
+  local s3 = D.decode(json.encode(dto.build({ backend = backend, gameCode = "AGB-BPRE", state = "ok" })))
+  table.remove(regions, 1)
+  local four = s3.daycare[1]
+  assert(#s3.daycare == 1 and four.place == "fourIsland" and #four.mons == 2, "Four Island's Day Care: two Pokemon")
+  assert(four.eggReady == true and four.eggPid == 0x12345678, "the waiting egg's personality")
+  assert(s3.eggSteps == 200, "the eggs' step counter")
+  print("OK: Day Care (Route 5, Four Island with an egg waiting)")
 end
 
 do
@@ -169,6 +186,18 @@ do
   for id, sp in pairs(cat.species) do n = n + 1; sameShape(wantSp, sp, ".species." .. id, {}) end
   for id, ab in pairs(cat.abilities) do sameShape(wantAb, ab, ".abilities." .. id, {}) end
   assert(n >= 386, "the whole catalog, got " .. n .. " species")
+  -- breeding data (FRLG+'s source: level_up_learnsets.h, egg_moves.h, tmhm_learnsets.h)
+  local bulba = cat.species["1"]
+  assert(bulba.learnset[1][1] == 1 and bulba.learnset[1][2] == 33 and bulba.learnset[2][1] == 4
+    and bulba.learnset[2][2] == 45 and #bulba.learnset == 11, "Bulbasaur's level-up moves: Tackle at 1, Growl at 4...")
+  assert(#bulba.eggMoves == 8 and bulba.eggMoves[1] == 113 and bulba.eggMoves[8] == 174, "Bulbasaur's egg moves: Light Screen ... Curse")
+  assert(bulba.machines[1] == 5 and bulba.machines[2] == 8, "Bulbasaur's machines: TM06, TM09...")
+  assert(#cat.machines == 58 and cat.machines[1] == 264 and cat.machines[51] == 15 and cat.machines[58] == 291,
+    "machine moves: TM01 Focus Punch, HM01 Cut, HM08 Dive")
+  assert(bulba.eggCycles == 20 and bulba.eggGroups[1] == 1 and bulba.eggGroups[2] == 7, "egg cycles, egg groups")
+  local eggSpecies = 0
+  for _, sp in pairs(cat.species) do if #sp.eggMoves > 0 then eggSpecies = eggSpecies + 1 end end
+  assert(eggSpecies == 165, "egg moves for 165 species, got " .. eggSpecies)
   assert(#cat.types == 18 and cat.types[10] == "???", "type names")
   assert(cat.species[tostring(p1.speciesId)] and cat.species["1"].name == "BULBASAUR", "species entries")
   for _, e in ipairs(cat.species[tostring(p1.speciesId)].evolutions) do

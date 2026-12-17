@@ -111,6 +111,7 @@ more (e.g. a pairing token) can be added later. Example QR:
 | `battle` | Battle or null | null when not in battle |
 | `save` | object or null | the save being played: `id`, `playerName`, `playerFemale` (bool: the player's character is a girl; the game writes the name in red), `trainerId` (the ID number the game shows, for display only). null before a game is started. `id` is opaque to the GUI: chosen by the backend, unique within `game.family` (FRLG+: the player's trainer ID, 8 hex digits: TID + SID; games with 16-bit IDs and no SID would add the player's name). `game.family` + `save.id` identify a game for the GUI (its kept data: boxes, last snapshot) |
 | `daycare` | Daycare[] or null | the Day Cares holding Pokémon (see [Day Care](#day-care)); empty when nobody is there, null if not readable or the game has none |
+| `eggSteps` | int or null | the eggs' step counter (0–255, shared by every egg): each egg in the party loses one egg cycle (its `friendship`) when it reaches 255 (one step later it starts again from 0); an egg whose cycles are at 0 hatches at that moment. null if not readable |
 | `boxes` | object or null | PC boxes: `current` (0-based: the box last opened in the PC), `hashes` (one string per box, so its length is the number of boxes: 14 in Gen 3; a hash changes when the box's Pokémon or name change). null if the PC data is not readable yet |
 
 When `status.state` is not `"ok"`, the other state fields may be empty or missing.
@@ -132,6 +133,8 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | `rules.maxLevel` | 100 |
 | `rules.physicalSpecial` | `"by-type"` (Gen 1–3: the move's type decides) or `"by-move"` (Gen 4+) |
 | `rules.natureBoost` | `[110, 90]`: raised/lowered stat multiplier, in percent |
+| `rules.hatchAbilities` | bool: a party Pokémon with Flame Body or Magma Armor makes eggs lose 2 cycles at a time instead of 1 (FRLG+, Emerald; not vanilla FRLG/RS) |
+| `rules.timeEvolutions` | what the game's "day"/"night" friendship evolutions (Espeon, Umbreon) need: `"clock"` (the time of day), `"location"` (FRLG+: outdoors = day, indoors or caves = night), `"none"` (they never happen: vanilla FRLG has no clock), or null if unknown |
 | `settings.ivCalc` | FRLG+ Key System "IV Calculation": `"actual"`, `"perfect"`, `"zero"`, or null if unknown |
 | `settings.evCalc` | FRLG+ Key System "EV Calculation": `"actual"`, `"zero"`, or null if unknown |
 
@@ -155,6 +158,7 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | `sleepTurns` | int | sleep turns left (0 unless `"slp"`). Party Pokémon only |
 | `pokerus` | object | `strain` (0 = never infected), `daysLeft` (0 with strain > 0 = cured) |
 | `isEgg` | bool | |
+| `friendship` | int | 0–255; an egg: the egg cycles left before it hatches (the game keeps them in the same byte), see `eggSteps` |
 | `heldItemId` | int | 0 = none; the name is `catalog.items[id]` |
 | `moves` | array | the known moves in the game's order (empty slots left out): `{ "id", "pp", "ppMax" }`; `id` is a key into `catalog.moves`, `ppMax` counts the PP Ups used (base + 20% of the base each, up to 3) |
 | `origin` | object | `otName` (original trainer's name), `otFemale` (bool: the game writes the name in red), `metLocation` (key into `catalog.locations`), `metLevel` (0 = hatched from an egg), `game` (game of origin: 1 Sapphire, 2 Ruby, 3 Emerald, 4 FireRed, 5 LeafGreen, 15 Colosseum/XD), `ball` (the Poké Ball's item ID, a key into `catalog.items`) |
@@ -181,12 +185,13 @@ reset when a Pokémon leaves the field.
 ### Catalog
 
 `GET /catalog`: every species of the ROM (internal IDs 1–411 in Gen 3), the abilities they
-use, the item names, the moves, the type chart and the location names. `v` and `romId` as in the snapshot. Built once per ROM by the backend (~115 KB).
+use, the item names, the moves, the type chart and the location names. `v` and `romId` as in the snapshot. Built once per ROM by the backend.
 
 | Field | Meaning |
 |---|---|
-| `species[id]` | `name`, `baseStats` (stats), `types` (type IDs, 1 or 2), `growthRate` (0–5), `genderRatio` (0 = always male, 254 = always female, 255 = genderless; otherwise female when `pid & 0xFF` < ratio), `nationalDex` (National Pokédex number, null if none), `evYield` (stats, 0–3 each), `abilities` (2 ability IDs, 0 = none), `evolutions` (`{method, param, target}`; method numbers as in the game) |
+| `species[id]` | `name`, `baseStats` (stats), `types` (type IDs, 1 or 2), `growthRate` (0–5), `genderRatio` (0 = always male, 254 = always female, 255 = genderless; otherwise female when `pid & 0xFF` < ratio), `nationalDex` (National Pokédex number, null if none), `evYield` (stats, 0–3 each), `abilities` (2 ability IDs, 0 = none), `evolutions` (`{method, param, target}`; method numbers as in the game), `eggCycles` (cycles of 256 steps to hatch its egg), `eggGroups` (2 IDs, the same twice when it has one), `learnset` (`[level, move]` pairs in the game's order), `eggMoves` (move IDs), `machines` (indexes into `machines`: the TMs and HMs it can learn) |
 | `abilities[id]` | `name`, `description` |
+| `machines` | the move of each TM and HM, in order (index 0 = TM01; Gen 3: 50 TMs then 8 HMs) |
 | `types` | type names by ID (ID 9 is the unused `???` type in Gen 3) |
 | `items[id]` | item name (as in the game); unused IDs are left out |
 | `moves[id]` | `name`, `type` (type ID), `power` (0 = no damage; 1 = computed by the move, e.g. Hidden Power), `accuracy` (percent; 0 = never misses), `pp` (base PP) |
@@ -217,6 +222,7 @@ keeps two and makes eggs):
 | `place` | `"route5"`, `"fourIsland"` |
 | `mons` | Mon[] (`slot` 1–2), without `stats`, `hp`, `status`, **as they will be when taken back**: the game keeps a Pokémon as it was left and adds 1 EXP per step only then (up to the max level's EXP), so `exp` and `level` already include the steps. Plus `steps` (walked since it was left) and `levelLeft` (its level when left; the fee is 100 + 100 per level gained) |
 | `eggReady` | `"fourIsland"` only: an egg is waiting to be picked up |
+| `eggPid` | `"fourIsland"` only: the waiting egg's personality (null when there is none). The game decides it when the egg appears: nature, gender, ability slot and shininess are known before the pickup; species, IVs and moves are decided at the pickup |
 
 ## Example
 

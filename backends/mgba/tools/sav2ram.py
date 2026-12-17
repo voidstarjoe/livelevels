@@ -50,6 +50,10 @@ BATTLE_MOVES = 0x082788B0  # ROM gBattleMoves (12B each, 355)
 MOVE_NAMES = 0x0826ED40  # ROM gMoveNames (13B each, 355)
 TYPE_EFFECTIVENESS = 0x08276CFC  # ROM gTypeEffectiveness (3B triplets, 0xFF at the end)
 MAP_NAMES = 0x0847C90C  # ROM sMapNames (u32 ptr each, 213)
+LEVEL_UP_LEARNSETS = 0x08288C50  # ROM gLevelUpLearnsets (u32 ptr per species to u16 lists, 0xFFFF end)
+EGG_MOVES = 0x0828A4C4  # ROM gEggMoves (u16: 20000 + species, moves...; 0xFFFF end)
+TMHM_LEARNSETS = 0x0827E6D0  # ROM gTMHMLearnsets (FRLG+: u32 ptr per species to u8 lists, 0xFF end)
+MACHINE_MOVES = 0x084F14F0  # ROM sTMHMMoves (u16 per machine, 58)
 SAVE_BLOCK2_PTR = 0x03005010  # gSaveBlock2Ptr (FRLG+); trainer ID at +0x0A
 FAKE_STORAGE = 0x02029000
 FAKE_SAVE_BLOCK2 = 0x02038000  # arbitrary EWRAM spot; only the name and trainer ID are filled
@@ -150,6 +154,22 @@ def main():
         for sp in sorted(party_species | box_species | {EGG}):
             ptr = struct.unpack_from("<I", rom, MON_ICONS - 0x08000000 + 4 * sp)[0]
             regions.setdefault(ptr, rom[ptr - 0x08000000:ptr - 0x08000000 + 0x400])
+        # moves learned: level-up lists, egg moves, TM/HM lists (every species: the catalog has them all)
+        regions[LEVEL_UP_LEARNSETS] = rom[LEVEL_UP_LEARNSETS - 0x08000000:LEVEL_UP_LEARNSETS - 0x08000000 + 412 * 4]
+        regions[TMHM_LEARNSETS] = rom[TMHM_LEARNSETS - 0x08000000:TMHM_LEARNSETS - 0x08000000 + 412 * 4]
+        regions[MACHINE_MOVES] = rom[MACHINE_MOVES - 0x08000000:MACHINE_MOVES - 0x08000000 + 58 * 2]
+        for sp in range(412):
+            ptr = struct.unpack_from("<I", rom, LEVEL_UP_LEARNSETS - 0x08000000 + 4 * sp)[0] - 0x08000000
+            end = ptr
+            while struct.unpack_from("<H", rom, end)[0] != 0xFFFF:
+                end += 2
+            regions.setdefault(ptr + 0x08000000, rom[ptr:end + 2])
+            ptr = struct.unpack_from("<I", rom, TMHM_LEARNSETS - 0x08000000 + 4 * sp)[0] - 0x08000000
+            regions.setdefault(ptr + 0x08000000, rom[ptr:rom.index(b"\xff", ptr) + 1])
+        end = EGG_MOVES - 0x08000000
+        while struct.unpack_from("<H", rom, end)[0] != 0xFFFF:
+            end += 2
+        regions[EGG_MOVES] = rom[EGG_MOVES - 0x08000000:end + 2]
         for k in range(78):
             ptr = struct.unpack_from("<I", rom, ABILITY_DESCS - 0x08000000 + 4 * k)[0]
             regions.setdefault(ptr, rom[ptr - 0x08000000:ptr - 0x08000000 + 60])

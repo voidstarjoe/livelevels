@@ -25,7 +25,9 @@
       "natureBoost": [
         110,
         90
-      ]
+      ],
+      "hatchAbilities": true,
+      "timeEvolutions": "location"
     },
     "settings": {
       "ivCalc": null,
@@ -83,6 +85,7 @@
         "daysLeft": 0
       },
       "isEgg": false,
+      "friendship": 70,
       "heldItemId": 0,
       "moves": [
         {
@@ -164,6 +167,7 @@
         "daysLeft": 0
       },
       "isEgg": false,
+      "friendship": 70,
       "heldItemId": 0,
       "moves": [
         {
@@ -244,6 +248,7 @@
             "daysLeft": 0
           },
           "isEgg": false,
+          "friendship": 70,
           "heldItemId": 0,
           "moves": [
             {
@@ -282,6 +287,7 @@
       ]
     }
   ],
+  "eggSteps": 112,
   "boxes": {
     "current": 0,
     "hashes": [

@@ -197,8 +197,17 @@ function showScreen(name) {
   // a message in place of the screen (nothing to show, an empty party…): it depends on the screen
   if (i18n && (!lastSnap || !isCompatible(lastSnap) || lastSnap.status?.state !== "ok" || !lastSnap.party?.length)) render();
 }
-// the top bar's title: the screen shown
-function showTitle() { if (i18n) $("view-title").textContent = i18n.t("view." + screen); }
+// the top bar's title: the screen shown; on the Party screen in battle, whose
+// row you look at (the opponent's: a trainer's or a wild Pokemon)
+function titleKey() {
+  if (screen !== "party" || !lastSnap?.battle || currentRow() !== "foe") return "view." + screen;
+  return lastSnap.battle.kind === "trainer" ? "view.opponent" : "view.wild";
+}
+function showTitle() {
+  if (!i18n) return;
+  const text = i18n.t(titleKey());
+  if ($("view-title").textContent !== text) $("view-title").textContent = text;
+}
 function onNav(name) {
   showScreen(name === "main" ? mainTarget() : name === "box" ? lastPage : name);
 }
@@ -464,6 +473,7 @@ function goToRow(which, smooth = true) {
 // rows start scrolling, the row being revealed is positioned (off screen).
 let rowsIdle = true, rowsIdleTimer = null;
 function onRowsScroll() {
+  showTitle(); // (the row you look at)
   if (rowsIdle) {
     const other = currentRow() === "own" ? "foe" : "own";
     const track = rowsView[other];

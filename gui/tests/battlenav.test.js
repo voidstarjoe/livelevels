@@ -111,6 +111,23 @@ test("a tile opens the full card on the Party screen", () => {
   assert.equal(shown(), "battle");
 });
 
+test("Party screen title in a battle: the row you look at (a trainer's: Opponent; a wild one: Wild Pokémon)", () => {
+  const title = () => dom["view-title"].textContent;
+  const scrollTo = (top) => { rows().scrollTop = top; rows().listeners.scroll[0](); };
+  tile(1, 0).listeners.click[0](); // your row
+  scrollTo(OWN);
+  assert.equal(title(), "Your Party");
+  scrollTo(FOE);
+  assert.equal(title(), "Opponent");
+  send({ battle: { ...battle(1, 2), kind: "wild" } });
+  assert.equal(title(), "Wild Pokémon");
+  scrollTo(OWN);
+  assert.equal(title(), "Your Party");
+  click("main");
+  assert.equal(title(), "Battle");
+  send({ battle: battle(1, 2) }); // (back to the trainer battle for the next tests)
+});
+
 test("the opponent switches: the Party rows don't follow", () => {
   rows().scrollTop = FOE;
   tracks()[1].scrollLeft = 100;

@@ -128,7 +128,10 @@ main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)
      the Analysis text scrolls inside the card) */
   #screen-party.battle { display: flex; flex-direction: column; }
   #screen-party.battle > .rows {
-    flex: 1 1 0; min-height: 0; margin: 0 -0.5rem; display: grid; grid-auto-rows: 100%;
+    /* up to the top bar and the nav (main's padding: 0.5rem on top; 4.5rem at the
+       bottom = the nav, 3.6rem + its border, and a gap), so the triangle can sit
+       in the middle between a card and the bar */
+    flex: 1 1 0; min-height: 0; margin: -0.5rem -0.5rem calc(-0.9rem + 1px); display: grid; grid-auto-rows: 100%;
     overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior-y: contain; scrollbar-width: none;
   }
   .rows::-webkit-scrollbar { display: none; }
@@ -142,8 +145,8 @@ main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)
      of battle and yours (bottom row) end as low; the other side leaves room
      for the arrow */
   .slide { padding: 0 0.5rem; }
-  .row.foe .slide { padding-bottom: 2rem; }
-  .row.own .slide { padding-top: 2rem; padding-bottom: 2px; } /* (its bottom edge not on the row's edge: high-density screens cut it there) */
+  .row.foe .slide { padding-top: 0.5rem; padding-bottom: var(--hint-room); }
+  .row.own .slide { padding-top: var(--hint-room); padding-bottom: calc(0.9rem + 1px); } /* (as before: main's gap above the nav, 2px more) */ /* (its bottom edge not on the row's edge: high-density screens cut it there) */
   .slide > .card { min-height: 0; }
 
   /* out of battle the party carousel fills the room between the bars too */
@@ -233,23 +236,20 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* battle: a slide wraps each card (a subgrid too, so the sections still line
    up). The opponent's row is above yours (as in the game): under its cards a
-   discreet arrow bounces down, above yours one bounces up (tap: go there) */
+   small triangle points down, above yours one points up (tap: go there) */
 .slide { position: relative; display: grid; grid-row: span 5; grid-template-rows: subgrid; min-width: 0; }
 .row-hint {
   position: absolute; left: 50%; transform: translateX(-50%); display: grid; place-items: center;
-  width: 3rem; height: 1.5rem; padding: 0; border: 0; background: none; color: var(--muted); opacity: 0.6;
-  cursor: pointer; animation: hint-down 1.6s ease-in-out infinite;
+  width: 3rem; height: var(--hint-room); padding: 0; border: 0; min-height: 0; background: none; color: var(--muted); opacity: 0.6;
+  cursor: pointer;
 }
-/* a chevron drawn with two borders of a rotated square */
-.chev-line { width: 0.55rem; height: 0.55rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
-.row-hint.down { top: calc(100% - 2rem); }
-.row-hint.down .chev-line { rotate: 45deg; translate: 0 -0.15rem; }
-.row-hint.up { bottom: calc(100% - 2rem); animation-name: hint-up; }
-.row-hint.up .chev-line { rotate: -135deg; translate: 0 0.15rem; }
-/* a smooth back-and-forth towards the other row */
-@keyframes hint-down { 0%, 100% { translate: 0 0.1rem; } 50% { translate: 0 0.6rem; } }
-@keyframes hint-up { 0%, 100% { translate: 0 -0.1rem; } 50% { translate: 0 -0.6rem; } }
-@media (prefers-reduced-motion: reduce) { .row-hint { animation: none; } }
+/* a small filled triangle, a little room above and under it */
+:root { --hint-room: 1.15rem; } /* the triangle in the middle: as far from the card as from the bar */
+.tri { width: 0.75rem; height: 0.45rem; background: currentColor; }
+.row-hint.down { top: calc(100% - var(--hint-room)); }
+.row-hint.down .tri { clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.row-hint.up { bottom: calc(100% - var(--hint-room)); }
+.row-hint.up .tri { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .card > * { align-self: start; } /* a section taller in the next card leaves space below, not inside */
 /* The card's back (moves, origin): it takes the room of the sections under the
    header (contain: size: it never makes the card taller; a long back scrolls).

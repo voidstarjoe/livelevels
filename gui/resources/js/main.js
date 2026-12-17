@@ -299,14 +299,14 @@ function battleRows(ownSlides, foeSlides, ownSlots, foeSlots) {
   rowsView.foe.replaceChildren(...foeSlides);
 }
 // The opponent's row is above yours (as in the game): under every card of the
-// opponent's row a discreet arrow bounces down (your row is below), above
-// every card of your row one bounces up; tapping it goes to the other row's
+// opponent's row a small triangle points down (your row is below), above
+// every card of your row one points up; tapping it goes to the other row's
 // Pokemon on the field. row: the row the card is in ("own" | "foe").
 function slide(card, onField, row) {
   const s = el("div", { class: "slide" + (onField ? " active" : "") }, card);
   const own = row === "own";
   const b = el("button", { type: "button", class: "row-hint " + (own ? "up" : "down"),
-    "aria-label": i18n.t(own ? "nav.toOpponent" : "nav.toYours") }, el("span", { class: "chev-line" }));
+    "aria-label": i18n.t(own ? "nav.toOpponent" : "nav.toYours") }, el("span", { class: "tri" }));
   b.addEventListener("click", () => goToRow(own ? "foe" : "own"));
   s.append(b);
   return s;

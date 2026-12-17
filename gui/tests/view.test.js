@@ -350,8 +350,12 @@ test("header: National Dex number under the icon (status under it), gender right
   const card = (m) => monCard(m, "#1", { snap, t, own: true, icons: () => null });
   const mon = { ...snap.party[0], status: "par" };
   const col = card(mon).findAll((e) => e.className === "icon-col")[0];
-  assert.deepEqual(col.children.map((e) => e.className.split(" ")[0]), ["icon", "dex", "status"]);
+  assert.deepEqual(col.children.map((e) => e.className.split(" ")[0]), ["icon", "dex", "head-status"]);
+  assert.equal(col.children[2].children[0].className, "status status-par");
   assert.equal(col.children[1].textContent, "#016", "Pidgey, as in the game");
+  // healthy: the badge's room is still there (no jump when a status appears)
+  const healthy = card({ ...mon, status: null }).findAll((e) => e.className === "head-status")[0];
+  assert.equal(healthy.children.length, 0);
   const name = (m) => card(m).findAll((e) => e.className === "name")[0];
   // Pidgey's ratio is 127: low byte < 127 = female
   const female = name({ ...mon, pid: 0x12345600 }).children[1];

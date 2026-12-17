@@ -51,6 +51,8 @@
     async go() {
       const snap = await (await realFetch("/snap.json")).json();
       if (q.has("nobattle")) snap.battle = null;
+      // status=<psn|par|slp|brn|frz>: every party Pokemon (and yours on the field) has it
+      if (q.has("status")) for (const m of [...snap.party, ...(snap.battle?.active ?? []).filter((a) => a.side === "player")]) m.status = q.get("status");
       // daycare: the party's first two Pokemon left at the Day Cares (Route 5, Four Island)
       if (q.has("daycare")) snap.daycare = [0, 1].map((i) => ({ place: i ? "fourIsland" : "route5",
         mons: [{ ...snap.party[i], stats: undefined, hp: undefined, status: undefined, slot: 1, steps: i ? 208 : 23456, levelLeft: snap.party[i].level - 1 }] }));

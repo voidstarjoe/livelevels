@@ -188,8 +188,9 @@ function cardHeader(mon, ctx) {
     el("div", { class: "icon-col" },
       monIcon(url, markOf(mon, ctx.icons)),
       !mon.isEgg && sp?.nationalDex ? el("span", { class: "dex" }, "#" + String(sp.nationalDex).padStart(3, "0")) : null,
-      // on the field the battle copy is the truth (null there = healthy)
-      mon.isEgg ? null : statusBadge(ctx.battle ? ctx.battle.status : mon.status, hp)),
+      // on the field the battle copy is the truth (null there = healthy); its room is
+      // always kept, so a status appearing doesn't push the card's content down
+      mon.isEgg ? null : el("span", { class: "head-status" }, statusBadge(ctx.battle ? ctx.battle.status : mon.status, hp))),
     el("div", { class: "names" },
       el("div", { class: "name" }, el("strong", {}, name),
         genderMark(mon.isEgg ? null : genderOf(mon.pid, sp?.genderRatio)),

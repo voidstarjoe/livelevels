@@ -1855,6 +1855,9 @@ function setupApp() {
     else if (screen === "games" && viewKey) { showScreen("party"); render(); }
     else if (screen === "daycare") showPage("box");
     else if (canGoBack) history.back();
+    // before leaving the app, the Party screen (from the PC, Settings, Battle…; not from the
+    // Games page when no game is viewed yet: nothing to show there): a second press leaves
+    else if (screen !== "party" && !(screen === "games" && !viewKey)) { showScreen("party"); render(); }
     else app.exitApp?.();
   });
 }

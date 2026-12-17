@@ -33,11 +33,12 @@ const source = () => sources.at(-1);
 // no history entries in the app (the WebView dropped the first tap after history.back())
 const historyCalls = [];
 globalThis.history = { state: null, pushState: () => historyCalls.push("push"), back: () => historyCalls.push("back") };
+let exits = 0;
 const appListeners = {}, awake = [];
 globalThis.Capacitor = {
   isNativePlatform: () => true,
   Plugins: {
-    App: { getLaunchUrl: async () => ({}), addListener: (ev, fn) => { appListeners[ev] = fn; } },
+    App: { getLaunchUrl: async () => ({}), addListener: (ev, fn) => { appListeners[ev] = fn; }, exitApp: () => { exits++; } },
     KeepAwake: { keepAwake: async () => { awake.push("on"); }, allowSleep: async () => { awake.push("off"); } },
   },
 };
@@ -235,6 +236,17 @@ test("the back button closes the sheet; no history entries in the app", () => {
   appListeners.backButton({ canGoBack: false });
   assert.equal(dom.sheet.hidden, true);
   assert.deepEqual(historyCalls, []);
+});
+
+test("the back button with nothing open: first the Party screen, then out of the app", () => {
+  const nav = (name) => dom.nav.children.find((b) => b.dataset.screen === name).listeners.click[0]();
+  nav("settings");
+  const before = exits;
+  appListeners.backButton({ canGoBack: false });
+  assert.equal(dom["screen-party"].hidden, false, "Settings → the Party screen");
+  assert.equal(exits, before, "still in the app");
+  appListeners.backButton({ canGoBack: false });
+  assert.equal(exits, before + 1, "from the Party screen: out");
 });
 
 test("own drags stop the browser's fling (Chrome dropped the next tap)", () => {

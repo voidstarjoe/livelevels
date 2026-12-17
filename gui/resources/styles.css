@@ -786,6 +786,7 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 }
 .overlay .carousel::-webkit-scrollbar { display: none; }
 .overlay .carousel > * { scroll-snap-align: center; scroll-snap-stop: always; }
+.overlay .carousel > .slot-ph { grid-row: 1 / -1; } /* (an empty slot: a Pokemon of the list not drawn yet) */
 .overlay .card > .viz { align-self: stretch; container-type: size; }
 .overlay .carousel.radar-off { grid-template-rows: auto minmax(0, auto) auto auto minmax(0, 1fr); }
 .overlay .viz .radar-wrap { flex: none; max-width: none; }

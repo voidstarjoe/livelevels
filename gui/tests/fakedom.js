@@ -35,6 +35,12 @@ export class FakeElement extends FakeNode {
     if (i < 0) this.children.push(node); else this.children.splice(i, 0, node);
     return node;
   }
+  replaceWith(node) {
+    const p = this.parentNode;
+    if (!p) return;
+    p.children = p.children.map((c) => (c === this ? node : c));
+    node.parentNode = p; this.parentNode = null;
+  }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((c) => c !== this); this.parentNode = null; }
   addEventListener(ev, fn) { (this.listeners[ev] ??= []).push(fn); }
   get textContent() { return this.children.map((c) => c.textContent).join(""); }

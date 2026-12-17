@@ -506,15 +506,17 @@ function watchRadarRoom() {
 }
 
 // --- battle navigation ----------------------------------------------------
-// Rows: "own" (top) and "foe" (below); in each, slide i is at i * width.
-const slideIndex = (track) => (track?.clientWidth ? Math.round(track.scrollLeft / track.clientWidth) : 0);
+// Rows: "own" (top) and "foe" (below); in each, slide i is at i * (width + gap)
+// (the gap counts: the PC card's track has a slot per Pokemon of the list).
+const slideStride = (track) => track.clientWidth + (parseFloat(globalThis.getComputedStyle?.(track)?.columnGap) || 0);
+const slideIndex = (track) => (track?.clientWidth ? Math.round(track.scrollLeft / slideStride(track)) : 0);
 const onFieldIndexes = (track) => [...(track?.children ?? [])]
   .flatMap((s, i) => (s.className.split(" ").includes("active") ? [i] : []));
 function nearestOf(list, i) {
   return list.length ? list.reduce((best, x) => (Math.abs(x - i) < Math.abs(best - i) ? x : best)) : -1;
 }
 function showSlide(track, i, smooth) {
-  if (track && i >= 0) track.scrollTo?.({ left: i * track.clientWidth, behavior: smooth ? "smooth" : "auto" });
+  if (track && i >= 0) track.scrollTo?.({ left: i * (track.clientWidth ? slideStride(track) : 0), behavior: smooth ? "smooth" : "auto" });
 }
 function currentRow() {
   const r = $("rows");
@@ -934,40 +936,53 @@ function setupBoxTools() {
 }
 
 // --- the card overlay (Box screen) ------------------------------------------
-// Three slides at most (previous, current, next Pokemon of the filtered list);
-// after a swipe settles, the window moves and the current card is the middle one.
-let overlayTimer = null;
-function renderOverlay() {
-  const { t } = i18n, list = cardList(), snap = cardKind === "daycare" ? lastSnap : boxView.snap;
-  if (!list.length || !snap) { closeBoxCard(false); return; }
-  boxView.index = Math.max(0, Math.min(boxView.index, list.length - 1));
-  const i = boxView.index;
+// One slot per Pokemon of the filtered list, only the current one and the two
+// on each side hold a card (the others are empty placeholders). When a swipe
+// passes half a card only the new far one is drawn and the one left behind
+// emptied: the cards
+// already there are left alone and nothing scrolls, so the phone does not
+// lay out and repaint the whole track at each swipe (it did: ~100 ms).
+const OVERLAY_REACH = 2; // cards drawn on each side of the one shown (one more than a swipe reveals: time to paint it)
+function overlayCard(e) {
+  const { t } = i18n, snap = cardKind === "daycare" ? lastSnap : boxView.snap;
   const iconOf = (id) => (snap.game?.romId ? icons.get(snap.game.romId, id) : null);
+  // a Day Care's Pokemon: the steps and the fee (100 + 100 per level gained) under its EXP bar
+  const dc = cardKind !== "daycare" ? null : { steps: e.mon.steps ?? 0,
+    cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
+  const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc,
+    radarHidden: radarHidden.overlay, analysisGroup: "pc", analysisOpen: analysisOpen.pc,
+    onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipShown("pc", flipped.pc), onFlip: () => toggleFlip("pc") });
   // each card carries its own swipe-down hint (it moves with the card)
-  const card = (e) => {
-    // a Day Care's Pokemon: the steps and the fee (100 + 100 per level gained) under its EXP bar
-    const dc = cardKind !== "daycare" ? null : { steps: e.mon.steps ?? 0,
-      cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
-    const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc,
-      radarHidden: radarHidden.overlay, analysisGroup: "pc", analysisOpen: analysisOpen.pc,
-      onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipShown("pc", flipped.pc), onFlip: () => toggleFlip("pc") });
-    c.append(el("span", { class: "card-handle", "aria-hidden": "true" }));
-    return c;
-  };
-  const slots = [i - 1, i, i + 1].filter((k) => k >= 0 && k < list.length);
-  const track = $("overlay-track");
-  track.replaceChildren(...slots.map((k) => card(list[k])));
-  showSlide(track, slots.indexOf(i), false);
+  c.append(el("span", { class: "card-handle", "aria-hidden": "true" }));
+  return c;
+}
+const overlaySlot = () => el("div", { class: "slot-ph", "aria-hidden": "true" });
+// Fills the slots around boxView.index (all of them anew when `fresh`), empties the rest.
+function fillOverlay(fresh) {
+  const list = cardList(), track = $("overlay-track"), i = boxView.index;
+  const slots = [...track.children];
+  slots.forEach((s, k) => {
+    const near = Math.abs(k - i) <= OVERLAY_REACH, card = !(s.className ?? "").includes("slot-ph");
+    if (near && (fresh || !card)) s.replaceWith(overlayCard(list[k]));
+    else if (!near && card) s.replaceWith(overlaySlot());
+  });
   watchRadarRoom();
   resumeTurns();
 }
+function renderOverlay() {
+  const list = cardList(), snap = cardKind === "daycare" ? lastSnap : boxView.snap;
+  if (!list.length || !snap) { closeBoxCard(false); return; }
+  boxView.index = Math.max(0, Math.min(boxView.index, list.length - 1));
+  const track = $("overlay-track");
+  if (track.children.length !== list.length) track.replaceChildren(...list.map(overlaySlot));
+  fillOverlay(true);
+  showSlide(track, boxView.index, false);
+}
 function onOverlayScroll() {
-  clearTimeout(overlayTimer);
-  overlayTimer = setTimeout(() => {
-    const track = $("overlay-track"), at = slideIndex(track);
-    const center = boxView.index > 0 ? 1 : 0; // where the current card sits in the window
-    if (at !== center) { boxView.index += at - center; renderOverlay(); }
-  }, 120);
+  // at once, not when the swipe settles: quick swipes one after another never
+  // let it settle, and the next card has to be there before it shows
+  const at = slideIndex($("overlay-track"));
+  if (at !== boxView.index && at >= 0 && at < cardList().length) { boxView.index = at; fillOverlay(false); }
 }
 // The overlay covers the screen under the top bar and the nav bar (they stay
 // on top of it): its top padding follows the top bar's height, the rest is CSS.
@@ -1687,7 +1702,7 @@ async function main() {
     if (e.key === "Escape") closeBoxCard();
     else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       const k = boxView.index + (e.key === "ArrowRight" ? 1 : -1);
-      if (k >= 0 && k < cardList().length) { boxView.index = k; renderOverlay(); }
+      if (k >= 0 && k < cardList().length) { boxView.index = k; fillOverlay(false); showSlide($("overlay-track"), k, true); }
     }
   });
   showScreen("party");

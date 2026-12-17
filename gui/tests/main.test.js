@@ -552,6 +552,32 @@ test("Day Care: a list per Day Care with Pokemon, steps short in the row; the ca
   click("main");
 });
 
+test("PC/Day Care card: a slot per Pokemon, cards only around the one shown; a swipe draws the new far one alone", async () => {
+  const left = snap.party[0];
+  const mons = [0, 1, 2, 3, 4, 5, 6].map((k) => ({ ...left, pid: left.pid + k, stats: undefined, hp: undefined, status: undefined, slot: 1, steps: k, levelLeft: left.level }));
+  source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 301, battle: null, daycare: [{ place: "route5", mons }] }) });
+  await new Promise((r) => setTimeout(r, 0));
+  click("box");
+  dom["page-dots"].children.find((b) => b.dataset.page === "daycare").listeners.click[0]();
+  dom.daycare.children[0].children.filter((c) => c.className === "box-row")[0].listeners.click[0]();
+  const track = dom["overlay-track"];
+  const kinds = () => track.children.map((c) => (c.className.includes("slot-ph") ? "-" : "card")).join(" ");
+  assert.equal(kinds(), "card card card - - - -", "the first one and the next two");
+  const second = track.children[1];
+  const settle = (k) => { track.scrollLeft = 100 * k; track.listeners.scroll[0](); };
+  settle(0.4);
+  assert.equal(kinds(), "card card card - - - -", "less than half a card: nothing yet");
+  settle(0.6);
+  assert.equal(kinds(), "card card card card - - -", "past half: at once, even mid-swipe");
+  assert.equal(track.children[1], second, "the card already drawn is kept");
+  assert.equal(track.scrollLeft, 60, "nothing scrolls");
+  settle(4); // (a fling past two)
+  assert.equal(kinds(), "- - card card card card card");
+  closeOverlayNow();
+  click("main");
+});
+const closeOverlayNow = () => { dom.overlay.hidden = true; dom["overlay-track"].replaceChildren(); };
+
 test("backend gone: retrying state", () => {
   source.readyState = 0;
   source.onerror();

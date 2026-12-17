@@ -143,6 +143,7 @@
   "item.label": "Item:",
   "nav.battle": "Battle",
   "battle.yield": "EV yield",
+  "battle.evs": "EVs",
   "conn.offline": "offline",
   "box.search": "Search species…",
   "box.sortLabel": "Sort",

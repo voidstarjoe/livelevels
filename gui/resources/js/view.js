@@ -438,6 +438,20 @@ export function monCard(mon, label, ctx) {
   return el("article", { class: "card" + typeClass + fainted + noRadar + flipped, "data-flip": ctx.onFlip ? ctx.flipGroup ?? null : null }, cardHeader(mon, ctx), viz, table, facts, analysis, back);
 }
 
+// Battle screen, your Pokemon: its EVs under the stage chart, as a one-row table (stat names
+// over the values, 0 muted) with "EVs" centered under it
+function evStrip(mon, t) {
+  if (!mon.evs) return null;
+  return el("div", { class: "ev-strip" },
+    el("table", {}, el("tr", {}, STAT_KEYS.map((k) => el("th", {}, STAT_LABELS[k]))),
+      el("tr", {}, STAT_KEYS.map((k) => el("td", { class: mon.evs[k] > 0 ? null : "muted" }, String(mon.evs[k] ?? 0))))),
+    el("div", { class: "ev-caption muted" }, t("battle.evs")));
+}
+const withEvs = (stages, mon, ctx) => {
+  if (stages && ctx.own) { const evs = evStrip(mon, ctx.t); if (evs) stages.append(evs); }
+  return stages;
+};
+
 // Battle screen, singles: a stripped-down card (same header, styles and
 // sizes as monCard): header (with HP/EXP bars and the WILD/Trainer line),
 // compact IV radar (not for a trainer's Pokemon) with the stage chart at its
@@ -454,7 +468,7 @@ export function battleCard(mon, ctx, onOpen) {
     ivRadar(mon.ivs, { ivMax: snap.game?.rules?.ivMax ?? 31, verdict, compact: true, unknown: foeOfTrainer }));
   const fallback = verdict ? el("div", { class: "iv-fallback" }, el("span", { class: "muted" }, "IV"),
     el("span", { class: tierClass(verdict) }, verdict)) : null;
-  const stages = ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
+  const stages = withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null, mon, ctx);
   const viz = el("div", { class: "viz" + (stages ? " battle" : "") }, radar, fallback, stages);
   // the back (ctx.onFlip: the Battle screen's own state): the moves only, behind the charts
   const flip = !!ctx.onFlip;
@@ -495,7 +509,7 @@ export function battleTile(mon, ctx, onOpen) {
   const hp = ctx.battle?.hp ?? mon.hp ?? null;
   const firstType = sp ? catalog.types[sp.types[0]] : null;
   const flip = !!ctx.onFlip;
-  const stages = ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
+  const stages = withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null, mon, ctx);
   const exp = hp && ctx.own && mon.exp ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null;
   // the stage chart (your own: with the EXP bar above it) and, behind them, the moves (the
   // tile's back): one area that turns; the header (name, level, HP) stays

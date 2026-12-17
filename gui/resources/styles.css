@@ -533,6 +533,12 @@ table.moves.compact .type { min-width: 0; }
   margin-bottom: 1.6rem; }
 /* battle card: compact radar + stage chart always side by side */
 .viz.battle { flex-wrap: nowrap; gap: 0.5rem; }
+/* Battle screen, your Pokemon: the EVs under the stage chart (a one-row table, "EVs" under it) */
+.ev-strip { margin-top: 0.7rem; }
+.ev-strip table { width: 100%; table-layout: fixed; }
+.ev-strip th, .ev-strip td { padding: 0.05rem 0; border: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.ev-strip th { font-size: 0.9em; border-bottom: 1px solid var(--border); }
+.ev-caption { text-align: center; font-size: 0.85em; margin-top: 0.15rem; }
 /* the text shrinks with the space, down to a lower bound: the radar's text
    scales with the chart (min width = min text size), the stage chart's with
    the block's width (container units) */

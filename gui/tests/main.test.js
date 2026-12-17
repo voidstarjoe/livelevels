@@ -406,7 +406,7 @@ test("Settings: animations best (default) / normal apply and are saved at once",
   assert.equal(JSON.parse(store["ivev.settings"]).animations, "best");
 });
 
-test("party drawer: the tab opens a bar of the party's icons with their level, under your name; a tap scrolls the cards there and keeps it open", () => {
+test("party drawer: the tab opens a bar of the party's icons with their level, under your name; a tap scrolls the cards there and closes it", () => {
   const drawer = dom.party.children[1], track = dom.party.children[0];
   const [slideEl] = drawer.children, [closeTab, bar, tab] = slideEl.children;
   const [title, panel] = bar.children; // (panel: the list of Pokemon)
@@ -425,7 +425,8 @@ test("party drawer: the tab opens a bar of the party's icons with their level, u
   assert.equal(panel.children[0].className, "drawer-mon");
   track.listeners.scroll[0](); // still on its way (the fake viewport jumped already: done)
   assert.equal(panel.children[1].className, "drawer-mon current");
-  assert.equal(drawer.className, "drawer open", "still open");
+  assert.equal(drawer.className, "drawer", "a pick closes it");
+  tab.listeners.click[0]();
   // a tap elsewhere closes it (the page's pointerdown listener)
   drawer.contains = (x) => x === panel; // the fake DOM has no contains()
   pageListeners.pointerdown[0]({ target: panel });

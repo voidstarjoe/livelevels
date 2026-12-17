@@ -936,6 +936,15 @@ html.anim-normal .collapsible.open .sec-inner { opacity: 1; transition: opacity 
 .drawer.open .tab-open { visibility: hidden; transition: visibility 0s linear 0.18s; }
 .drawer-title { font-size: 0.85rem; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drawer-list { display: flex; justify-content: space-around; gap: 0.2rem; }
+/* while a bar is open the cards it lists step back a little ("best" animations: slightly blurred and
+   dimmed (the Party screen: the carousel under it; the Battle screen: that half's cards) */
+:is(#party, .rows > .row) > .carousel, .bhalf > :not(.drawer) { transition: filter 0.18s ease-out; }
+:is(#party, .rows > .row):has(> .drawer.open) > .carousel, .bhalf:has(> .drawer.open) > :not(.drawer) {
+  filter: blur(1.1px) brightness(0.7); }
+/* normal (lighter) animations: dimmed only (a blur costs more to draw) */
+html.anim-normal :is(#party, .rows > .row):has(> .drawer.open) > .carousel, html.anim-normal .bhalf:has(> .drawer.open) > :not(.drawer) {
+  filter: brightness(0.7); }
+@media (prefers-reduced-motion: reduce) { :is(#party, .rows > .row) > .carousel, .bhalf > :not(.drawer) { transition: none; } }
 /* the arrows: the opening tab's points inward, the closing tab's outward */
 .drawer-chev { width: 0.5rem; height: 0.5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
 .tab-open .drawer-chev { rotate: -45deg; translate: -0.1rem 0; }

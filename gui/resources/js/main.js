@@ -323,9 +323,9 @@ const rowTop = (which, rows) => (which === "foe" ? 0 : rows.scrollHeight);
 // Pokemon"), then the Pokemon on one row, the level under each icon (the
 // opponent's: its EV yield too). The one shown has a border, fainted ones are
 // grey, the ones on the field have a red dot. On the Party screen a tap on an
-// icon scrolls the cards to it (the border moves there at once) and the bar stays
-// open; on the Battle screen it opens that Pokemon's card. The bar closes with the
-// tab, a tap anywhere else or the app's back button. The side (left/right) is a
+// icon scrolls the cards to it (the border moves there at once); on the Battle
+// screen it opens that Pokemon's card; either way the bar closes. It closes with the
+// tab, a pick, a tap anywhere else or the app's back button. The side (left/right) is a
 // setting (html.drawer-right). Drawers are kept by key across re-renders (the
 // Battle screen's halves are drawn anew: the drawer moves into the new one).
 const drawers = new Map(); // key -> drawer
@@ -384,8 +384,8 @@ function fillDrawer(key, host, track, { title, items, onPick = null }) {
     el("span", { class: "drawer-lvl" }, it.level != null ? `Lv.${it.level}` : ""),
     it.yields ? el("span", { class: "drawer-yield muted" }, it.yields.map((y) => el("span", {}, y))) : null);
     b.addEventListener("click", () => {
-      if (onPick) { setDrawer(d, false); onPick(i); return; }
-      // the drawer stays open
+      setDrawer(d, false); // a pick closes the bar
+      if (onPick) { onPick(i); return; }
       d.target = i === slideIndex(d.track) ? null : i;
       clearTimeout(d.targetTimer);
       d.targetTimer = setTimeout(() => { d.target = null; markCurrent(d); }, 1000);

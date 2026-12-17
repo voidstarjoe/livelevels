@@ -130,23 +130,23 @@ test("a battle snapshot draws the battle cards", () => {
     "the Pokemon on the field are marked");
   assert.ok(ownSlides.every((s) => s.children[1]?.className === "row-hint up"), "an arrow up on every own card");
   assert.ok(foeSlides.every((s) => s.children[1]?.className === "row-hint down"), "an arrow down under every opponent card");
-  // analysis: the wild opponent's is open, yours closed; separate states
+  // analysis: yours open, the opponent's closed (by default); separate states
   const an = (slides) => slides[0].findAll((e) => (e.className ?? "").startsWith("analysis"))[0];
-  assert.equal(an(foeSlides).className, "analysis open");
+  assert.equal(an(foeSlides).className, "analysis");
   assert.equal(an(foeSlides).attrs["data-group"], "wild");
-  assert.equal(an(ownSlides).className, "analysis");
+  assert.equal(an(ownSlides).className, "analysis open");
   assert.equal(an(ownSlides).attrs["data-group"], "own");
-  // closing the wild one's doesn't touch yours (and vice versa)
+  // opening the opponent's doesn't touch yours (and vice versa)
   an(foeSlides).children[0].listeners.click[0]();
   source.handlers.snapshot({ data: JSON.stringify({ ...battle, seq: 45 }) });
   const rowsNow = dom.rows.children;
-  assert.equal(an(rowsNow[0].children[0].children).className, "analysis", "wild: closed now");
-  assert.equal(an(rowsNow[1].children[0].children).className, "analysis", "yours: still closed");
+  assert.equal(an(rowsNow[0].children[0].children).className, "analysis open", "opponent: open now");
+  assert.equal(an(rowsNow[1].children[0].children).className, "analysis open", "yours: still open");
   an(rowsNow[1].children[0].children).children[0].listeners.click[0]();
   source.handlers.snapshot({ data: JSON.stringify({ ...battle, seq: 46 }) });
-  assert.equal(an(dom.rows.children[1].children[0].children).className, "analysis open", "yours: open");
-  assert.equal(an(dom.rows.children[0].children[0].children).className, "analysis", "wild: still closed");
-  an(dom.rows.children[1].children[0].children).children[0].listeners.click[0](); // back to closed
+  assert.equal(an(dom.rows.children[1].children[0].children).className, "analysis", "yours: closed");
+  assert.equal(an(dom.rows.children[0].children[0].children).className, "analysis open", "opponent: still open");
+  an(dom.rows.children[1].children[0].children).children[0].listeners.click[0](); // back to open
   assert.deepEqual(foeSlides.map((s) => s.className), ["slide active"]);
   assert.ok(foeSlides[0].findAll((e) => e.className.startsWith("stage-row")).length > 0, "foe stage chart");
   // a fainted opponent is greyed out

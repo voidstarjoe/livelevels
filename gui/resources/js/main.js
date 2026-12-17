@@ -34,7 +34,7 @@ let screen = "party";
 // start of every battle). Opening/closing one card does it on every card of
 // its group (also the ones swiped to later). Toggled in place so the CSS
 // animation runs.
-const analysisOpen = { own: false, wild: true, pc: true }; // pc: the Box screen's cards
+const analysisOpen = { own: true, wild: false, pc: true }; // open by default but the opponent's (wild); pc: PC and Day Care cards
 function toggleAnalysis(group) {
   analysisOpen[group] = !analysisOpen[group];
   for (const a of document.querySelectorAll(`.analysis[data-group="${group}"]`)) {
@@ -373,32 +373,66 @@ function closeDrawersOutside(e) {
 }
 
 // --- radar room ---------------------------------------------------------------
-// In the fitted carousels (out of battle, battle rows) the charts row shrinks
-// with the room; below RADAR_MIN_PX the radar is hidden and the IV row shows
-// the tiers. One decision per track (the cards in it share the row heights),
-// kept across re-renders so new cards don't flash the radar.
+// In the fitted carousels (out of battle, battle rows, the PC/Day Care card) the
+// charts row shrinks with the room; below RADAR_MIN_PX the radar is hidden and
+// the IV row shows the tiers. The track then gets .radar-off: the charts row
+// closes up and the sections under it move up (no empty hole). The room is then
+// that row plus what is left free at the bottom, so the radar comes back when the
+// space does (e.g. the Analysis closed). One decision per track (the cards in it
+// share the row heights), kept across re-renders so new cards don't flash the radar.
 const RADAR_MIN_PX = 170;
 const radarHidden = { party: false, own: false, foe: false, battle: false, overlay: false };
 const trackKey = (track) => (track === carousels.party?.track ? "party" : track === rowsView.own ? "own"
   : track === rowsView.foe ? "foe" : track?.id === "battle" ? "battle" : track?.id === "overlay-track" ? "overlay" : null);
+const px = (v) => parseFloat(v) || 0;
+// the room the radar would have in a fitted carousel (null: not shown now): the
+// charts row plus the room the Analysis row has beyond its text (radar off: that
+// row takes what is left, so the card still fills the screen)
+const vertical = (e) => { const s = getComputedStyle(e); return px(s.marginTop) + px(s.marginBottom) + px(s.paddingTop) + px(s.paddingBottom); };
+function analysisNeeds(a) {
+  const dl = a.querySelector(".an-inner > dl");
+  return vertical(a) + (a.querySelector(".an-header")?.offsetHeight ?? 0)
+    + (a.classList.contains("open") && dl ? dl.offsetHeight + vertical(dl) : 0);
+}
+function radarRoom(track) {
+  const viz = track.querySelector(".card > .viz");
+  if (!viz?.querySelector(".radar-wrap") || !track.clientWidth) return null; // (hidden screens: 0)
+  const cs = getComputedStyle(track), rows = cs.gridTemplateRows.split(" ").map(px);
+  if (rows.length < 5) return null;
+  const used = rows.reduce((a, b) => a + b, 0) + px(cs.rowGap) * (rows.length - 1);
+  const free = track.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom) - used;
+  const needs = Math.max(0, ...[...track.querySelectorAll(".card > .analysis")].map(analysisNeeds));
+  return rows[1] - vertical(viz) + Math.max(0, free) + (rows[4] - needs);
+}
+function setRadarHidden(key, track, hide) {
+  if (hide === radarHidden[key]) return;
+  radarHidden[key] = hide;
+  if (key !== "battle") track.classList.toggle("radar-off", hide);
+  for (const card of track.querySelectorAll(".card")) {
+    if (card.querySelector(".radar-wrap")) card.classList.toggle("no-radar", hide);
+  }
+}
 const vizObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
+  const tracks = new Set();
   for (const e of entries) {
-    if (!e.target.querySelector(".radar-wrap") || !e.contentRect.width) continue; // (hidden screens: 0)
-    // the Battle screen's cards (singles) share one decision too
-    const track = e.target.closest(".carousel") ?? e.target.closest("#battle"), key = trackKey(track);
-    if (!key) continue;
-    const hide = e.contentRect.height < RADAR_MIN_PX;
-    if (hide === radarHidden[key]) continue;
-    radarHidden[key] = hide;
-    for (const card of track.querySelectorAll(".card")) {
-      if (card.querySelector(".radar-wrap")) card.classList.toggle("no-radar", hide);
-    }
+    // the Battle screen's cards (singles): the viz's own height, one decision for them all
+    const battle = e.target.closest("#battle");
+    if (battle) {
+      if (!e.target.querySelector(".radar-wrap") || !e.contentRect.width) continue;
+      setRadarHidden("battle", battle, e.contentRect.height < RADAR_MIN_PX);
+    } else tracks.add(e.target.closest(".carousel"));
+  }
+  for (const track of tracks) {
+    const key = trackKey(track), room = key ? radarRoom(track) : null;
+    if (room != null) setRadarHidden(key, track, room < RADAR_MIN_PX);
   }
 });
+// the charts rows, and the Analysis whose opening/closing changes the free room
 function watchRadarRoom() {
   if (!vizObserver) return;
   vizObserver.disconnect();
-  for (const v of document.querySelectorAll("#screen-party .carousel .card > .viz, #battle .card .bc-body > .viz, #overlay .card > .viz")) {
+  for (const v of document.querySelectorAll("#screen-party .carousel .card > .viz, #screen-party .carousel .card > .analysis, "
+    + "#battle .card .bc-body > .viz, #overlay .card > .viz, #overlay .card > .analysis")) {
     vizObserver.observe(v);
   }
 }
@@ -1089,7 +1123,7 @@ function renderPage() {
     const inBattle = !!snap.battle; // also while the field isn't set yet (pending)
     const started = inBattle && !wasInBattle, ended = !inBattle && wasInBattle;
     wasInBattle = inBattle;
-    if (started) { analysisOpen.wild = true; battleFlipped.clear(); } // a new battle: the wild one's analysis opens, the cards' fronts
+    if (started) { analysisOpen.wild = false; battleFlipped.clear(); } // a new battle: the opponent's analysis closed, the cards' fronts
     // where you were when the battle ended (read before the rows get hidden)
     const endIndex = !ended ? null : screen === "party" && currentRow() === "own" ? slideIndex(rowsView.own)
       : battleNav.ownOnField[0] ?? 0;

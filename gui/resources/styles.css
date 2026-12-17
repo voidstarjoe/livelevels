@@ -162,6 +162,11 @@ main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)
     grid-template-rows: auto minmax(var(--viz-min, 0px), 1fr) auto auto minmax(0, max-content);
   }
   #screen-party.fill .carousel { padding-bottom: 2px; } /* (as under your row's cards in battle) */
+  /* no room for the radar (main.js): the charts row closes up to what is left in
+     it (a stage chart) and the sections under it move up; the Analysis row takes
+     the rest (the card still fills the room, the free space at its bottom) */
+  #screen-party.fill .carousel.radar-off, .row > .carousel.radar-off {
+    grid-template-rows: auto minmax(var(--viz-min, 0px), auto) auto auto minmax(0, 1fr); }
   #screen-party.fill .card > .viz, .rows .card > .viz { align-self: stretch; container-type: size; }
   #screen-party.fill .viz .radar-wrap, .rows .viz .radar-wrap { flex: none; max-width: none; }
   #screen-party.fill .viz .radar, .rows .viz .radar { width: auto; max-width: 100%; height: min(305px, 100cqh); }
@@ -776,6 +781,7 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 .overlay .carousel::-webkit-scrollbar { display: none; }
 .overlay .carousel > * { scroll-snap-align: center; scroll-snap-stop: always; }
 .overlay .card > .viz { align-self: stretch; container-type: size; }
+.overlay .carousel.radar-off { grid-template-rows: auto minmax(0, auto) auto auto minmax(0, 1fr); }
 .overlay .viz .radar-wrap { flex: none; max-width: none; }
 .overlay .viz .radar { width: auto; max-width: 100%; height: min(305px, 100cqh); }
 .overlay .card > .analysis { align-self: stretch; min-height: 0; display: flex; flex-direction: column; }

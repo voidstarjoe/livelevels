@@ -238,5 +238,22 @@
   "met.hatched": "{place}, hatched",
   "met.giftEgg": "Egg received",
   "met.trade": "In-game trade",
-  "met.fateful": "Fateful encounter"
+  "met.fateful": "Fateful encounter",
+  "origin.friendship": "Friendship",
+  "friendship.toGo": "Evolves on level up from {need}: {left} to go",
+  "friendship.toGoTo": "Evolves on level up from {need} ({targets}): {left} to go",
+  "friendship.ready": "Evolves at its next level up",
+  "friendship.readyTo": "Evolves at its next level up: {targets}",
+  "friendship.location.day": "outdoors",
+  "friendship.location.night": "indoors",
+  "friendship.clock.day": "by day",
+  "friendship.clock.night": "at night",
+  "met.egg": "Not hatched yet",
+  "back.ifCollectedNow": "if collected now",
+  "hatch.label": "EGG",
+  "hatch.steps": "{steps} steps",
+  "daycare.eggWaiting": "Egg waiting",
+  "nav.eggReady": "An egg is waiting at the Day Care",
+  "origin.hatch": "Hatch",
+  "hatch.about": "~{steps} steps once collected"
 }

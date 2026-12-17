@@ -35,6 +35,7 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
   const pending = new Map(); // game key -> snapshot waiting to be written
   const knownBoxes = new Map(); // game key -> the latest `boxes` seen
   let lastTimer = null, games = null;
+  const eggSeen = new Map(); // game key -> the personality of the last waiting egg looked at (null: none)
 
   // a kept catalog from before the item names or the moves (`stale`): used as it is (it works
   // offline, without those names); refreshCatalog() fetches a newer one, once per session, when live
@@ -51,7 +52,7 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
       catalogLoads.set(romId, (async () => {
         let c = await store.get(`cat-${romId}`);
         if (!c) c = await fetchCatalog(romId);
-        else if (!c.items || !c.moves || !c.expMax) stale.add(romId);
+        else if (!c.items || !c.moves || !c.expMax || !c.machines) stale.add(romId);
         catalogs.set(romId, c);
         return c;
       })().finally(() => catalogLoads.delete(romId)));
@@ -162,6 +163,17 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
       return [...await loadGames()].sort((a, b) => b.seenAt - a.seenAt);
     },
     gamesNow: () => (games ? [...games].sort((a, b) => b.seenAt - a.seenAt) : null),
+    // The egg waiting at the Day Care that was last looked at (its personality), per game:
+    // undefined until read from the store (loadEggSeen), null for none.
+    eggSeenNow: (key) => eggSeen.get(key),
+    async loadEggSeen(key) {
+      if (!eggSeen.has(key)) eggSeen.set(key, (await store.get(`eggseen-${key}`)) ?? null);
+      return eggSeen.get(key);
+    },
+    async markEggSeen(key, pid) {
+      eggSeen.set(key, pid);
+      await store.put(`eggseen-${key}`, pid);
+    },
     // Deletes a game: its index entry, last snapshot and boxes; a ROM's
     // catalog and icons go too when no game left uses that ROM.
     async deleteGame(key) {
@@ -173,6 +185,8 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
       knownBoxes.delete(key);
       await store.put("games", list);
       await store.del(`last-${key}`);
+      await store.del(`eggseen-${key}`);
+      eggSeen.delete(key);
       for (const k of [...boxes.keys()]) if (k.startsWith(`box-${key}-`)) boxes.delete(k);
       const romUsed = list.some((g) => g.romId === gone.romId);
       for (const k of await store.keys()) {

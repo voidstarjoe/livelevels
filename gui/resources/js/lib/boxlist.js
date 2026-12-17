@@ -10,9 +10,9 @@ const gradeIndex = (tier) => (tier ? GRADES.indexOf(tier) : -1);
 
 // boxes: the cached boxes (null = not fetched yet), snap: snapshot + catalog.
 // One entry per valid Pokemon: { mon, box (0-based), slot, name, types,
-// dex, level, grade (verdict tier or null: eggs, unknown species), ivTotal,
+// dex, level, grade (verdict tier or null: unknown IVs or species), ivTotal,
 // natureFit (the nature's fit to the role: ideal…harmful, or null), hpType
-// (Hidden Power's type ID, or null for eggs) }.
+// (Hidden Power's type ID, or null when the IVs are unknown) }.
 export function boxEntries(boxes, snap) {
   const catalog = snap.catalog, rules = snap.game?.rules;
   const out = [];
@@ -21,17 +21,17 @@ export function boxEntries(boxes, snap) {
     for (const mon of b.mons ?? []) {
       if (mon.invalid) continue;
       const sp = catalog.species[String(mon.speciesId)];
-      const a = mon.isEgg ? null : analyze(mon, catalog, rules);
+      const a = analyze(mon, catalog, rules);
       out.push({
         mon, box: b.index, slot: mon.slot,
         name: sp?.name ?? `#${mon.speciesId}`,
-        types: mon.isEgg ? [] : sp?.types ?? [],
+        types: sp?.types ?? [],
         dex: sp?.nationalDex ?? 9999,
         level: mon.level ?? 0,
         grade: a?.verdict.tier ?? null,
-        ivTotal: Object.values(mon.ivs).reduce((t, v) => t + v, 0),
+        ivTotal: mon.ivs ? Object.values(mon.ivs).reduce((t, v) => t + v, 0) : null,
         natureFit: a?.nature.verdict ?? null,
-        hpType: mon.isEgg ? null : hiddenPower(mon.ivs).typeId,
+        hpType: mon.ivs ? hiddenPower(mon.ivs).typeId : null,
       });
     }
   }
@@ -45,7 +45,7 @@ export function boxEntries(boxes, snap) {
 // IV per stat key (0 or missing = no filter on that stat; all the others must
 // hold), hpTypes: Hidden Power type IDs
 // (any), boxes: box indexes (any), holds: only Pokemon holding an item }. Between different filters: all must
-// match. Eggs (no grade, nature fit or Hidden Power) never match those filters.
+// match. Eggs match like any Pokemon (their IVs, nature and species are known).
 export const NATURE_FITS = ["ideal", "good", "neutral", "poor", "harmful"];
 // Hidden Power can be any type but Normal (0) and ??? (9)
 export const HP_TYPES = [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17];
@@ -66,7 +66,7 @@ export function filterEntries(entries, { text = "", types = [], grade = null, na
     && (!types.length || e.types.some((t) => types.includes(t)))
     && gradeMatches(e.grade, grade)
     && (!natures.length || natures.includes(e.natureFit))
-    && (!mins.length || (!e.mon.isEgg && mins.every(([k, min]) => e.mon.ivs[k] >= min)))
+    && (!mins.length || (!!e.mon.ivs && mins.every(([k, min]) => e.mon.ivs[k] >= min)))
     && (!hpTypes.length || hpTypes.includes(e.hpType))
     && (!boxes.length || boxes.includes(e.box))
     && (!holds || e.mon.heldItemId > 0));

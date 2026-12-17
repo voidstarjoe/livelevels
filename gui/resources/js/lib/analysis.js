@@ -65,9 +65,9 @@ export function bestNatures(w) {
   return [];
 }
 
-// mon: contract Mon. Returns null for eggs, invalid slots or unknown species.
+// mon: contract Mon. Returns null for invalid slots, unknown IVs (the egg waiting at a Day Care) or unknown species.
 export function analyze(mon, catalog, rules) {
-  if (mon.invalid || mon.isEgg || !catalog.species[String(mon.speciesId)]) return null;
+  if (mon.invalid || !mon.ivs || !catalog.species[String(mon.speciesId)]) return null;
   const final = finalForm(catalog, mon.speciesId);
   const finalSpecies = catalog.species[String(final.id)];
   const role = roleOf(finalSpecies, rules);

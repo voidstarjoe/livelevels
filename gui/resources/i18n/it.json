@@ -213,5 +213,22 @@
   "met.hatched": "{place}, schiuso",
   "met.giftEgg": "Uovo ricevuto",
   "met.trade": "Scambio nel gioco",
-  "met.fateful": "Fateful encounter"
+  "met.fateful": "Fateful encounter",
+  "origin.friendship": "Amicizia",
+  "friendship.toGo": "Si evolve salendo di livello da {need}: mancano {left}",
+  "friendship.toGoTo": "Si evolve salendo di livello da {need} ({targets}): mancano {left}",
+  "friendship.ready": "Si evolve al prossimo livello",
+  "friendship.readyTo": "Si evolve al prossimo livello: {targets}",
+  "friendship.location.day": "all'aperto",
+  "friendship.location.night": "al chiuso",
+  "friendship.clock.day": "di giorno",
+  "friendship.clock.night": "di notte",
+  "met.egg": "Non ancora schiuso",
+  "back.ifCollectedNow": "se ritirato adesso",
+  "hatch.label": "UOVO",
+  "hatch.steps": "{steps} passi",
+  "daycare.eggWaiting": "Uovo in attesa",
+  "nav.eggReady": "Alla pensione c'è un uovo",
+  "origin.hatch": "Schiusa",
+  "hatch.about": "~{steps} passi dal ritiro"
 }

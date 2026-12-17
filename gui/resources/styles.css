@@ -85,6 +85,12 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 }
 #nav button svg { width: 1.8rem; height: 1.8rem; }
 #nav button[aria-current="page"] { color: var(--accent); background: rgb(106 169 255 / 0.12); }
+/* an egg waiting at the Day Care, not looked at yet: a blue dot at the PC icon's top right (red = on the field) */
+#nav button.notify { position: relative; }
+#nav button.notify::after {
+  content: ""; position: absolute; top: calc(50% - 0.95rem); left: calc(50% + 0.55rem); width: 0.6rem; height: 0.6rem;
+  border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel);
+}
 /* in battle the middle button "lights up": red, with a soft pulsing glow */
 #nav button.lit { color: #ff5a48; }
 #nav button.lit svg { animation: lit-glow 2s ease-in-out infinite; }
@@ -296,7 +302,12 @@ html.anim-normal :is(.card.flipped > .card-back, .bcard.flipped .bc-body > .bc-b
 .back-title { margin: 0.9rem 0 0.35rem; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--muted); }
 .back-title:first-child { margin-top: 0.4rem; }
+.back-note { margin-left: 0.5em; text-transform: none; letter-spacing: 0; }
 .card-back dl.origin { margin-top: 0.7rem; }
+/* the egg waiting at a Day Care: what a back shows, on its only side (scrolls inside if long) */
+.card > .card-wait { grid-row: 2 / -1; align-self: stretch; min-height: 0; overflow-y: auto; }
+.card-wait dl.origin { margin-top: 0.7rem; }
+.overlay .card-wait { touch-action: pan-x; }
 table.moves { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 table.moves th { font-weight: normal; color: var(--muted); font-size: 0.75rem; text-align: left; padding: 0 0.3rem 0.2rem; }
 table.moves td { padding: 0.3rem; border-top: 1px solid var(--border); white-space: nowrap; }
@@ -516,6 +527,7 @@ table.moves.compact .type { min-width: 0; }
   font-size: 0.6rem; font-weight: 800; line-height: 1; }
 .gbar.hp .gbar-label { color: #f8b830; }
 .gbar.exp .gbar-label { color: #58b8f8; }
+.gbar.hatch .gbar-label { color: #f0d890; }
 .gbar-track { position: relative; flex: 1; height: 100%; border-radius: 2px; background: #505860; overflow: hidden; }
 .gbar-fill { height: 100%; }
 .gbar-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end;
@@ -523,6 +535,7 @@ table.moves.compact .type { min-width: 0; }
   font-variant-numeric: tabular-nums; text-shadow: 1px 1px 0 rgb(0 0 0 / 0.7); }
 .hp-green { background: #58d080; } .hp-yellow { background: #e8c830; } .hp-red { background: #f85838; }
 .exp-fill { background: #3890e8; }
+.hatch-fill { background: #c8a848; }
 
 /* stat stages on the field: label | pips -6..+6 | stat after the stage.
    Label and value columns have the same width: the zero line is the center. */
@@ -678,6 +691,7 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
     background: none; border: 0; gap: 0.3rem; }
   #nav button { width: 3.4rem; min-height: 2.6rem; }
   #nav button svg { width: 1.5rem; height: 1.5rem; }
+  #nav button.notify::after { top: calc(50% - 0.8rem); left: calc(50% + 0.45rem); }
   main { padding-bottom: 1rem; }
   .carousel { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
   .rows { display: grid; gap: 1rem; }

@@ -6,6 +6,7 @@ import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, 
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts, shortCount } from "./lib/format.js";
 import { abilityOf, speciesName } from "./lib/model.js";
+import { hatchProgress } from "./lib/eggs.js";
 
 export function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
@@ -140,6 +141,14 @@ export function expBlock(exp, t, key = null, level = null) {
     p ? `${p.done}/${p.need}` : t("fact.expMax"), level == null ? null : key, (level ?? 0) + (p ? fraction : 0));
 }
 
+// An egg's hatch bar in place of the EXP bar: the cycles gone out of the species' total,
+// the steps left inside (in the party; in the PC the cycles wait).
+export function hatchBlock(mon, snap, t) {
+  const p = hatchProgress(mon, snap);
+  return gameBar("hatch", t("hatch.label"), p.done, "hatch-fill",
+    t("hatch.steps", { steps: p.steps.toLocaleString("en-US") }));
+}
+
 // Status badge like the game's (PSN, PAR, SLP, BRN, FRZ; FNT at 0 HP). Bad
 // poison shows as PSN, as in Gen 3. null when healthy.
 const STATUS_LABEL = { slp: "SLP", psn: "PSN", tox: "PSN", brn: "BRN", frz: "FRZ", par: "PAR" };
@@ -234,24 +243,26 @@ function cardHeader(mon, ctx) {
   return el("header", { class: "card-head" },
     el("div", { class: "icon-col" },
       fieldDot(monIcon(url, markOf(mon, ctx.icons)), ctx),
-      !mon.isEgg && sp?.nationalDex ? el("span", { class: "dex" }, "#" + String(sp.nationalDex).padStart(3, "0")) : null,
+      sp?.nationalDex ? el("span", { class: "dex" }, "#" + String(sp.nationalDex).padStart(3, "0")) : null,
       // on the field the battle copy is the truth (null there = healthy); its room is
       // always kept, so a status appearing doesn't push the card's content down
       mon.isEgg ? null : el("span", { class: "head-status" }, statusBadge(ctx.battle ? ctx.battle.status : mon.status, hp))),
     el("div", { class: "names" },
       el("div", { class: "name" }, el("strong", {}, name),
-        genderMark(mon.isEgg ? null : genderOf(mon.pid, sp?.genderRatio)),
-        !mon.isEgg && isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null,
-        mon.nickname && mon.nickname !== name ? el("span", { class: "nick" }, mon.nickname) : null,
+        genderMark(genderOf(mon.pid, sp?.genderRatio)),
+        isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null,
+        // (an egg's nickname is the game's placeholder, in Japanese)
+        !mon.isEgg && mon.nickname && mon.nickname !== name ? el("span", { class: "nick" }, mon.nickname) : null,
         tags.map((x) => el("span", { class: "tag" }, x))),
-      !mon.isEgg && sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(snap.catalog.types[id]))) : null),
+      sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(snap.catalog.types[id]))) : null),
     el("div", { class: "lvl-col" },
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : null,
       el("div", { class: "nature" }, el("strong", {}, NATURES[mon.natureId]),
         eff ? [" ", el("span", { class: "nature-eff" }, `(+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`)] : null)),
     hp && !mon.isEgg ? hpBlock(hp, barKey(mon, ctx)) : null,
     ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null,
-    ctx.daycare ? daycareLine(ctx.daycare, t) : null,
+    mon.isEgg && !mon.waiting ? hatchBlock(mon, snap, t) : null,
+    ctx.daycare && !mon.isEgg ? daycareLine(ctx.daycare, t) : null,
     itemLine(mon, snap, t));
 }
 // A Day Care's Pokemon: under the EXP bar, the steps walked (exact) on the left and the fee to
@@ -280,7 +291,7 @@ const colored = (text) => markedParts(text).map((p) => (p.kind ? el("span", { cl
 export const CARD_SECTIONS = 5;
 // The back of a card (the flip button turns it; the header stays): the moves
 // and where the Pokemon comes from.
-const HIDDEN_POWER = 237;
+const HIDDEN_POWER = 237, RETURN = 216, FRUSTRATION = 218;
 // growth rates by a species' growthRate (the game's order); their i18n key
 const GROWTH = ["Medium Fast", "Erratic", "Fluctuating", "Medium Slow", "Fast", "Slow"];
 const GROWTH_KEY = ["mediumFast", "erratic", "fluctuating", "mediumSlow", "fast", "slow"];
@@ -312,7 +323,11 @@ function movesTable(mon, ctx, compact = false) {
   const rows = moves.map((m) => {
     const info = catalog.moves?.[String(m.id)];
     let type = info?.type, power = info?.power;
-    if (m.id === HIDDEN_POWER) { const hp = hiddenPower(mon.ivs); type = hp.typeId; power = hp.power; }
+    if (m.id === HIDDEN_POWER && mon.ivs) { const hp = hiddenPower(mon.ivs); type = hp.typeId; power = hp.power; }
+    // (their power comes from the friendship: 10 x friendship / 25, Frustration from 255 - it)
+    if ((m.id === RETURN || m.id === FRUSTRATION) && mon.friendship != null && !mon.isEgg) {
+      power = Math.floor(10 * (m.id === RETURN ? mon.friendship : 255 - mon.friendship) / 25);
+    }
     const special = type == null || !power ? null : isSpecialType(type, rules);
     // (nothing where there is no value: status moves, moves that never miss)
     const cat = special == null ? "" : special ? "SpA" : "Atk";
@@ -337,21 +352,49 @@ function movesTable(mon, ctx, compact = false) {
   const head = compact ? null : el("tr", {}, el("th", {}), el("th", {}), labels());
   return el("table", { class: "moves" + (compact ? " compact" : "") }, el("tbody", {}, head, rows));
 }
+// The Details: OT, where it was met, its ball and game, its friendship (own Pokemon: the
+// player's or received; an opponent's say nothing, the game makes them up: Growth only)
 function originList(mon, ctx) {
   const { snap, t } = ctx;
   const o = mon.origin;
-  if (!o) return null;
+  if (!o || !ctx.own) return el("dl", { class: "facts origin" }, growthRow(mon, ctx));
   const place = MET_SPECIAL[o.metLocation] ? t(MET_SPECIAL[o.metLocation])
     : snap.catalog.locations?.[String(o.metLocation)] ?? `#${o.metLocation}`;
-  const met = o.metLevel === 0 ? t("met.hatched", { place }) : t("met.at", { level: o.metLevel, place });
+  // (an egg: met where it hatches, not known yet)
+  const met = mon.isEgg ? t("met.egg") : o.metLevel === 0 ? t("met.hatched", { place }) : t("met.at", { level: o.metLevel, place });
   const tid = String((mon.otId ?? 0) & 0xFFFF).padStart(5, "0");
   return el("dl", { class: "facts origin" },
     el("dt", {}, t("origin.ot")), el("dd", {}, el("span", { class: o.otFemale ? "ot-f" : "ot-m" }, o.otName),
       el("span", { class: "muted" }, `  ID ${tid}`)),
     el("dt", {}, t("origin.met")), el("dd", {}, met),
     el("dt", {}, t("origin.ball")), el("dd", {}, snap.catalog.items?.[String(o.ball)] ?? `#${o.ball}`),
-    el("dt", {}, t("origin.game")), el("dd", {}, GAMES[o.game] ?? `#${o.game}`),
+    o.game != null ? [el("dt", {}, t("origin.game")), el("dd", {}, GAMES[o.game] ?? `#${o.game}`)] : null,
+    friendshipRow(mon, ctx),
     growthRow(mon, ctx));
+}
+// Friendship (not an egg's: that byte counts its cycles), and under it what it means when the
+// species evolves by it (read from the evolution table: 1 friendship, 2 "day", 3 "night";
+// what day and night are depends on the game: rules.timeEvolutions)
+const FRIENDSHIP_EVOLVES = 220;
+const EVO_FRIENDSHIP = { 1: null, 2: "day", 3: "night" };
+function friendshipRow(mon, { snap, t }) {
+  if (mon.isEgg || mon.friendship == null) return null;
+  const f = mon.friendship;
+  const time = snap.game?.rules?.timeEvolutions ?? null;
+  const evos = (snap.catalog.species[String(mon.speciesId)]?.evolutions ?? [])
+    .filter((e) => e.method in EVO_FRIENDSHIP && !(EVO_FRIENDSHIP[e.method] && (time === "none" || time == null)));
+  let note = null;
+  if (evos.length) {
+    const when = (e) => (EVO_FRIENDSHIP[e.method] ? t(`friendship.${time}.${EVO_FRIENDSHIP[e.method]}`) : null);
+    const targets = evos.some(when)
+      ? evos.map((e) => [snap.catalog.species[String(e.target)]?.name ?? `#${e.target}`, when(e)].filter(Boolean).join(" ")).join(", ")
+      : null;
+    note = f >= FRIENDSHIP_EVOLVES
+      ? t(targets ? "friendship.readyTo" : "friendship.ready", { targets })
+      : t(targets ? "friendship.toGoTo" : "friendship.toGo", { need: FRIENDSHIP_EVOLVES, left: FRIENDSHIP_EVOLVES - f, targets });
+  }
+  return [el("dt", {}, t("origin.friendship")), el("dd", { class: "growth" }, `${f} / 255`,
+    note ? el("span", { class: "muted" }, note) : null)];
 }
 // the species' growth rate; under it its total EXP at Lv.100 (a kept catalog may not
 // have it) and what the rate means
@@ -380,16 +423,39 @@ function flipButton(ctx) {
   return b;
 }
 
+// The egg waiting at a Day Care: one side only (nothing to turn), under the header its
+// Details (OT, Met, Ball, Growth, the steps it needs to hatch, its ability) and the moves it
+// would get; no charts (its IVs are decided when it is collected)
+function waitingCard(mon, label, ctx) {
+  const { snap, t } = ctx;
+  const sp = snap.catalog.species[String(mon.speciesId)];
+  const ability = abilityOf(snap.catalog, mon);
+  const details = originList(mon, ctx);
+  details.append(
+    el("dt", {}, t("origin.hatch")), el("dd", {}, t("hatch.about", { steps: hatchProgress(mon, snap).steps.toLocaleString("en-US") })),
+    ...(ability ? [el("dt", {}, t("fact.ability")), el("dd", {}, el("strong", {}, ability.name), ` — ${ability.description}`)] : []));
+  const firstType = sp ? snap.catalog.types[sp.types[0]] : null;
+  return el("article", { class: "card waiting-egg" + (firstType ? ` type-${typeSlug(firstType)}` : ""), "aria-label": label },
+    cardHeader(mon, ctx),
+    el("div", { class: "card-wait" },
+      el("h4", { class: "back-title" }, t("back.details")), details,
+      el("h4", { class: "back-title" }, t("back.moves"), el("span", { class: "muted back-note" }, `(${t("back.ifCollectedNow")})`)),
+      movesTable(mon, ctx)));
+}
+
 export function monCard(mon, label, ctx) {
   const { snap, t } = ctx;
   const catalog = snap.catalog;
   // data that fails the game's checksum: the game's "?" icon and a title, in the card's frame
+  if (mon.waiting) return waitingCard(mon, label, ctx);
   if (mon.invalid) return el("article", { class: "card invalid", "aria-label": label },
     el("div", { class: "invalid-body" }, monIcon(ctx.icons?.(0) ?? null), el("p", { class: "hint-title" }, t("mon.invalid"))));
   const sp = catalog.species[String(mon.speciesId)];
   const rules = snap.game?.rules;
   const foeOfTrainer = !ctx.own && ctx.trainer;
-  const result = foeOfTrainer ? null : analyze(mon, catalog, rules);
+  // IVs unknown: a trainer's Pokemon, the egg waiting at a Day Care (decided when collected)
+  const unknown = foeOfTrainer || !mon.ivs;
+  const result = unknown ? null : analyze(mon, catalog, rules);
   const empty = () => el("div", { class: "slot-empty" });
 
   // charts: IV radar; on the field a compact
@@ -397,7 +463,7 @@ export function monCard(mon, label, ctx) {
   const ivMax = rules?.ivMax ?? 31;
   // (a trainer's Pokemon: IVs unknown, the chart without values)
   const radar = chartWrap(mon, ctx,
-    ivRadar(mon.ivs, { ivMax, verdict: result?.verdict.tier ?? null, compact: !!ctx.battle, unknown: foeOfTrainer }), foeOfTrainer);
+    ivRadar(mon.ivs, { ivMax, verdict: result?.verdict.tier ?? null, compact: !!ctx.battle, unknown }), unknown);
   const stages = ctx.battle
     ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
   const viz = radar || stages
@@ -410,7 +476,7 @@ export function monCard(mon, label, ctx) {
     el("tr", {}, el("th", {}), STAT_KEYS.map((k) => el("th", { class: "num" }, STAT_LABELS[k])),
       el("th", { class: "num" }, t("row.total"))),
   ];
-  if (!foeOfTrainer) {
+  if (!unknown) {
     // the tiers (and the verdict under the total) are shown only when the
     // radar has no room (.card.no-radar, styles.css)
     const tierUnder = (tier) => el("span", { class: "iv-tier " + tierClass(tier) }, tier);
@@ -419,13 +485,13 @@ export function monCard(mon, label, ctx) {
       extra: [`${sum(mon.ivs)} / ${6 * ivMax}`, result ? tierUnder(result.verdict.tier) : null],
       cellClass: (k) => "num " + tierClass(ivTier(mon.ivs[k])) }));
   }
-  if (ctx.own) {
+  if (ctx.own && !mon.isEgg) {
     rows.push(statRow(t("row.ev"), Object.fromEntries(STAT_KEYS.map((k) => [k, mon.evs[k] > 0 ? mon.evs[k] : ""])),
       { extra: `${sum(mon.evs)} / ${rules?.evCapTotal ?? 510}` }));
   }
   // PC Pokemon (ctx.box): the game stores no stats there; it computes them when
   // the Pokemon is withdrawn, from these same values: shown computed
-  const stats = mon.stats ?? (ctx.box && sp && !mon.isEgg && mon.level
+  const stats = mon.stats ?? (ctx.box && sp && mon.ivs && mon.level
     ? calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level, mon.natureId, rules) : null);
   if (stats) rows.push(statRow(t("row.stats"), stats));
   if (ctx.own && stats && sp && !mon.isEgg) {
@@ -450,10 +516,10 @@ export function monCard(mon, label, ctx) {
   const table = rows.length > 1
     ? el("div", { class: "table-wrap" }, el("table", { class: "stats" }, el("tbody", {}, rows))) : empty();
 
-  const hp = hiddenPower(mon.ivs);
+  const hp = mon.ivs ? hiddenPower(mon.ivs) : null;
   const ability = abilityOf(catalog, mon);
   const facts = el("dl", { class: "facts" },
-    el("dt", {}, t("fact.hiddenPower")), el("dd", {}, `${catalog.types[hp.typeId] ?? "#" + hp.typeId} ${hp.power}`),
+    hp ? [el("dt", {}, t("fact.hiddenPower")), el("dd", {}, `${catalog.types[hp.typeId] ?? "#" + hp.typeId} ${hp.power}`)] : null,
     ability ? [el("dt", {}, t("fact.ability")), el("dd", {}, el("strong", {}, ability.name), ` — ${ability.description}`)] : null,
     !ctx.own && sp ? [el("dt", {}, t("fact.yield")), el("dd", {}, evYieldText(sp.evYield, t),
       ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted" }, ` (${t("fact.yieldPokerus")})`) : null)] : null);
@@ -473,7 +539,7 @@ export function monCard(mon, label, ctx) {
   if (lines) analysis.children[0].addEventListener("click", () => ctx.onToggleAnalysis?.());
 
   // first type as a class: the card's tint (styles.css)
-  const firstType = !mon.isEgg && sp ? catalog.types[sp.types[0]] : null;
+  const firstType = sp ? catalog.types[sp.types[0]] : null;
   const typeClass = firstType ? ` type-${typeSlug(firstType)}` : "";
   // fainted (0 HP; on the field the battle's HP): drawn in grey, with FNT
   const hpNow = ctx.battle?.hp ?? mon.hp;
@@ -631,14 +697,14 @@ export function boxRow(e, { snap, icons }, onOpen) {
   const b = el("button", { type: "button", class: "box-row" },
     monIcon(url, markOf(mon, icons)),
     el("span", { class: "br-main" },
-      el("span", { class: "name" }, el("strong", {}, mon.isEgg ? "EGG" : e.name),
-        mon.isEgg ? null : genderMark(genderOf(mon.pid, sp?.genderRatio)),
-        !mon.isEgg && isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null),
+      el("span", { class: "name" }, el("strong", {}, e.name),
+        genderMark(genderOf(mon.pid, sp?.genderRatio)),
+        isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null),
       e.types.length ? el("span", { class: "types" }, e.types.map((id) => typeBadge(snap.catalog.types[id]))) : null),
     el("span", { class: "br-lv num" }, mon.level ?? ""),
     el("span", { class: "br-iv" }, e.grade ? el("span", { class: tierClass(e.grade) }, e.grade) : ""),
     // the last column: the box, or (Day Care) the steps walked, kept short
-    el("span", { class: "br-box num" }, e.steps != null ? shortCount(e.steps) : e.box + 1));
+    el("span", { class: "br-box num" }, mon.waiting ? "" : e.steps != null ? shortCount(e.steps) : e.box + 1));
   b.addEventListener("click", () => onOpen?.());
   return b;
 }

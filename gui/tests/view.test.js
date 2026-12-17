@@ -70,11 +70,12 @@ test("card header: icon, type badges, species, nickname, nature, level", () => {
   // nickname equal to the species name: not repeated
   const plain = monCard(snap.party[0], "#1", { snap, t, own: true, icons }).findAll((e) => e.tag === "header")[0];
   assert.equal(plain.findAll((e) => e.className === "nick").length, 0);
-  // eggs: egg icon, no types
+  // eggs: egg icon; everything known shown (types too), not the game's placeholder nickname
   asked.length = 0;
-  const egg = monCard({ ...snap.party[0], isEgg: true }, "#1", { snap, t, own: true, icons });
+  const egg = monCard({ ...snap.party[0], isEgg: true, nickname: "タマゴ" }, "#1", { snap, t, own: true, icons });
   assert.deepEqual(asked, ["egg"]);
-  assert.equal(egg.findAll((e) => e.className.startsWith("type ")).length, 0);
+  assert.equal(egg.findAll((e) => e.className.startsWith("type ")).length, 2);
+  assert.equal(egg.findAll((e) => e.className === "nick").length, 0);
   // no icon yet: a placeholder keeps the layout
   const loading = monCard(snap.party[0], "#1", { snap, t, own: true, icons: () => null });
   assert.equal(loading.findAll((e) => e.tag === "img").length, 0);
@@ -319,7 +320,7 @@ test("shiny: a blinking star right after the name", () => {
   assert.deepEqual(names.children.slice(1, 3).map((e) => e.className.split(" ")[0]), ["gender", "shiny"],
     "after the name and its gender sign");
   assert.equal(star({ ...mon, pid: (pid ^ 8) >>> 0, otId }).length, 0, "XOR 11: not shiny");
-  assert.equal(star({ ...mon, pid, otId, isEgg: true }).length, 0, "eggs: no star");
+  assert.equal(star({ ...mon, pid, otId, isEgg: true }).length, 1, "eggs too: known from the start");
 });
 
 test("analysis: collapsible, closed unless the shared state is open; the header toggles it", () => {
@@ -340,10 +341,11 @@ test("analysis: collapsible, closed unless the shared state is open; the header 
   assert.equal(open.children[0].attrs["aria-expanded"], "true");
 });
 
-test("card tinted with its first type; eggs and unknown species untinted", () => {
+test("card tinted with its first type (eggs too); unknown species untinted", () => {
   const card = monCard(snap.party[0], "#1", { snap, t, own: true, icons: () => null });
   assert.equal(card.className, "card type-normal", "Pidgey: Normal/Flying -> Normal");
-  assert.equal(monCard({ ...snap.party[0], isEgg: true }, "#1", { snap, t, own: true, icons: () => null }).className, "card");
+  assert.equal(monCard({ ...snap.party[0], isEgg: true }, "#1", { snap, t, own: true, icons: () => null }).className, "card type-normal");
+  assert.equal(monCard({ ...snap.party[0], speciesId: 9999 }, "#1", { snap, t, own: true, icons: () => null }).className, "card");
 });
 
 test("header: National Dex number under the icon (status under it), gender right after the name", () => {
@@ -362,8 +364,8 @@ test("header: National Dex number under the icon (status under it), gender right
   assert.deepEqual([female.className, female.textContent], ["gender female", "♀"]);
   const male = name({ ...mon, pid: 0x123456ff }).children[1];
   assert.deepEqual([male.className, male.textContent], ["gender male", "♂"]);
-  assert.equal(name({ ...mon, isEgg: true }).findAll((e) => e.className.startsWith("gender")).length, 0, "eggs: none");
-  assert.equal(card({ ...mon, isEgg: true }).findAll((e) => e.className === "dex").length, 0, "eggs: no number");
+  assert.equal(name({ ...mon, isEgg: true }).findAll((e) => e.className.startsWith("gender")).length, 1, "eggs too");
+  assert.equal(card({ ...mon, isEgg: true }).findAll((e) => e.className === "dex").length, 1, "eggs too");
 });
 
 test("held item: 'Item: NAME' under the bars and the game's mark over the icon; nothing without one", () => {
@@ -571,6 +573,59 @@ test("card back: moves (type, category by type, power, accuracy, PP colored like
   assert.ok(monCard(mon, "#1", { snap, t, own: true, icons: () => null, onFlip() {}, flipped: true }).className.includes("flipped"));
   assert.equal(monCard(mon, "#1", { snap, t, own: true, icons: () => null }).findAll((e) => e.className === "card-back").length, 0,
     "no flip handler: no back (e.g. a card nobody can turn)");
+});
+
+test("Details by owner: friendship (with what it means), an opponent's Growth only; Return / Frustration's power", () => {
+  const mon = { ...snap.party[0], friendship: 200 }; // PIDGEY
+  const back = (m, ctx = {}, s = snap) => monCard(m, "#1", { snap: s, t, own: true, icons: () => null, onFlip() {}, ...ctx })
+    .findAll((e) => e.className === "card-back")[0].textContent;
+  assert.ok(back(mon).includes("Friendship200 / 255"), "the number");
+  assert.ok(!back(mon).includes("Evolves"), "no friendship evolution: the number alone");
+  const foe = back(mon, { own: false });
+  for (const gone of ["OT", "Met", "Ball", "Game", "Friendship"]) assert.ok(!foe.includes(gone), `an opponent: no ${gone}`);
+  assert.ok(foe.includes("Growth"), "an opponent: Growth");
+  // a friendship evolution (method 1), then "day"/"night" ones (2, 3) as the game means them
+  const evo = (evolutions, timeEvolutions) => ({ ...snap, game: { ...snap.game, rules: { ...snap.game.rules, timeEvolutions } },
+    catalog: { ...snap.catalog, species: { ...snap.catalog.species, 16: { ...snap.catalog.species[16], evolutions } } } });
+  assert.ok(back(mon, {}, evo([{ method: 1, param: 0, target: 17 }], null)).includes("Evolves on level up from 220: 20 to go"));
+  assert.ok(back({ ...mon, friendship: 230 }, {}, evo([{ method: 1, param: 0, target: 17 }], null)).includes("Evolves at its next level up"));
+  const eevee = [{ method: 2, param: 0, target: 17 }, { method: 3, param: 0, target: 18 }];
+  assert.ok(back({ ...mon, friendship: 230 }, {}, evo(eevee, "location"))
+    .includes("Evolves at its next level up: PIDGEOTTO outdoors, PIDGEOT indoors"));
+  assert.ok(!back(mon, {}, evo(eevee, "none")).includes("Evolves"), "no clock: those never happen");
+  // an egg: no friendship (that byte is its cycles), not met yet
+  const egg = back({ ...mon, isEgg: true, friendship: 5 });
+  assert.ok(!egg.includes("Friendship") && egg.includes("Not hatched yet"));
+  // Return: 10 x 200 / 25 = 80; Frustration: 10 x 55 / 25 = 22
+  const cat = { ...snap.catalog, moves: { ...snap.catalog.moves, 216: { name: "RETURN", type: 0, power: 1, accuracy: 100, pp: 20 },
+    218: { name: "FRUSTRATION", type: 0, power: 1, accuracy: 100, pp: 20 } } };
+  const rows = monCard({ ...mon, moves: [{ id: 216, pp: 20, ppMax: 20 }, { id: 218, pp: 20, ppMax: 20 }] }, "#1",
+    { snap: { ...snap, catalog: cat }, t, own: true, icons: () => null, onFlip() {} })
+    .findAll((e) => e.className === "moves")[0].findAll((e) => e.tag === "tr").slice(1);
+  assert.deepEqual(rows.map((r) => r.children[3].textContent), ["80", "22"]);
+});
+
+test("egg card: everything known, the hatch bar in place of the EXP bar; the waiting egg: IVs unknown", () => {
+  const egg = { ...snap.party[0], isEgg: true, friendship: 10 }; // PIDGEY egg: 15 cycles
+  const s = { ...snap, eggSteps: 55 };
+  const card = monCard(egg, "#1", { snap: s, t, own: true, icons: () => null, onFlip() {} });
+  const bars = card.findAll((e) => e.tag === "header")[0].findAll((e) => (e.className ?? "").startsWith("gbar "));
+  assert.deepEqual(bars.map((b) => b.className), ["gbar hatch"], "no HP bar, no EXP bar: the hatch bar");
+  assert.equal(bars[0].findAll((e) => e.className === "gbar-text")[0].textContent, `${(200 + 10 * 256).toLocaleString("en-US")} steps`);
+  const rows = card.findAll((e) => e.tag === "th").map((e) => e.textContent);
+  assert.ok(rows.includes("IV") && !rows.includes("EV") && !rows.includes("Pending"), "IVs, no EVs (all 0) and no Pending");
+  assert.ok(card.findAll((e) => e.className.startsWith?.("analysis")).length === 1, "the analysis too");
+  // waiting at the Day Care: one side (no turn), Details (with the steps and the ability) then the moves; no charts
+  const waiting = { ...egg, ivs: null, waiting: true, stats: undefined, hp: undefined };
+  const w = monCard(waiting, "", { snap: s, t, own: true, box: true, icons: () => null, onFlip() {} });
+  assert.equal(w.findAll((e) => e.className === "flip-btn").length, 0, "nothing to turn");
+  assert.equal(w.findAll((e) => (e.className ?? "").startsWith("radar-wrap")).length, 0, "no chart");
+  assert.equal(w.findAll((e) => (e.className ?? "").startsWith("gbar ")).length, 0, "no bar: the steps are in the Details");
+  const text = w.textContent;
+  assert.ok(!text.includes("Hidden Power"));
+  for (const want of ["Details", "Not hatched yet", `Hatch~${(255 - 55 + 10 * 256).toLocaleString("en-US")} steps once collected`,
+    "Ability", "Moves", "(if collected now)"]) assert.ok(text.includes(want), want);
+  assert.ok(text.indexOf("Details") < text.indexOf("Moves"));
 });
 
 test("card back on the field (singles): STAB x type chart against the rival", () => {

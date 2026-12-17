@@ -552,6 +552,40 @@ test("Day Care: a list per Day Care with Pokemon, steps short in the row; the ca
   click("main");
 });
 
+test("an egg waiting at Four Island: a row after its parents; a dot on the PC button until the Day Care page shows", async () => {
+  const left = snap.party[0];
+  const parent = (pid) => ({ ...left, pid, stats: undefined, hp: undefined, status: undefined, slot: 1, steps: 300, levelLeft: left.level });
+  const send = (eggPid, seq) => source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq, battle: null,
+    daycare: [{ place: "fourIsland", eggReady: eggPid != null, eggPid, mons: [parent(0x100), parent(0x1FF)] }] }) });
+  const pcButton = () => dom.nav.children.find((b) => b.dataset.screen === "box");
+  const settle = () => new Promise((r) => setTimeout(r, 5));
+  click("box"); // (the PC button goes back to the page shown last: make it the PC)
+  dom["page-dots"].children.find((b) => b.dataset.page === "box").listeners.click[0]();
+  click("main");
+  send(0x2345, 401);
+  await settle();
+  const rows = dom.daycare.children[0].children.filter((c) => c.className === "box-row");
+  assert.equal(rows.length, 3, "the two parents and the egg");
+  assert.equal(rows[2].children.at(-1).textContent, "", "the egg: no steps");
+  assert.ok(pcButton().classList.contains("notify"), "the dot");
+  assert.match(pcButton().attrs["aria-label"], /egg/i);
+  click("box");
+  assert.ok(pcButton().classList.contains("notify"), "the PC page: still there");
+  dom["page-dots"].children.find((b) => b.dataset.page === "daycare").listeners.click[0]();
+  await settle();
+  assert.ok(!pcButton().classList.contains("notify"), "the Day Care page: gone");
+  click("main");
+  send(0x2345, 402);
+  await settle();
+  assert.ok(!pcButton().classList.contains("notify"), "the same egg: not again");
+  send(0x6789, 403);
+  await settle();
+  assert.ok(pcButton().classList.contains("notify"), "a new egg: the dot again");
+  send(null, 404);
+  await settle();
+  assert.ok(!pcButton().classList.contains("notify"), "collected: none");
+});
+
 test("PC/Day Care card: a slot per Pokemon, cards only around the one shown; a swipe draws the new far one alone", async () => {
   const left = snap.party[0];
   const mons = [0, 1, 2, 3, 4, 5, 6].map((k) => ({ ...left, pid: left.pid + k, stats: undefined, hp: undefined, status: undefined, slot: 1, steps: k, levelLeft: left.level }));

@@ -19,6 +19,7 @@ import { createIconStore } from "./lib/icons.js";
 import { openStore } from "./lib/store.js";
 import { createData, gameKey } from "./lib/data.js";
 import { barAnimation } from "./lib/bars.js";
+import { waitingEgg } from "./lib/eggs.js";
 
 const $ = (id) => document.getElementById(id);
 let i18n, settings, connection, lastSnap = null, connState = "connecting";
@@ -203,8 +204,26 @@ function showScreen(name) {
   const navOf = (n) => (n === "party" || n === "battle" ? "main" : n === "daycare" ? "box" : n);
   for (const b of $("nav").children) b.setAttribute?.("aria-current", b.dataset?.screen === navOf(name) ? "page" : "false");
   updateMainButton();
+  updateEggDot();
   // a message in place of the screen (nothing to show, an empty party…): it depends on the screen
   if (i18n && (!lastSnap || !isCompatible(lastSnap) || lastSnap.status?.state !== "ok" || !lastSnap.party?.length)) render();
+}
+// An egg waiting at the Day Care that hasn't been looked at yet: a dot on the nav's PC button,
+// until the Day Care page shows (remembered per game: the dot comes back only for a new egg)
+function updateEggDot() {
+  const key = lastSnap ? gameKey(lastSnap) : null;
+  const pid = lastSnap?.daycare?.find?.((p) => p.place === "fourIsland")?.eggPid ?? null;
+  let show = false;
+  if (key && pid != null) {
+    const seen = data.eggSeenNow(key);
+    if (seen === undefined) data.loadEggSeen(key).then(updateEggDot, () => {});
+    else if (screen === "daycare") { if (seen !== pid) data.markEggSeen(key, pid).catch(() => {}); }
+    else show = seen !== pid;
+  }
+  const b = [...$("nav").children].find((x) => x.dataset?.screen === "box");
+  if (!b) return;
+  b.classList.toggle("notify", show);
+  if (i18n) b.setAttribute("aria-label", i18n.t("nav.box") + (show ? ` (${i18n.t("nav.eggReady")})` : ""));
 }
 // the top bar's title: the screen shown; on the Party screen in battle, whose
 // row you look at (the opponent's: a trainer's or a wild Pokemon)
@@ -708,6 +727,9 @@ function renderDaycare(snap) {
     const list = [];
     const sections = places.map((pl) => {
       const entries = boxEntries([{ index: 0, mons: pl.mons }], snap).map((e) => ({ ...e, steps: e.mon.steps ?? 0 }));
+      // the egg waiting to be collected (Four Island): what is known of it already, after the parents
+      const egg = waitingEgg(pl, snap);
+      if (egg) entries.push(...boxEntries([{ index: 0, mons: [egg] }], snap));
       const rows = entries.map((e) => {
         const i = list.push(e) - 1;
         return boxRow(e, { snap, icons: rowIcon }, () => openBoxCard(i, "daycare"));
@@ -1207,6 +1229,7 @@ const mismatchKey = (snap) => (snap.v > CONTRACT_VERSION ? "incompatible.newer" 
 
 function render() {
   renderPage();
+  updateEggDot();
   animateBars();
   resumeTurns();
 }

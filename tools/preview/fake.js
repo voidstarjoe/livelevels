@@ -91,7 +91,8 @@
       if (q.get("page") === "daycare") setTimeout(() => { const e = document.getElementById("screen-box");
         e.dispatchEvent(new PointerEvent("pointerdown", { clientX: 300, clientY: 300 }));
         e.dispatchEvent(new PointerEvent("pointerup", { clientX: 100, clientY: 300 })); }, 300);
-      if (q.has("dcopen")) setTimeout(() => document.querySelector("#daycare .box-row")?.click(), 700); // the first Day Care card
+      // the first Day Care card (dcopen=<n>: the n-th row's)
+      if (q.has("dcopen")) setTimeout(() => document.querySelectorAll("#daycare .box-row")[Number(q.get("dcopen")) || 0]?.click(), 700);
       // drawer: opens the first party bar on screen (drawer=<n>: the n-th, e.g. on the Battle screen 0 = the opponent's, 1 = yours)
       if (q.has("drawer")) setTimeout(() => [...document.querySelectorAll(".drawer-tab")].filter((b) => b.offsetParent)[Number(q.get("drawer")) || 0]?.click(), 500);
       if (q.has("right")) document.documentElement.classList.add("drawer-right");

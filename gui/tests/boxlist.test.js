@@ -15,8 +15,8 @@ const list = [
     ivs: { hp: 30, atk: 20, def: 25, spe: 24, spa: 31, spd: 10 } }),
   e("GYARADOS", 2, 3, { types: [11, 2], grade: "C", ivTotal: 80, dex: 130, level: 30, natureFit: "harmful", hpType: 10,
     ivs: { hp: 9, atk: 31, def: 8, spe: 12, spa: 10, spd: 10 } }),
-  e("EGG", 1, 9, { types: [], grade: null, ivTotal: 90, dex: 9999, level: 5, isEgg: true,
-    ivs: { hp: 31, atk: 31, def: 31, spe: 31, spa: 31, spd: 31 } }),
+  // (an egg waiting at a Day Care: IVs not decided yet)
+  e("EGG", 1, 9, { types: [], grade: null, ivTotal: 90, dex: 9999, level: 5, isEgg: true, ivs: null }),
 ];
 const names = (l) => l.map((x) => x.name);
 
@@ -35,14 +35,14 @@ test("filters: species text, types (OR: either slot), minimum grade; AND between
   assert.deepEqual(names(filterEntries(list, { text: "  sQu " })), ["SQUIRTLE"]);
   assert.deepEqual(names(filterEntries(list, { types: [2] })), ["PIDGEY", "GYARADOS"], "FLYING in slot 2 counts");
   assert.deepEqual(names(filterEntries(list, { types: [11, 0] })), ["PIDGEY", "SQUIRTLE", "GYARADOS"], "WATER or NORMAL");
-  assert.deepEqual(names(filterEntries(list, { grade: { op: "gte", value: "B+" } })), ["PIDGEY", "SQUIRTLE"], "eggs have no grade");
+  assert.deepEqual(names(filterEntries(list, { grade: { op: "gte", value: "B+" } })), ["PIDGEY", "SQUIRTLE"], "unknown IVs: no grade");
   assert.deepEqual(names(filterEntries(list, { grade: { op: "lte", value: "B+" } })), ["PIDGEY", "GYARADOS"], "at most B+");
   assert.deepEqual(names(filterEntries(list, { grade: { op: "eq", values: ["A", "C"] } })), ["SQUIRTLE", "GYARADOS"], "exactly A or C");
   assert.deepEqual(names(filterEntries(list, { grade: { op: "eq", values: [] } })), [], "exactly nothing");
   assert.deepEqual(names(filterEntries(list, { types: [11], grade: { op: "gte", value: "B" } })), ["SQUIRTLE"], "WATER and at least B");
   assert.equal(filterEntries(list, {}).length, 4, "no filters: everything");
   assert.deepEqual(names(filterEntries(list, { natures: ["ideal", "good"] })), ["PIDGEY", "SQUIRTLE"], "nature fit: any of them");
-  assert.deepEqual(names(filterEntries(list, { stats: { spe: 24 } })), ["PIDGEY", "SQUIRTLE"], "Spe at least 24 (not the egg)");
+  assert.deepEqual(names(filterEntries(list, { stats: { spe: 24 } })), ["PIDGEY", "SQUIRTLE"], "Spe at least 24 (not the egg: IVs unknown)");
   assert.deepEqual(names(filterEntries(list, { stats: { atk: 31 } })), ["GYARADOS"]);
   assert.deepEqual(names(filterEntries(list, { stats: { atk: 20, spe: 24 } })), ["PIDGEY", "SQUIRTLE"], "every stat set must hold");
   assert.deepEqual(names(filterEntries(list, { stats: { atk: 21, spe: 24 } })), ["PIDGEY"]);

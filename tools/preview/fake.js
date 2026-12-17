@@ -92,7 +92,8 @@
         e.dispatchEvent(new PointerEvent("pointerdown", { clientX: 300, clientY: 300 }));
         e.dispatchEvent(new PointerEvent("pointerup", { clientX: 100, clientY: 300 })); }, 300);
       if (q.has("dcopen")) setTimeout(() => document.querySelector("#daycare .box-row")?.click(), 700); // the first Day Care card
-      if (q.has("drawer")) setTimeout(() => document.querySelector(".drawer:not([hidden]) .drawer-tab")?.click(), 500);
+      // drawer: opens the first party bar on screen (drawer=<n>: the n-th, e.g. on the Battle screen 0 = the opponent's, 1 = yours)
+      if (q.has("drawer")) setTimeout(() => [...document.querySelectorAll(".drawer-tab")].filter((b) => b.offsetParent)[Number(q.get("drawer")) || 0]?.click(), 500);
       if (q.has("right")) document.documentElement.classList.add("drawer-right");
       if (q.has("openrow")) setTimeout(() => document.querySelectorAll(".box-row")[Number(q.get("openrow")) || 0]?.click(), 500);
       if (q.has("search")) setTimeout(() => { const i = document.getElementById("box-search");

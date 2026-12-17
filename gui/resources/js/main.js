@@ -315,55 +315,77 @@ function slide(card, onField, row) {
 const rowTop = (which, rows) => (which === "foe" ? 0 : rows.scrollHeight);
 
 // --- party drawer -------------------------------------------------------------
-// Phones: on the edge of every card carousel of the Party screen (the party out
-// of battle; in battle your row and the opponent's) a small tab; tapping it
-// slides out, over the card, a column with the icons
-// of that carousel's Pokemon: the one shown has a border, fainted ones are
-// grey, the ones on the field have a mark. A tap on an icon scrolls the cards
-// to it (the border moves there at once); the drawer stays open until the tab
-// is tapped again (its arrow turns once the drawer is out) or something else
-// is tapped. The side (left/right) is a setting (html.drawer-right).
-const drawers = new Map(); // host element -> drawer
+// Phones: on the screen's edge a small tab for every list of Pokemon (the Party
+// screen: the party out of battle, your row and the opponent's in battle; the
+// Battle screen: one per half). Tapping it slides out of it a bar over the cards,
+// up to the other edge (the tab and the bar are one piece; the tab's arrow turns
+// once the bar is out): a title (your name / the opposing trainer's / "Wild
+// Pokemon"), then the Pokemon on one row, the level under each icon (the
+// opponent's: its EV yield too). The one shown has a border, fainted ones are
+// grey, the ones on the field have a red dot. On the Party screen a tap on an
+// icon scrolls the cards to it (the border moves there at once) and the bar stays
+// open; on the Battle screen it opens that Pokemon's card. The bar closes with the
+// tab, a tap anywhere else or the app's back button. The side (left/right) is a
+// setting (html.drawer-right). Drawers are kept by key across re-renders (the
+// Battle screen's halves are drawn anew: the drawer moves into the new one).
+const drawers = new Map(); // key -> drawer
 function setDrawer(d, open) {
   d.root.classList.toggle("open", open);
-  d.tab.setAttribute("aria-expanded", String(open));
+  for (const tab of d.tabs) tab.setAttribute("aria-expanded", String(open));
 }
 // the border: on the card shown (the nearest one while swiping, so it moves
 // as soon as the next card is past the middle), or on the icon just tapped
-// while the cards scroll there (d.target)
-function markCurrent(d, i = slideIndex(d.track)) {
-  [...d.panel.children].forEach((b, k) => b.classList?.toggle("current", k === i));
+// while the cards scroll there (d.target); none without cards (Battle screen)
+function markCurrent(d, i = d.track ? slideIndex(d.track) : -1) {
+  [...d.list.children].forEach((b, k) => b.classList?.toggle("current", k === i));
 }
-function drawerFor(host, track) {
-  let d = drawers.get(host);
-  if (d) { d.track = track; return d; }
-  const panel = el("div", { class: "drawer-panel" });
-  const tab = el("button", { type: "button", class: "drawer-tab", "aria-expanded": "false",
-    "aria-label": i18n.t("drawer.toggle") }, el("span", { class: "drawer-chev", "aria-hidden": "true" }));
-  const slideEl = el("div", { class: "drawer-slide" }, panel, tab);
-  const root = el("div", { class: "drawer" }, slideEl);
-  host.append(root); // hosts: #party and the battle rows (position: relative in styles.css)
-  d = { root, slideEl, panel, tab, track, target: null };
-  tab.addEventListener("click", () => setDrawer(d, !root.classList.contains("open")));
-  track.addEventListener("scroll", () => {
-    const i = slideIndex(d.track);
-    if (d.target != null) { if (i === d.target) d.target = null; return; } // on its way to the tapped one
-    markCurrent(d, i);
-  }, { passive: true });
-  // a finger on the cards (or a scroll that never got there) cancels the target
-  track.addEventListener("pointerdown", () => { d.target = null; });
-  drawers.set(host, d);
+function drawerFor(key, host, track) {
+  let d = drawers.get(key);
+  if (!d) {
+    const title = el("div", { class: "drawer-title" });
+    const list = el("div", { class: "drawer-list" });
+    const panel = el("div", { class: "drawer-panel" }, title, list);
+    // a tab at each end of the bar, moving with it: the outer one (closed: on the
+    // screen's edge, its arrow inward) opens it, the inner one (open: on the edge,
+    // its arrow outward) closes it
+    const tab = (cls) => el("button", { type: "button", class: "drawer-tab " + cls, "aria-expanded": "false",
+      "aria-label": i18n.t("drawer.toggle") }, el("span", { class: "drawer-chev", "aria-hidden": "true" }));
+    const tabs = [tab("tab-close"), tab("tab-open")];
+    const root = el("div", { class: "drawer" }, el("div", { class: "drawer-slide" }, tabs[0], panel, tabs[1]));
+    d = { key, root, title, list, tabs, track: null, target: null };
+    for (const b of tabs) b.addEventListener("click", () => setDrawer(d, !root.classList.contains("open")));
+    drawers.set(key, d);
+  }
+  if (d.root.parentNode !== host) host.append(d.root); // hosts: position: relative in styles.css
+  if (track && d.track !== track) {
+    d.track = track;
+    track.addEventListener("scroll", () => {
+      if (d.track !== track) return;
+      const i = slideIndex(track);
+      if (d.target != null) { if (i === d.target) d.target = null; return; } // on its way to the tapped one
+      markCurrent(d, i);
+    }, { passive: true });
+    // a finger on the cards (or a scroll that never got there) cancels the target
+    track.addEventListener("pointerdown", () => { d.target = null; });
+  }
+  if (!track) d.track = null;
   return d;
 }
-// items: one per Pokemon of the carousel, in its order: { url, mark, label, fainted, onField }
-// (mark: the held-item mark's URL, or null)
-function fillDrawer(host, track, items) {
-  const d = drawerFor(host, track);
-  d.panel.replaceChildren(...items.map((it, i) => {
+// title: the bar's title (nodes); items: one per Pokemon, in the list's order:
+// { url, mark (the held-item mark's URL or null), label, level, yields (lines, or
+// null), invalid, fainted, onField }; onPick(i): the Battle screen's tap (no cards to scroll)
+function fillDrawer(key, host, track, { title, items, onPick = null }) {
+  const d = drawerFor(key, host, track);
+  d.title.replaceChildren(...[title].flat());
+  d.list.replaceChildren(...items.map((it, i) => {
     const b = el("button", { type: "button", "aria-label": it.label,
       class: "drawer-mon" + (it.invalid ? " invalid" : "") + (it.fainted ? " fainted" : "") + (it.onField ? " on-field" : "") },
-    monIcon(it.url, it.mark));
-    b.addEventListener("click", () => { // the drawer stays open
+    el("span", { class: "drawer-icon" }, monIcon(it.url, it.mark)),
+    el("span", { class: "drawer-lvl" }, it.level != null ? `Lv.${it.level}` : ""),
+    it.yields ? el("span", { class: "drawer-yield muted" }, it.yields.map((y) => el("span", {}, y))) : null);
+    b.addEventListener("click", () => {
+      if (onPick) { setDrawer(d, false); onPick(i); return; }
+      // the drawer stays open
       d.target = i === slideIndex(d.track) ? null : i;
       clearTimeout(d.targetTimer);
       d.targetTimer = setTimeout(() => { d.target = null; markCurrent(d); }, 1000);
@@ -372,13 +394,50 @@ function fillDrawer(host, track, items) {
     });
     return b;
   }));
-  markCurrent(d, d.target ?? slideIndex(d.track));
+  markCurrent(d, d.track ? d.target ?? slideIndex(d.track) : -1);
 }
-// a tap anywhere else closes the open drawers
-function closeDrawersOutside(e) {
-  for (const d of drawers.values()) {
-    if (d.root.classList.contains("open") && !d.root.contains?.(e.target)) setDrawer(d, false);
+// the bar's title: "Trainer: <your name>" (in the game's blue/red), the opposing
+// trainer's class and name, or "Wild Pokemon"
+function drawerTitle(snap, side) {
+  const t = i18n.t;
+  if (side === "player") {
+    const name = snap.save?.playerName;
+    return name ? [el("span", { class: "muted" }, t("drawer.trainer") + " "), el("span", { class: snap.save.playerFemale ? "ot-f" : "ot-m" }, name)] : [];
   }
+  const tr = snap.battle?.trainer;
+  if (!snap.battle) return [];
+  if (snap.battle.kind !== "trainer") return [el("span", {}, t("view.wild"))];
+  if (!tr) return [el("span", {}, t("view.opponent"))]; // (the trainer not read)
+  return [el("span", { class: "muted" }, t("drawer.trainer") + " "), el("span", {}, [tr.className, tr.name].filter(Boolean).join(" "))];
+}
+// a tap outside every drawer closes the open ones; a tap on a drawer (its tabs,
+// its bar) is that drawer's business: the Battle screen's two bars can stay open together
+// That tap only closes them: the click it makes is swallowed (e.g. a Battle screen card
+// under it doesn't open).
+let swallowClick = false, swallowTimer = null;
+function closeDrawersOutside(e) {
+  swallowClick = false;
+  const all = [...drawers.values()];
+  if (all.some((d) => d.root.contains?.(e.target))) return;
+  const open = all.filter((d) => d.root.classList.contains("open"));
+  for (const d of open) setDrawer(d, false);
+  if (open.length) {
+    swallowClick = true; // (a drag makes no click: forgotten at the next tap or soon)
+    clearTimeout(swallowTimer);
+    swallowTimer = setTimeout(() => { swallowClick = false; }, 1000);
+  }
+}
+function swallowClosingClick(e) {
+  if (!swallowClick) return;
+  swallowClick = false;
+  e.stopPropagation();
+  e.preventDefault();
+}
+// the app's back button: closes the open drawers (true if there was one)
+function closeOpenDrawers() {
+  let any = false;
+  for (const d of drawers.values()) if (d.root.classList.contains("open")) { setDrawer(d, false); any = true; }
+  return any;
 }
 
 // --- radar room ---------------------------------------------------------------
@@ -1150,6 +1209,16 @@ function renderPage() {
         ...fold(own ? "own" : "wild") };
     };
 
+    // the drawers' Pokemon (the opponent's: with their EV yield)
+    const drawerItems = (list, side) => list.map((m) => {
+      const a = activeOf(side, m.slot), hp = a?.hp ?? m.hp;
+      const y = side === "opponent" && !m.invalid && !m.isEgg ? snap.catalog.species[String(m.speciesId)]?.evYield : null;
+      return { url: icons.get(game, m.invalid ? 0 : m.isEgg ? "egg" : m.speciesId, true), mark: heldMark(game, m),
+        invalid: !!m.invalid, label: m.invalid ? t("mon.invalid") : m.nickname || speciesName(snap, m.speciesId),
+        level: m.invalid || m.isEgg ? null : m.level, yields: y ? STAT_KEYS.filter((k) => y[k] > 0).map((k) => `+${y[k]} ${STAT_LABELS[k]}`) : null,
+        fainted: !m.isEgg && hp?.current === 0, onField: !!a };
+    });
+
     // out of battle the party card fills the screen's height (styles.css: .fill);
     // in battle the screen shows the two rows
     $("screen-party").className = "screen " + (inBattle ? "battle" : "fill");
@@ -1159,14 +1228,11 @@ function renderPage() {
       battleRows(party.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, true)), !!activeOf("player", m.slot), "own")),
         foes.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, false)), !!activeOf("opponent", m.slot), "foe")),
         party.map((m) => m.slot), foes.map((m) => m.slot));
-      const drawerItems = (list, side) => list.map((m) => {
-        const a = activeOf(side, m.slot), hp = a?.hp ?? m.hp;
-        return { url: icons.get(game, m.invalid ? 0 : m.isEgg ? "egg" : m.speciesId, true), mark: heldMark(game, m),
-          invalid: !!m.invalid, label: m.invalid ? t("mon.invalid") : m.nickname || speciesName(snap, m.speciesId),
-          fainted: !m.isEgg && hp?.current === 0, onField: !!a };
-      });
-      fillDrawer(rowsView.ownRow, rowsView.own, drawerItems(party, "player"));
-      fillDrawer(rowsView.foeRow, rowsView.foe, drawerItems(foes, "opponent"));
+      // (a title per bar: its nodes can't be in two places)
+      const ownBar = () => ({ title: drawerTitle(snap, "player"), items: drawerItems(party, "player") });
+      const foeBar = () => ({ title: drawerTitle(snap, "opponent"), items: drawerItems(foes, "opponent") });
+      fillDrawer("own", rowsView.ownRow, rowsView.own, ownBar());
+      fillDrawer("foe", rowsView.foeRow, rowsView.foe, foeBar());
       if (started) {
         // the Party screen shows your row first (below the opponent's), on
         // the card the party carousel was showing
@@ -1192,7 +1258,11 @@ function renderPage() {
       // between the halves a discreet divider: "VS" (the opponent's half above, yours below)
       const divider = el("div", { class: "bdivider", "aria-hidden": "true" },
         el("span", {}, "VS"));
-      $("battle").replaceChildren(half("foe", tiles("opponent")), divider, half("own", tiles("player")));
+      const foeHalf = half("foe", tiles("opponent")), ownHalf = half("own", tiles("player"));
+      $("battle").replaceChildren(foeHalf, divider, ownHalf);
+      // each half: its side's bar (a tap opens that Pokemon's card on the Party screen)
+      fillDrawer("bfoe", foeHalf, null, { ...foeBar(), onPick: (i) => openCard("foe", foes[i].slot) });
+      fillDrawer("bown", ownHalf, null, { ...ownBar(), onPick: (i) => openCard("own", party[i].slot) });
       $("battle").hidden = false;
     } else {
       cardSection("party", t("section.party"), party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, true))));
@@ -1203,10 +1273,7 @@ function renderPage() {
         $("status").querySelector?.(".loading-area")?.remove();
         $("status").hidden = false;
       }
-      fillDrawer($("party"), carousels.party.track, party.map((m) => ({
-        url: icons.get(game, m.invalid ? 0 : m.isEgg ? "egg" : m.speciesId, true), mark: heldMark(game, m),
-        invalid: !!m.invalid, label: m.invalid ? t("mon.invalid") : m.nickname || speciesName(snap, m.speciesId),
-        fainted: !m.isEgg && m.hp?.current === 0, onField: false })));
+      fillDrawer("party", $("party"), carousels.party.track, { title: drawerTitle(snap, "player"), items: drawerItems(party, "player") });
       $("battle").replaceChildren();
       if (ended) showSlide(carousels.party?.track, endIndex, false);
     }
@@ -1544,6 +1611,7 @@ async function main() {
     await saveSettings(settings);
   });
   document.addEventListener?.("pointerdown", closeDrawersOutside);
+  document.addEventListener?.("click", swallowClosingClick, true); // (capture: before the card's own listener)
   // the drawer's side applies (and is saved) at once, no need for Apply
   $("drawer-side").addEventListener("change", async () => {
     settings = { ...settings, drawerSide: $("drawer-side").value };
@@ -1670,6 +1738,7 @@ function setupApp() {
     if (!$("scanner").hidden) closeScanner();
     else if (!$("sheet").hidden) closeSheet();
     else if (!$("overlay").hidden) closeBoxCard();
+    else if (closeOpenDrawers()) { /* a party bar was open: closed */ }
     else if (screen === "games" && viewKey) { showScreen("party"); render(); }
     else if (screen === "daycare") showPage("box");
     else if (canGoBack) history.back();

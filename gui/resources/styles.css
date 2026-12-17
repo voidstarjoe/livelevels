@@ -901,69 +901,75 @@ html.anim-normal .collapsible.open .sec-inner { opacity: 1; transition: opacity 
 .iv-slider { flex: 1; accent-color: var(--accent); touch-action: pan-x; }
 .iv-slider-value { min-width: 9rem; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* Party drawer (phones): a tab on the edge of each card carousel; the panel
-   with the icons slides out over the card (0.18 s), the tab's arrow turns
-   once it is out. Closed, only the tab shows (the slide is moved out by the
-   panel's width: --tab-w is the tab's width). */
-#party, .rows > .row { position: relative; }
+/* Party drawer (phones): for each list of Pokemon a bar with a tab at each end,
+   moving as one piece (0.18 s). Closed, only the tab at the bar's far end shows
+   on the screen's edge (its arrow inward); tapped, the whole piece slides across:
+   that tab goes past the other edge, the bar covers the cards and the tab at its
+   near end comes to the edge (its arrow outward: it closes it). The bar has no
+   border at its far end (it runs past the screen); outside the screen nothing
+   shows (the drawer clips) and nothing but the tabs and the open bar takes taps. */
+#party, .rows > .row, .bhalf { position: relative; }
 .drawer {
-  --tab-w: 1.27rem; position: absolute; z-index: 5; top: 0; bottom: 0; left: 0;
-  display: flex; align-items: center; pointer-events: none;
+  --tab-w: 1.27rem; position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; right: 0;
+  display: flex; align-items: center; overflow: hidden; pointer-events: none;
 }
 .drawer-slide {
-  display: flex; align-items: center; pointer-events: auto;
+  flex: none; display: flex; align-items: center; width: calc(100% + var(--tab-w));
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.4));
   transform: translateX(calc(-100% + var(--tab-w))); transition: transform 0.18s ease-out;
 }
 .drawer.open .drawer-slide { transform: none; }
-/* closed: the panel is hidden once it has slid away (else its shadow shows on
-   the edge, and its icons could get the keyboard focus) */
-.drawer:not(.open) .drawer-panel { visibility: hidden; transition: visibility 0s linear 0.18s; }
-.drawer-panel {
-  display: grid; gap: 0.44rem; padding: 0.55rem;
-  background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--border); border-left: 0;
-  border-radius: 0 12px 12px 0; box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
-}
 .drawer-tab {
-  display: grid; place-items: center; width: var(--tab-w); height: 3.75rem; padding: 0; margin-left: -1px;
-  background: var(--panel); border: 1px solid var(--border); border-left: 0; border-radius: 0 8px 8px 0;
-  color: var(--muted); box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
+  position: relative; z-index: 1; flex: none; display: grid; place-items: center;
+  width: var(--tab-w); height: 3.75rem; min-height: 0; padding: 0;
+  background: var(--panel); border: 1px solid var(--border); color: var(--muted); pointer-events: auto;
 }
-/* a chevron pointing inward; it turns (after the slide) when the drawer is out */
-.drawer-chev {
-  width: 0.5rem; height: 0.5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
-  rotate: -45deg; translate: -0.1rem 0; transition: rotate 0s linear 0.18s;
+/* each tab's side on the bar is open (it covers the bar's border there) */
+.drawer-tab.tab-open { margin-left: -1px; border-left-color: var(--panel); border-radius: 0 8px 8px 0; }
+.drawer-tab.tab-close { margin-right: -1px; border-right-color: var(--panel); border-radius: 8px 0 0 8px; }
+.drawer-panel {
+  flex: 1; min-width: 0; display: grid; gap: 0.35rem; padding: 0.5rem 0.3rem 0.55rem; pointer-events: auto;
+  background: var(--panel); border: 1px solid var(--border); border-right: 0; border-radius: 12px 0 0 12px;
 }
-.drawer.open .drawer-chev { rotate: 135deg; translate: 0.1rem 0; }
+/* closed: the bar and its closing tab are hidden once they slid away (no taps, no keyboard focus) */
+.drawer:not(.open) :is(.drawer-panel, .tab-close) { visibility: hidden; pointer-events: none; transition: visibility 0s linear 0.18s; }
+.drawer.open .tab-open { visibility: hidden; transition: visibility 0s linear 0.18s; }
+.drawer-title { font-size: 0.85rem; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drawer-list { display: flex; justify-content: space-around; gap: 0.2rem; }
+/* the arrows: the opening tab's points inward, the closing tab's outward */
+.drawer-chev { width: 0.5rem; height: 0.5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
+.tab-open .drawer-chev { rotate: -45deg; translate: -0.1rem 0; }
+.tab-close .drawer-chev { rotate: 135deg; translate: 0.1rem 0; }
 .drawer-mon {
-  position: relative; display: grid; place-items: center; width: 3.52rem; height: 3.52rem; padding: 0;
-  border: 2px solid transparent; border-radius: 8px; background: none;
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 0.05rem; min-width: 3.2rem; min-height: 0;
+  padding: 0.15rem 0.1rem 0.2rem; border: 2px solid transparent; border-radius: 8px; background: none; color: var(--text);
 }
+.drawer-icon { display: grid; place-items: center; width: 48px; height: 48px; }
 .drawer-mon .icon { width: 48px; height: 48px; }
 .drawer-mon.invalid .icon { width: 41px; height: 41px; } /* the "?" icon: smaller */
+.drawer-lvl { font-size: 0.72rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.drawer-yield { display: grid; font-size: 0.66rem; line-height: 1.15; white-space: nowrap; }
 .drawer-mon.current { border-color: var(--text); }
-.drawer-mon.fainted .icon { filter: grayscale(1); opacity: 0.45; }
+.drawer-mon.fainted .drawer-icon { filter: grayscale(1); opacity: 0.45; }
 /* on the field: a small red dot (the color of the lit battle button) */
 .drawer-mon.on-field::after {
   content: ""; position: absolute; top: 3px; right: 3px; width: 0.55rem; height: 0.55rem; border-radius: 50%;
   background: #ff5a48; box-shadow: 0 0 0 2px var(--panel);
 }
 /* on the right edge: everything mirrored */
-html.drawer-right .drawer { left: auto; right: 0; }
+html.drawer-right .drawer { justify-content: flex-end; }
 html.drawer-right .drawer-slide { flex-direction: row-reverse; transform: translateX(calc(100% - var(--tab-w))); }
 html.drawer-right .drawer.open .drawer-slide { transform: none; }
-html.drawer-right .drawer-panel { border-left: 1px solid var(--border); border-right: 0; border-radius: 12px 0 0 12px; }
-html.drawer-right .drawer-tab { margin: 0 -1px 0 0; border-left: 1px solid var(--border); border-right: 0; border-radius: 8px 0 0 8px; }
-html.drawer-right .drawer-chev { rotate: 135deg; translate: 0.1rem 0; }
-html.drawer-right .drawer.open .drawer-chev { rotate: -45deg; translate: -0.1rem 0; }
-@media (prefers-reduced-motion: reduce) { .drawer-slide, .drawer-chev { transition: none; } }
-/* out of battle the party sits inside main's padding: the drawer goes to the
-   screen's edge (the battle rows are already full width) */
-#party > .drawer { left: -0.5rem; }
-html.drawer-right #party > .drawer { left: auto; right: -0.5rem; }
-@media (min-width: 600px) {
-  #party > .drawer { left: -1rem; }
-  html.drawer-right #party > .drawer { left: auto; right: -1rem; }
-}
+html.drawer-right .drawer-tab.tab-open { margin: 0 -1px 0 0; border-color: var(--border); border-right-color: var(--panel); border-radius: 8px 0 0 8px; }
+html.drawer-right .drawer-tab.tab-close { margin: 0 0 0 -1px; border-color: var(--border); border-left-color: var(--panel); border-radius: 0 8px 8px 0; }
+html.drawer-right .drawer-panel { border-left: 0; border-right: 1px solid var(--border); border-radius: 0 12px 12px 0; }
+html.drawer-right .tab-open .drawer-chev { rotate: 135deg; translate: 0.1rem 0; }
+html.drawer-right .tab-close .drawer-chev { rotate: -45deg; translate: -0.1rem 0; }
+@media (prefers-reduced-motion: reduce) { .drawer-slide { transition: none; } }
+/* out of battle the party sits inside main's padding, the Battle screen too: the
+   drawer goes to the screen's edges (the battle rows are already full width) */
+#party > .drawer, .bhalf > .drawer { left: -0.5rem; right: -0.5rem; }
+@media (min-width: 600px) { #party > .drawer, .bhalf > .drawer { left: -1rem; right: -1rem; } }
 /* desktop: every card is visible, no drawer */
 @media (min-width: 760px) { .drawer { display: none; } }
 

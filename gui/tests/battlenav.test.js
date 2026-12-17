@@ -15,6 +15,9 @@ const IDS = ["conn", "info", "game", "settings-form", "settings-apply", "port", 
   "connect", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
   "host", "keep-awake", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
+// the page's own listeners (document.addEventListener), e.g. the drawers' outside tap
+const pageListeners = {};
+document.addEventListener = (ev, fn) => { (pageListeners[ev] ??= []).push(fn); };
 for (const name of ["box", "main", "settings"]) {
   const b = new FakeElement("button");
   b.dataset.screen = name;
@@ -52,7 +55,7 @@ function send({ battle = null } = {}) {
   source.handlers.snapshot({ data: JSON.stringify({ ...ex, seq: seq++, party,
     opponent: { lastBattle: !battle, party: foes }, battle }) });
 }
-const battle = (own, foe) => ({ kind: "trainer", double: false, pending: !own,
+const battle = (own, foe) => ({ kind: "trainer", trainer: { id: 414, classId: 84, className: "LEADER", name: "BROCK" }, double: false, pending: !own,
   active: own ? [field("player", own), field("opponent", foe)] : [] });
 const rows = () => dom.rows;
 // [your row's track, the opponent's] (on screen the opponent's row is above yours)
@@ -90,7 +93,8 @@ test("battle start on the Party screen: switches to Battle; your row keeps the c
   send({ battle: battle(1, 2) });
   assert.equal(shown(), "battle");
   assert.deepEqual(halves().map((h) => h.className), ["bhalf foe", "bhalf own"], "as in the game: the opponent above");
-  assert.deepEqual(halves().map((h) => h.children.length), [1, 1], "one tile per Pokemon on the field");
+  assert.deepEqual(halves().map((h) => h.children.filter((c) => c.className !== "drawer").length), [1, 1], "one tile per Pokemon on the field");
+  assert.deepEqual(halves().map((h) => h.children.at(-1).className), ["drawer", "drawer"], "and each half its side's bar");
   assert.equal(dom.battle.children[1].className, "bdivider", "a divider between yours and the opponent's");
   assert.equal(rows().scrollTop, OWN, "the Party rows don't jump by themselves");
 });
@@ -126,6 +130,47 @@ test("Party screen title in a battle: the row you look at (a trainer's: Opponent
   click("main");
   assert.equal(title(), "Battle");
   send({ battle: battle(1, 2) }); // (back to the trainer battle for the next tests)
+});
+
+test("Battle screen bars: the opposing trainer's name, the Pokemon with level and EV yield; a tap opens that one's card", () => {
+  const bar = (half) => halves()[half].children.at(-1);
+  const [, panel, tab] = bar(0).children[0].children, [title, list] = panel.children;
+  assert.equal(title.textContent, "Trainer: LEADER BROCK");
+  assert.equal(list.children.length, foes.length, "the opponent's whole party");
+  assert.equal(list.children[0].children[1].textContent, `Lv.${foes[0].level}`);
+  assert.ok(list.children[0].children[2], "its EV yield");
+  tab.listeners.click[0]();
+  assert.equal(bar(0).className, "drawer open");
+  // both bars open together: a tap on the other's tab doesn't close this one; a tap outside closes both
+  const ownTab = bar(1).children[0].children[2];
+  for (const b of [bar(0), bar(1)]) b.contains = (x) => x === b || b.children[0].children.includes(x);
+  pageListeners.pointerdown[0]({ target: ownTab });
+  ownTab.listeners.click[0]();
+  assert.deepEqual([bar(0).className, bar(1).className], ["drawer open", "drawer open"]);
+  pageListeners.pointerdown[0]({ target: ownTab }); // the tab again: only its own bar closes
+  ownTab.listeners.click[0]();
+  assert.deepEqual([bar(0).className, bar(1).className], ["drawer open", "drawer"]);
+  ownTab.listeners.click[0]();
+  pageListeners.pointerdown[0]({ target: dom.battle });
+  assert.deepEqual([bar(0).className, bar(1).className], ["drawer", "drawer"], "a tap outside: both closed");
+  // ... and only that: its click is swallowed (the card under it doesn't open); the next one isn't
+  const clickEvent = () => ({ stopped: false, stopPropagation() { this.stopped = true; }, preventDefault() {} });
+  const first = clickEvent(), second = clickEvent();
+  pageListeners.click[0](first);
+  pageListeners.click[0](second);
+  assert.deepEqual([first.stopped, second.stopped], [true, false]);
+  pageListeners.pointerdown[0]({ target: dom.battle }); // nothing open: a tap is a tap
+  const third = clickEvent();
+  pageListeners.click[0](third);
+  assert.equal(third.stopped, false);
+  tab.listeners.click[0]();
+  list.children[2].listeners.click[0]();
+  assert.equal(shown(), "party", "the card, on the Party screen");
+  assert.deepEqual([rows().scrollTop, tracks()[1].scrollLeft], [FOE, 200], "the opponent's row, its 3rd Pokemon");
+  const foeRowTitle = rows().children.find((r) => r.className === "row foe").children[1].children[0].children[1].children[0];
+  assert.equal(foeRowTitle.textContent, "Trainer: LEADER BROCK", "the Party screen's bar keeps its own title");
+  click("main");
+  assert.equal(bar(0).className, "drawer", "closed again");
 });
 
 test("the opponent switches: the Party rows don't follow", () => {

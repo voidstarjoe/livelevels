@@ -122,7 +122,10 @@ test("a battle snapshot draws the battle cards", () => {
   assert.deepEqual([foe.className, own.className], ["row foe", "row own"]);
   const ownSlides = own.children[0].children, foeSlides = foe.children[0].children;
   // each row has its own drawer: its Pokemon, the one on the field marked
-  const drawerMons = (row) => row.children[1].children[0].children[0].children;
+  const drawerMons = (row) => row.children[1].children[0].children[1].children[1].children;
+  const drawerTitle = (row) => row.children[1].children[0].children[1].children[0].textContent;
+  assert.equal(drawerTitle(foe), "Wild Pokémon");
+  assert.match(drawerMons(foe)[0].children[2].textContent, /^(\+\d (HP|Atk|Def|Spe|SpA|SpD))+$/, "the opponent's: its EV yield");
   assert.deepEqual(drawerMons(own).map((b) => b.className.includes("on-field")), snap.party.map((m) => m.slot === 1));
   assert.deepEqual(drawerMons(foe).map((b) => b.className), ["drawer-mon on-field current"], "the wild one: on the field, shown");
   assert.equal(ownSlides.length, snap.party.length, "the whole party, in party order");
@@ -403,10 +406,14 @@ test("Settings: animations best (default) / normal apply and are saved at once",
   assert.equal(JSON.parse(store["ivev.settings"]).animations, "best");
 });
 
-test("party drawer: the tab opens a column of the party's icons; a tap scrolls the cards there and keeps it open", () => {
+test("party drawer: the tab opens a bar of the party's icons with their level, under your name; a tap scrolls the cards there and keeps it open", () => {
   const drawer = dom.party.children[1], track = dom.party.children[0];
-  const [slideEl] = drawer.children, [panel, tab] = slideEl.children;
+  const [slideEl] = drawer.children, [closeTab, bar, tab] = slideEl.children;
+  const [title, panel] = bar.children; // (panel: the list of Pokemon)
   assert.equal(drawer.className, "drawer", "closed");
+  assert.equal(title.textContent, `Trainer: ${snap.save.playerName}`);
+  assert.equal(panel.children[0].children[1].textContent, `Lv.${snap.party[0].level}`, "the level under the icon");
+  assert.equal(panel.children[0].children.length, 2, "yours: no EV yield");
   assert.equal(panel.children.length, snap.party.length, "one icon per party Pokemon, in order");
   assert.equal(panel.children[0].className, "drawer-mon current", "the card shown has the border");
   tab.listeners.click[0]();
@@ -425,6 +432,10 @@ test("party drawer: the tab opens a column of the party's icons; a tap scrolls t
   assert.equal(drawer.className, "drawer open", "a tap inside: still open");
   pageListeners.pointerdown[0]({ target: dom.party });
   assert.equal(drawer.className, "drawer", "a tap outside: closed");
+  tab.listeners.click[0]();
+  closeTab.listeners.click[0]();
+  assert.equal(drawer.className, "drawer", "the tab at the bar's other end closes it");
+  assert.deepEqual([tab.attrs["aria-expanded"], closeTab.attrs["aria-expanded"]], ["false", "false"]);
   track.scrollLeft = 0;
 });
 

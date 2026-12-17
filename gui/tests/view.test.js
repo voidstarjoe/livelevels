@@ -513,8 +513,14 @@ test("card back: moves (type, category by type, power, accuracy, PP colored like
     ["Flying", "GUST", "Atk", "40", "100", "33/35"],
     ["Normal", "QUICK ATTACK", "Atk", "40", "100", "30/30"]]);
   const text = back.textContent;
-  for (const want of ["Moves", "Origin", "RED", "ID ", "ROUTE 1, Lv. 3", "FireRed"]) assert.ok(text.includes(want), want);
-  assert.ok(text.indexOf("Origin") < text.indexOf("Moves"), "Origin first");
+  for (const want of ["Moves", "Details", "RED", "ID ", "ROUTE 1, Lv. 3", "FireRed", "1,059,860 EXP to Lv.100",
+    "Levels up faster than average until Lv.45, a bit slower after."])
+    assert.ok(text.includes(want), want);
+  assert.ok(text.indexOf("Details") < text.indexOf("Moves"), "Details first");
+  // a kept catalog without the EXP totals: the name alone
+  const noMax = monCard(mon, "#1", { snap: { ...snap, catalog: { ...snap.catalog, expMax: undefined } }, t, own: true,
+    icons: () => null, onFlip() {} }).findAll((e) => e.className === "card-back")[0].textContent;
+  assert.ok(noMax.includes("Medium Slow") && !noMax.includes("EXP to") && noMax.includes("until Lv.45"));
   assert.equal(card.attrs["data-flip"], undefined, "no group given");
   assert.equal(monCard(mon, "#1", { snap, t, own: true, icons: () => null, onFlip() {}, flipGroup: "pc" }).attrs["data-flip"], "pc",
     "its view's group (each view turns its own cards)");

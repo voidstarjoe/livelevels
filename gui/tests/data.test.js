@@ -15,7 +15,7 @@ function backend() {
   const fetchJson = async (url) => {
     calls.push(url);
     if (url.endsWith("/catalog")) return { v: 2, romId: state.romId, species: { 1: { name: "BULBASAUR" } }, items: { 13: "POTION" },
-      moves: { 1: { name: "POUND" } } };
+      moves: { 1: { name: "POUND" } }, expMax: [1000000, 600000, 1640000, 1059860, 800000, 1250000] };
     const n = Number(url.match(/\/box\/(\d+)$/)[1]);
     return { v: 2, romId: state.romId, save: state.save, index: n, name: `BOX ${n + 1}`, hash: state.hashes[n], mons: [] };
   };
@@ -63,6 +63,13 @@ test("catalog: one kept before it had the item names is used as it is (offline),
   await noMoves.catalog("rom1");
   assert.equal(await noMoves.refreshCatalog("rom1"), true, "no moves: fetched again when live");
   assert.equal(noMoves.catalogNow("rom1").moves[1].name, "POUND");
+  // one with the moves but from before the EXP totals: stale too
+  const store4 = memoryStore(), be4 = backend();
+  await store4.put("cat-rom1", { ...old, items: { 13: "POTION" }, moves: { 1: { name: "POUND" } } });
+  const noExp = createData({ store: store4, fetchJson: be4.fetchJson, base: () => "http://x" });
+  await noExp.catalog("rom1");
+  assert.equal(await noExp.refreshCatalog("rom1"), true, "no expMax: fetched again when live");
+  assert.equal(noExp.catalogNow("rom1").expMax[3], 1059860);
 });
 
 test("boxesLoaded: true once the store was read for every box, even if none is there", async () => {

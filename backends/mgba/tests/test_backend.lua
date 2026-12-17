@@ -189,6 +189,9 @@ do
     and chart["0>0"] == nil, "Fire > Grass x2, Grass > Fire x0.5, Normal > Ghost x0, Electric > Ground x0, Normal > Normal not listed")
   assert(cat.locations["88"] == "PALLET TOWN" and cat.locations["117"] == "ROUTE 17"
     and cat.locations["0"] == "LITTLEROOT TOWN" and cat.locations["213"] == nil, "met location names")
+  local em = cat.expMax
+  assert(#em == 6 and em[1] == 1000000 and em[2] == 600000 and em[3] == 1640000 and em[4] == 1059860
+    and em[5] == 800000 and em[6] == 1250000, "EXP at Lv.100 per growth rate (Medium Fast, Erratic, Fluctuating, Medium Slow, Fast, Slow)")
 
   -- each Pokemon's moves (PP Ups counted in the max) and origin
   for _, m in ipairs(got.party) do

@@ -234,6 +234,9 @@ export const CARD_SECTIONS = 5;
 // The back of a card (the flip button turns it; the header stays): the moves
 // and where the Pokemon comes from.
 const HIDDEN_POWER = 237;
+// growth rates by a species' growthRate (the game's order); their i18n key
+const GROWTH = ["Medium Fast", "Erratic", "Fluctuating", "Medium Slow", "Fast", "Slow"];
+const GROWTH_KEY = ["mediumFast", "erratic", "fluctuating", "mediumSlow", "fast", "slow"];
 const GAMES = { 1: "Sapphire", 2: "Ruby", 3: "Emerald", 4: "FireRed", 5: "LeafGreen", 15: "Colosseum/XD" };
 // met locations that aren't map sections (Gen 3)
 const MET_SPECIAL = { 253: "met.giftEgg", 254: "met.trade", 255: "met.fateful" };
@@ -300,12 +303,23 @@ function originList(mon, ctx) {
       el("span", { class: "muted" }, `  ID ${tid}`)),
     el("dt", {}, t("origin.met")), el("dd", {}, met),
     el("dt", {}, t("origin.ball")), el("dd", {}, snap.catalog.items?.[String(o.ball)] ?? `#${o.ball}`),
-    el("dt", {}, t("origin.game")), el("dd", {}, GAMES[o.game] ?? `#${o.game}`));
+    el("dt", {}, t("origin.game")), el("dd", {}, GAMES[o.game] ?? `#${o.game}`),
+    growthRow(mon, ctx));
+}
+// the species' growth rate; under it its total EXP at Lv.100 (a kept catalog may not
+// have it) and what the rate means
+function growthRow(mon, { snap, t }) {
+  const g = snap.catalog.species[String(mon.speciesId)]?.growthRate;
+  if (GROWTH[g] == null) return null;
+  const max = snap.catalog.expMax?.[g];
+  return [el("dt", {}, t("origin.growth")), el("dd", { class: "growth" }, GROWTH[g],
+    max != null ? el("span", { class: "muted" }, t("growth.toMax", { exp: max.toLocaleString("en-US") })) : null,
+    el("span", { class: "muted" }, t(`growth.${GROWTH_KEY[g]}`)))];
 }
 function cardBack(mon, ctx) {
   const { t } = ctx;
   return el("div", { class: "card-back" },
-    el("h4", { class: "back-title" }, t("back.origin")), originList(mon, ctx),
+    el("h4", { class: "back-title" }, t("back.details")), originList(mon, ctx),
     el("h4", { class: "back-title" }, t("back.moves")), movesTable(mon, ctx));
 }
 // the round button at the card's bottom right that turns it

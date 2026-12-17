@@ -304,8 +304,11 @@ local function fullCatalog()
     for i, e in ipairs(rom.typeChart()) do c.typeChart[i] = json.array(e) end
     c.locations = {}
     for loc, name in pairs(rom.locationNames()) do c.locations[tostring(loc)] = name end
+    -- total EXP at Lv.100 per growth rate (index = a species' growthRate)
+    c.expMax = json.array()
+    for g = 0, 5 do c.expMax[g + 1] = rom.expForLevel(g, 100) end
     full.text = json.encode({ v = dto.VERSION, romId = id, species = c.species, abilities = c.abilities, types = c.types,
-      items = c.items, moves = c.moves, typeChart = c.typeChart, locations = c.locations })
+      items = c.items, moves = c.moves, typeChart = c.typeChart, locations = c.locations, expMax = c.expMax })
   end
   return full
 end

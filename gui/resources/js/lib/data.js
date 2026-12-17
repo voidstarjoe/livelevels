@@ -51,7 +51,7 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
       catalogLoads.set(romId, (async () => {
         let c = await store.get(`cat-${romId}`);
         if (!c) c = await fetchCatalog(romId);
-        else if (!c.items || !c.moves) stale.add(romId);
+        else if (!c.items || !c.moves || !c.expMax) stale.add(romId);
         catalogs.set(romId, c);
         return c;
       })().finally(() => catalogLoads.delete(romId)));

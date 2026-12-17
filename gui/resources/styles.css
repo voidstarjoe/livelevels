@@ -344,6 +344,8 @@ table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
   color: #fff; text-align: center; font-size: 0.62rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1.35;
   text-shadow: 1px 1px 0 rgb(0 0 0 / 0.45);
 }
+/* card back, Growth: the EXP total and the meaning on their own lines, aligned with the rate */
+.growth > span { display: block; }
 /* under the card's icon: as tall as a badge even when empty */
 .head-status { display: flex; justify-content: center; min-height: calc(0.62rem * 1.35 + 2px); }
 .status-psn { background: #a040a0; } .status-par { background: #c8a818; } .status-slp { background: #8c8c8c; }

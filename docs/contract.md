@@ -26,7 +26,8 @@ and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `gam
 `save.playerName`, `save.trainerId`, status `"replay"`; (2026-12-15) `catalog.items`,
 `GET /icon/item` (a GUI that kept an older catalog without `items` fetches it again);
 (2026-12-16) `daycare`; Mon `moves`, `origin`, battle `active[].moves`, `catalog.moves`,
-`catalog.typeChart`, `catalog.locations`, `save.playerFemale` (a GUI that kept an older catalog without `moves` fetches it again).
+`catalog.typeChart`, `catalog.locations`, `save.playerFemale` (a GUI that kept an older catalog without `moves` fetches it again);
+(2026-12-17) `catalog.expMax` (likewise fetched again when missing).
 
 ## Transport
 
@@ -191,6 +192,7 @@ use, the item names, the moves, the type chart and the location names. `v` and `
 | `moves[id]` | `name`, `type` (type ID), `power` (0 = no damage; 1 = computed by the move, e.g. Hidden Power), `accuracy` (percent; 0 = never misses), `pp` (base PP) |
 | `typeChart` | `[attacker, defender, factor]` triplets (type IDs; factor 0, 0.5 or 2); pairs not listed are ×1 |
 | `locations[id]` | name of a map section (a Pokémon's `origin.metLocation`) |
+| `expMax` | total EXP at Lv.100 for each growth rate, indexed by a species' `growthRate` (0 Medium Fast, 1 Erratic, 2 Fluctuating, 3 Medium Slow, 4 Fast, 5 Slow) |
 
 ### Box
 

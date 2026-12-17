@@ -167,6 +167,8 @@ export function monIcon(url, mark = null) {
   if (url) img.className = "icon-img";
   return el("span", { class: "icon has-mark" }, url ? img : null, el("img", { class: "held-mark", src: mark, alt: "" }));
 }
+// In a battle, a Pokemon on the field: a small red dot at its icon's top right (as in the party bars)
+const fieldDot = (icon, ctx) => (ctx.onField ? el("span", { class: "field-dot" }, icon) : icon);
 const markOf = (mon, icons) => (mon.heldItemId > 0 && !mon.isEgg ? icons?.("item") ?? null : null);
 
 // ♂ / ♀ after the name, colored as in the game
@@ -186,7 +188,7 @@ function cardHeader(mon, ctx) {
   const eff = natureEffect(mon.natureId);
   return el("header", { class: "card-head" },
     el("div", { class: "icon-col" },
-      monIcon(url, markOf(mon, ctx.icons)),
+      fieldDot(monIcon(url, markOf(mon, ctx.icons)), ctx),
       !mon.isEgg && sp?.nationalDex ? el("span", { class: "dex" }, "#" + String(sp.nationalDex).padStart(3, "0")) : null,
       // on the field the battle copy is the truth (null there = healthy); its room is
       // always kept, so a status appearing doesn't push the card's content down
@@ -258,8 +260,8 @@ function movesTable(mon, ctx, compact = false) {
     return types ? { mon: m, types } : null;
   }).filter(Boolean);
   const vs = catalog.typeChart ? targets : [];
-  const vsHead = () => (vs.length === 1 ? [el("th", { class: "num" }, "×")]
-    : vs.map((v) => el("th", { class: "num vs" }, el("img", { class: "vs-icon", alt: "", src: ctx.icons?.(v.mon.speciesId, true) ?? "" }))));
+  // (a column per Pokemon of the other side on the field, headed by its icon; singles too)
+  const vsHead = () => vs.map((v) => el("th", { class: "num vs" }, el("img", { class: "vs-icon", alt: "", src: ctx.icons?.(v.mon.speciesId, true) ?? "" })));
   const labels = () => [el("th", {}, t("move.cat")), el("th", { class: "num" }, t("move.pow")),
     el("th", { class: "num" }, t("move.acc")), el("th", { class: "num" }, t("move.pp")), vsHead()];
   const rows = moves.map((m) => {
@@ -520,7 +522,7 @@ export function battleTile(mon, ctx, onOpen) {
     + (hp?.current === 0 ? " fainted" : "") + (flip && ctx.flipped ? " flipped" : ""),
   "data-flip": flip ? ctx.flipGroup ?? null : null }, el("div", { class: "bt-body" }, el("div", { class: "bt-info" },
     el("div", { class: "bt-head" },
-      monIcon(url, markOf(mon, ctx.icons)),
+      fieldDot(monIcon(url, markOf(mon, ctx.icons)), ctx),
       el("div", { class: "name" }, el("strong", {}, name), genderMark(genderOf(mon.pid, sp?.genderRatio)),
         isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null),
       // (no nature, no IV grade: in a battle the stats already say what they do; the full card has them)

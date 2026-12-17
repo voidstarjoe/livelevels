@@ -44,7 +44,7 @@ await new Promise((r) => setTimeout(r, 10));
 
 const ex = rawSnap;
 // a party of 4 (slots 1-4) and a trainer with 3 Pokemon (slots 1-3)
-const mon = (slot) => ({ ...ex.party[slot % 2], slot });
+const mon = (slot) => ({ ...ex.party[slot % 2], slot, pid: ex.party[slot % 2].pid + slot * 25 }); // (each its own pid, same nature)
 const party = [1, 2, 3, 4].map(mon);
 const foes = [1, 2, 3].map(mon);
 let seq = 1;
@@ -68,7 +68,10 @@ const halves = () => dom.battle.children.filter((c) => c.className.startsWith("b
 const main = () => navBtn("main");
 // the icon the middle button shows
 const mainIcon = () => main().children.find((c) => c.attrs.hidden === undefined).className;
-const tile = (half, i) => halves()[half].children[i];
+// a half's track: its side's whole party; the cards of the ones on the field are marked
+const btrack = (half) => halves()[half].children[0];
+const tile = (half, i) => btrack(half).children[i];
+const fieldTile = (half) => btrack(half).children.find((c) => c.attrs["data-field"] != null);
 
 source.onopen();
 
@@ -87,32 +90,81 @@ test("battle start on the Party screen: switches to Battle; your row keeps the c
   assert.equal(shown(), "battle");
   assert.equal(main().className, "lit");
   assert.equal(mainIcon(), "ico-party", "on Battle: the (lit) ball, to go to Party");
-  assert.equal(halves()[0].children[0].children[0].className, "spinner", "waiting for the field: the spinner");
+  assert.equal(btrack(0).children[0].children[0].className, "spinner", "waiting for the field: the spinner");
   assert.equal(tracks()[0].scrollLeft, 200, "your row starts on the same card");
   assert.equal(rows().scrollTop, OWN, "your row first (it is below the opponent's)");
   send({ battle: battle(1, 2) });
   assert.equal(shown(), "battle");
   assert.deepEqual(halves().map((h) => h.className), ["bhalf foe", "bhalf own"], "as in the game: the opponent above");
-  assert.deepEqual(halves().map((h) => h.children.filter((c) => c.className !== "drawer").length), [1, 1], "one tile per Pokemon on the field");
+  assert.deepEqual([0, 1].map((h) => btrack(h).children.length), [foes.length, party.length], "a card per Pokemon of the side");
+  assert.deepEqual([0, 1].map((h) => btrack(h).children.filter((c) => c.attrs["data-field"] != null).length), [1, 1], "one on the field each");
+  assert.deepEqual([btrack(0).scrollLeft, btrack(1).scrollLeft], [100, 0], "each half starts on its Pokemon on the field (the opponent's slot 2, your slot 1)");
   assert.deepEqual(halves().map((h) => h.children.at(-1).className), ["drawer", "drawer"], "and each half its side's bar");
   assert.equal(dom.battle.children[1].className, "bdivider", "a divider between yours and the opponent's");
   assert.equal(rows().scrollTop, OWN, "the Party rows don't jump by themselves");
 });
 
 test("a tile opens the full card on the Party screen", () => {
-  tile(0, 0).listeners.click[0](); // the opponent's (top half)
+  fieldTile(0).listeners.click[0](); // the opponent's (top half)
   assert.equal(shown(), "party");
   assert.equal(rows().scrollTop, FOE, "the opponent's row");
   assert.equal(tracks()[1].scrollLeft, 100, "on its slot 2 (slide 2)");
   assert.equal(mainIcon(), "ico-battle", "on Party: the swords, to go back to Battle");
   click("main");
   assert.equal(shown(), "battle");
-  tile(1, 0).listeners.click[0](); // yours (bottom half)
+  fieldTile(1).listeners.click[0](); // yours (bottom half)
   assert.deepEqual([shown(), rows().scrollTop, tracks()[0].scrollLeft], ["party", OWN, 0], "your slot 1");
   click("box");
   assert.equal(mainIcon(), "ico-battle", "from Box in a battle: to Battle");
   click("main");
   assert.equal(shown(), "battle");
+});
+
+test("Battle screen halves swipe through the party: the field marked by a dot; the bench with its stats and its moves' × against the field; where a half stays", () => {
+  const has = (e, cls) => e.findAll((x) => (x.className ?? x.attrs?.class ?? "").split(" ").includes(cls)).length > 0;
+  assert.ok(has(fieldTile(1), "field-dot") && !has(tile(1, 2), "field-dot"), "the dot: only on the field");
+  assert.ok(has(tile(1, 2), "stages"), "a Pokemon on the bench: its stage chart (all at 0) and stats too");
+  btrack(1).scrollLeft = 200; // you look at your slot 3, on the bench
+  send({ battle: battle(1, 2) });
+  assert.equal(btrack(1).scrollLeft, 200, "a new snapshot: it stays there");
+  send({ battle: battle(2, 2) }); // you switch slot 1 for slot 2
+  assert.equal(btrack(1).scrollLeft, 200, "a switch while you look at the bench: it stays there");
+  btrack(1).scrollLeft = 100; // now on slot 2, on the field
+  send({ battle: battle(4, 2) });
+  assert.equal(btrack(1).scrollLeft, 300, "the one you looked at left the field: on the one coming in");
+  send({ battle: battle(1, 2) });
+  btrack(1).scrollLeft = 0;
+});
+
+test("Battle screen: a card's back stays on a swipe, one state per side; the VS turns red off the field and brings both halves back", async () => {
+  const afterTurn = () => new Promise((r) => setTimeout(r, 550)); // (a redraw during the turn draws the side it turns from)
+  const flipBtn = (c) => c.findAll((x) => (x.className ?? "").includes("flip-btn"))[0];
+  const turned = (h) => btrack(h).children.map((c) => c.className.includes("flipped"));
+  flipBtn(tile(1, 0)).listeners.click[0]({ target: { closest: () => true } });
+  await afterTurn();
+  send({ battle: battle(1, 2) });
+  assert.deepEqual(turned(1), party.map(() => true), "your side: every card shows its back (a swipe keeps it)");
+  assert.deepEqual(turned(0), foes.map(() => false), "the opponent's: its own state");
+  flipBtn(tile(1, 0)).listeners.click[0]({ target: { closest: () => true } });
+  await afterTurn();
+  send({ battle: battle(1, 2) });
+  assert.deepEqual(turned(1), party.map(() => false));
+  const vs = dom.battle.children[1];
+  assert.ok(!vs.className.includes("off"), "both halves on the field: a plain VS");
+  btrack(1).scrollLeft = 200;
+  btrack(1).listeners.scroll[0]();
+  assert.ok(vs.className.includes("off"), "your half off its Pokemon on the field: red");
+  btrack(0).scrollLeft = 0;
+  btrack(0).listeners.scroll[0]();
+  vs.listeners.click[0]();
+  assert.deepEqual([btrack(0).scrollLeft, btrack(1).scrollLeft], [100, 0], "a tap: both back on the field");
+  btrack(1).listeners.scroll[0]();
+  assert.ok(!vs.className.includes("off"));
+});
+
+test("Party screen in a battle: the bench's moves show their × against the other side's field too", () => {
+  const card = tracks()[0].children[2]; // your slot 3, on the bench
+  assert.ok(card.findAll((x) => x.tag === "th" && x.className === "num vs").length === 1, "the × column on its back (headed by the rival's icon)");
 });
 
 test("Party screen title in a battle: the row you look at (a trainer's: Opponent; a wild one: Wild Pokémon)", () => {

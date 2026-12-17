@@ -119,6 +119,7 @@
   "nav.battle": "Lotta",
   "battle.yield": "EV yield",
   "battle.evs": "EVs",
+  "battle.reset": "Torna ai Pokémon in campo",
   "conn.offline": "offline",
   "box.search": "Cerca specie…",
   "box.sortLabel": "Ordina",

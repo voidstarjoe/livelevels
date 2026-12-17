@@ -144,6 +144,7 @@
   "nav.battle": "Battle",
   "battle.yield": "EV yield",
   "battle.evs": "EVs",
+  "battle.reset": "Back to the Pokémon on the field",
   "conn.offline": "offline",
   "box.search": "Search species…",
   "box.sortLabel": "Sort",

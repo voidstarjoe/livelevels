@@ -95,6 +95,10 @@
       // drawer: opens the first party bar on screen (drawer=<n>: the n-th, e.g. on the Battle screen 0 = the opponent's, 1 = yours)
       if (q.has("drawer")) setTimeout(() => [...document.querySelectorAll(".drawer-tab")].filter((b) => b.offsetParent)[Number(q.get("drawer")) || 0]?.click(), 500);
       if (q.has("right")) document.documentElement.classList.add("drawer-right");
+      // bscroll=<half>:<n> (Battle screen): that half's track (0 = the opponent's, 1 = yours) moved to its n-th card
+      if (q.has("bscroll")) setTimeout(() => { const [h, n] = q.get("bscroll").split(":").map(Number);
+        const t = document.querySelectorAll("#battle .btrack")[h], c = t?.children[n];
+        if (c) t.scrollTo({ left: c.offsetLeft - t.children[0].offsetLeft, behavior: "auto" }); }, 600);
       if (q.has("openrow")) setTimeout(() => document.querySelectorAll(".box-row")[Number(q.get("openrow")) || 0]?.click(), 500);
       if (q.has("search")) setTimeout(() => { const i = document.getElementById("box-search");
         i.value = q.get("search"); i.dispatchEvent(new Event("input")); }, 500);

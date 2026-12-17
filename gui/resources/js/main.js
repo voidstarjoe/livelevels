@@ -44,12 +44,12 @@ function toggleAnalysis(group) {
 }
 // the cards' back (moves, origin): one state per view, shared by its cards like the
 // Analysis (party: the Party screen, in battle too; pc: the PC and Day Care cards).
-// The Battle screen's cards and tiles turn one by one (battleFlipped: their keys).
+// The Battle screen's halves: one state each (battleFlipped: the sides turned).
 // Turned in place so the turn animates. A redraw during the turn (a snapshot, an
 // icon) draws the new cards on the side they are turning from (flipShown), then
 // resumeTurns() starts their turn at the point the old ones had reached.
 const flipped = { party: false, pc: false };
-const battleFlipped = new Set(); // side + pid of the Battle screen's cards showing their back
+const battleFlipped = new Set(); // the sides ("player", "opponent") whose Battle screen cards show their back
 const turns = new Map(); // data-flip value -> { at: performance.now() of the last turn, on }
 const TURN_MS = 500; // (the turn: 0.45 s "best", 0.28 s "normal")
 const turning = (sel) => { const t = turns.get(sel); return t && performance.now() - t.at < TURN_MS ? t : null; };
@@ -553,6 +553,76 @@ function openCard(which, slot) {
   rows.scrollTo?.({ top: rowTop(which, rows), behavior: "auto" });
   showSlide(track, rowsView.slots[which].indexOf(slot), false);
 }
+// The Battle screen's halves (opponent's above, yours below), made once per battle: each
+// holds a track that swipes through its side's party (kept, so its scroll survives
+// the snapshots) and its side's bar.
+const battleView = { halves: null };
+function battleHalves() {
+  if (battleView.halves && battleView.halves.foe.parentNode === $("battle")) return battleView.halves;
+  const half = (side) => {
+    return el("div", { class: "bhalf " + side }, el("div", { class: "btrack" }));
+  };
+  const foe = half("foe"), own = half("own");
+  // between the halves a discreet divider: "VS"; red when a half has moved off its
+  // Pokemon on the field, then a tap brings both halves back to them
+  const vs = el("button", { type: "button", class: "bdivider", tabindex: -1 }, el("span", {}, "VS"));
+  vs.addEventListener("click", () => { for (const h of [foe, own]) toField(h.children[0], true); });
+  for (const h of [foe, own]) h.children[0].addEventListener("scroll", updateVs, { passive: true });
+  $("battle").replaceChildren(foe, vs, own);
+  battleView.halves = { foe, own, vs };
+  return battleView.halves;
+}
+// A half's cards on the field (their indexes in its track) and the first one shown
+const fieldCards = (track) => [...track.children].flatMap((c, i) => (c.getAttribute?.("data-field") != null ? [i] : []));
+function toField(track, smooth = false) {
+  const f = fieldCards(track);
+  if (f.length) track.scrollTo?.({ left: f[0] * cardStride(track), behavior: smooth ? "smooth" : "auto" });
+}
+// Does every half show all its Pokemon on the field? If not, the VS turns red (a reset button).
+function updateVs() {
+  const h = battleView.halves;
+  if (!h) return;
+  const off = [h.foe, h.own].some(({ children: [track] }) => {
+    const f = fieldCards(track), i = trackIndex(track), seen = track.className.includes("double") ? 2 : 1;
+    return f.some((k) => k < i || k >= i + seen);
+  });
+  h.vs.classList.toggle("off", off);
+  h.vs.setAttribute("aria-hidden", String(!off));
+  if (off) h.vs.setAttribute("aria-label", i18n.t("battle.reset")); else h.vs.removeAttribute("aria-label");
+}
+// A card's distance from the next one in a half's track (doubles: two per page)
+const cardStride = (track) => {
+  const [a, b] = track.children;
+  const d = b && a ? b.offsetLeft - a.offsetLeft : 0;
+  return d > 0 ? d : track.clientWidth;
+};
+const trackIndex = (track) => (track.clientWidth ? Math.round(track.scrollLeft / cardStride(track)) : 0);
+// Puts a half's cards in its track. Where it lands: at the start of a battle (or
+// when it had nothing) on the field; else on the Pokemon you were looking at,
+// unless that one just left the field (then on the field again).
+function fillHalf(half, cards, double, started) {
+  const track = half.children[0];
+  if (!cards.length) { // the field isn't known yet
+    if (!track.querySelector?.(".loading-area")) track.replaceChildren(spinner(i18n.t("loading")));
+    track.className = "btrack";
+    return;
+  }
+  const before = [...track.children].filter((c) => c.getAttribute?.("data-pid") != null);
+  const shown = before[trackIndex(track)] ?? null;
+  const pidOf = (c) => c.getAttribute("data-pid");
+  const fieldNow = (pid) => cards.some((c) => pidOf(c) === pid && c.getAttribute("data-field") != null);
+  const firstField = Math.max(0, cards.findIndex((c) => c.getAttribute("data-field") != null));
+  let to;
+  if (started || !shown) to = double ? 0 : firstField;
+  else if (shown.getAttribute("data-field") != null && !fieldNow(pidOf(shown))) to = double ? 0 : firstField;
+  else to = Math.max(0, cards.findIndex((c) => pidOf(c) === pidOf(shown)));
+  const from = shown ? before.indexOf(shown) : -1;
+  track.className = "btrack" + (double ? " double" : "");
+  track.replaceChildren(...cards);
+  if (to !== from || started) track.scrollTo?.({ left: to * cardStride(track), behavior: "auto" });
+  updateVs();
+}
+
 // At the end of a battle the party carousel shows the card you were on in
 // your row, or your Pokemon that was on the field (opponent's row, Battle screen).
 const battleNav = { ownOnField: [] };
@@ -1217,9 +1287,10 @@ function renderPage() {
     const ctxFor = (m, own) => {
       const a = activeOf(own ? "player" : "opponent", m.slot);
       const rival = a && !b.double ? active.find((x) => x.side !== a.side) ?? null : null;
-      // the other side's Pokemon on the field, left to right as on the game's screen (the back's × columns)
-      const targets = a ? fieldOrder(active, a.side === "player" ? "opponent" : "player") : null;
-      return { snap, t, own, battle: a, rival, targets, trainer: !own && trainer, pokerusNote, icons: iconFor,
+      // the other side's Pokemon on the field, left to right as on the game's screen (the back's
+      // × columns; for the ones on the bench too: what their moves would do)
+      const targets = active.length ? fieldOrder(active, own ? "opponent" : "player") : null;
+      return { snap, t, own, battle: a, onField: !!a, rival, targets, trainer: !own && trainer, pokerusNote, icons: iconFor,
         radarHidden: radarHidden[inBattle ? (own ? "own" : "foe") : "party"],
         ...fold(own ? "own" : "wild") };
     };
@@ -1259,22 +1330,37 @@ function renderPage() {
       const ownNow = onFieldIndexes(rowsView.own);
       if (ownNow.length) battleNav.ownOnField = ownNow;
       // the Battle screen: as in the game, the opponent's above, yours below; singles: a
-      // stripped-down card each, doubles: compact tiles side by side
-      const tiles = (side) => fieldOrder(active, side).map((a) => {
-        const own = side === "player";
-        const m = (own ? party : foes).find((x) => x.slot === a.slot);
-        const make = snap.battle.double ? battleTile : battleCard;
-        return m ? make(m, { ...ctxFor(m, own), battle: a, radarHidden: radarHidden.battle,
-          flipGroup: `b-${side}${m.pid}`, flipped: flipShown(`b-${side}${m.pid}`, battleFlipped.has(`${side}${m.pid}`)), onFlip: () => toggleBattleFlip(`${side}${m.pid}`) },
-          () => openCard(own ? "own" : "foe", a.slot)) : null;
-      }).filter(Boolean);
-      const half = (cls, list) => el("div", { class: "bhalf " + cls },
-        list.length ? list : spinner(t("loading"))); // the field isn't known yet
-      // between the halves a discreet divider: "VS" (the opponent's half above, yours below)
-      const divider = el("div", { class: "bdivider", "aria-hidden": "true" },
-        el("span", {}, "VS"));
-      const foeHalf = half("foe", tiles("opponent")), ownHalf = half("own", tiles("player"));
-      $("battle").replaceChildren(foeHalf, divider, ownHalf);
+      // stripped-down card each, doubles: compact tiles side by side. Each half swipes
+      // through its side's whole party (the ones on the field marked by a dot), so the
+      // moves' × of a Pokemon on the bench can be seen too (against the other side's field)
+      const benchEntry = (m, side) => ({ side, position: null, slot: m.slot, hp: m.hp, stats: m.stats ?? {},
+        stages: { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 }, status: m.status ?? null,
+        sleepTurns: m.sleepTurns ?? 0, moves: m.moves ?? [] });
+      const tiles = (side) => {
+        const own = side === "player", list = own ? party : foes;
+        const field = fieldOrder(active, side);
+        if (!field.length) return [];
+        // doubles: the two on the field first (left to right as in the game), then the rest
+        const order = !snap.battle.double ? list
+          : [...field.map((a) => list.find((x) => x.slot === a.slot)).filter(Boolean), ...list.filter((x) => !activeOf(side, x.slot))];
+        return order.filter((m) => !m.isEgg && !m.invalid).map((m) => {
+          const a = activeOf(side, m.slot);
+          const make = snap.battle.double ? battleTile : battleCard;
+          const base = ctxFor(m, own);
+          const other = own ? "opponent" : "player";
+          const ctx = { ...base, onField: !!a, battle: a ?? benchEntry(m, side), radarHidden: radarHidden.battle,
+            rival: base.rival ?? (snap.battle.double ? null : fieldOrder(active, other)[0] ?? null),
+            // (one front/back state per side: a swipe keeps it)
+            flipGroup: `b-${side}`, flipped: flipShown(`b-${side}`, battleFlipped.has(side)), onFlip: () => toggleBattleFlip(side) };
+          const c = make(m, ctx, () => openCard(own ? "own" : "foe", m.slot));
+          c.setAttribute("data-pid", String(m.pid));
+          if (a) c.setAttribute("data-field", "");
+          return c;
+        });
+      };
+      const { foe: foeHalf, own: ownHalf } = battleHalves();
+      fillHalf(foeHalf, tiles("opponent"), snap.battle.double, started);
+      fillHalf(ownHalf, tiles("player"), snap.battle.double, started);
       // each half: its side's bar (a tap opens that Pokemon's card on the Party screen)
       fillDrawer("bfoe", foeHalf, null, { ...foeBar(), onPick: (i) => openCard("foe", foes[i].slot) });
       fillDrawer("bown", ownHalf, null, { ...ownBar(), onPick: (i) => openCard("own", party[i].slot) });
@@ -1290,6 +1376,7 @@ function renderPage() {
       }
       fillDrawer("party", $("party"), carousels.party.track, { title: drawerTitle(snap, "player"), items: drawerItems(party, "player") });
       $("battle").replaceChildren();
+      battleView.halves = null;
       if (ended) showSlide(carousels.party?.track, endIndex, false);
     }
 

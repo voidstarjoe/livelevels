@@ -561,7 +561,7 @@ test("card back on the field (singles): STAB x type chart against the rival", ()
   const card = monCard(mon, "#1", { snap: s2, t, own: true, battle, rival, icons: () => null, onFlip() {} });
   const last = (r) => r.children.at(-1);
   const body = card.findAll((e) => e.className === "moves")[0].findAll((e) => e.tag === "tr");
-  assert.equal(last(body[0]).textContent, "×", "the column");
+  assert.equal(last(body[0]).className, "num vs", "the column, headed by the rival's icon (singles too)");
   assert.deepEqual(body.slice(1).map((r) => [last(r).textContent, last(r).className]),
     [["1.5", "num factor tier tier-Bm"], ["", ""], ["1.5", "num factor tier tier-Bm"], ["1.5", "num factor tier tier-Bm"]], "STAB on Normal and Flying moves, Sand-Attack: no damage");
   // against a Ghost: Normal moves x0 (the chart), Flying x1.5

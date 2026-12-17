@@ -67,6 +67,15 @@ function toggleBattleFlip(key) {
   if (on) battleFlipped.add(key);
   turn(`b-${key}`, on);
 }
+// The IV radar or the EV histogram (own Pokemon): one state per view, like the cards' back
+// (party: the Party screen; pc: the PC and Day Care cards; battle: the Battle screen, singles);
+// swapped in place so it animates
+const evsShown = { party: false, pc: false, battle: false };
+const evsCtx = (group) => ({ evsGroup: group, evsShown: evsShown[group], onToggleEvs: () => toggleEvs(group) });
+function toggleEvs(group) {
+  evsShown[group] = !evsShown[group];
+  for (const c of document.querySelectorAll(`[data-evs="${group}"]`)) c.classList.toggle("evs-shown", evsShown[group]);
+}
 function toggleFlip(group) {
   flipped[group] = !flipped[group];
   turn(group, flipped[group]);
@@ -1021,7 +1030,7 @@ function overlayCard(e) {
     cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
   const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc,
     radarHidden: radarHidden.overlay, analysisGroup: "pc", analysisOpen: analysisOpen.pc,
-    onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipShown("pc", flipped.pc), onFlip: () => toggleFlip("pc") });
+    onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipShown("pc", flipped.pc), onFlip: () => toggleFlip("pc"), ...evsCtx("pc") });
   // each card carries its own swipe-down hint (it moves with the card)
   c.append(el("span", { class: "card-handle", "aria-hidden": "true" }));
   return c;
@@ -1292,7 +1301,7 @@ function renderPage() {
       const targets = active.length ? fieldOrder(active, own ? "opponent" : "player") : null;
       return { snap, t, own, battle: a, onField: !!a, rival, targets, trainer: !own && trainer, pokerusNote, icons: iconFor,
         radarHidden: radarHidden[inBattle ? (own ? "own" : "foe") : "party"],
-        ...fold(own ? "own" : "wild") };
+        ...fold(own ? "own" : "wild"), ...(own ? evsCtx("party") : {}) };
     };
 
     // the drawers' Pokemon (the opponent's: with their EV yield)
@@ -1349,6 +1358,8 @@ function renderPage() {
           const base = ctxFor(m, own);
           const other = own ? "opponent" : "player";
           const ctx = { ...base, onField: !!a, battle: a ?? benchEntry(m, side), radarHidden: radarHidden.battle,
+            // (singles only: the doubles' tiles have no radar)
+            ...(own && !snap.battle.double ? evsCtx("battle") : { onToggleEvs: null }),
             rival: base.rival ?? (snap.battle.double ? null : fieldOrder(active, other)[0] ?? null),
             // (one front/back state per side: a swipe keeps it)
             flipGroup: `b-${side}`, flipped: flipShown(`b-${side}`, battleFlipped.has(side)), onFlip: () => toggleBattleFlip(side) };

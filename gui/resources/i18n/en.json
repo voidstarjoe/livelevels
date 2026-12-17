@@ -215,6 +215,7 @@
   "status.replay.text": "Your data shows when the recap ends.",
   "back.moves": "Moves",
   "back.details": "Details",
+  "chart.swap": "Switch between the IVs and the EVs",
   "card.flip": "Flip the card",
   "move.cat": "Cat",
   "move.pow": "Pow",

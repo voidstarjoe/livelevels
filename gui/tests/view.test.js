@@ -395,6 +395,28 @@ test("held item: 'Item: NAME' under the bars and the game's mark over the icon; 
   assert.equal(loading.findAll((e) => e.className === "held-mark").length, 0);
 });
 
+test("own Pokemon: a tap swaps the IV radar for the EV histogram (highest value = tallest column); each with its total under it", () => {
+  const mon = { ...snap.party[0], evs: { hp: 0, atk: 10, def: 0, spe: 40, spa: 0, spd: 0 } };
+  let toggles = 0;
+  const card = monCard(mon, "#1", { snap, t, own: true, icons: () => null, evsGroup: "party", evsShown: false, onToggleEvs: () => toggles++ });
+  const wrap = card.findAll((e) => (e.className ?? "").startsWith("radar-wrap"))[0];
+  assert.equal(wrap.className, "radar-wrap swap");
+  assert.equal(card.attrs["data-evs"], "party");
+  const hist = wrap.children.find((c) => (c.attrs?.class ?? "").includes("ev-hist"));
+  const cols = hist.findAll((e) => (e.attrs?.class ?? "").startsWith("col"));
+  assert.equal(cols.length, 2, "a column per stat above 0");
+  const [atk, spe] = cols.map((c) => c.attrs.height);
+  assert.ok(Math.abs(atk - spe / 4) < 0.1, "Atk 10, Spe 40: Spe the tallest, Atk a quarter of it");
+  const totals = wrap.children.filter((c) => (c.className ?? "").startsWith("chart-total")).map((c) => c.textContent);
+  const ivSum = Object.values(mon.ivs).reduce((a, v) => a + v, 0);
+  assert.deepEqual(totals, [`${ivSum} / 186 IVs`, "50 / 510 EVs"]);
+  wrap.listeners.click[0]();
+  assert.equal(toggles, 1);
+  assert.ok(monCard(mon, "#1", { snap, t, own: true, icons: () => null, evsGroup: "party", evsShown: true, onToggleEvs() {} }).className.includes("evs-shown"));
+  const foe = monCard(mon, "#1", { snap, t, own: false, icons: () => null });
+  assert.equal(foe.findAll((e) => (e.className ?? "") === "radar-wrap").length, 1, "no swap where it isn't asked (opponents)");
+});
+
 test("no room for the radar: hidden, the IV row shows the tiers and the verdict (always rendered, shown by CSS)", () => {
   const mon = snap.party[0];
   const card = monCard(mon, "#1", { snap, t, own: true, icons: () => null, radarHidden: true });
@@ -482,7 +504,7 @@ test("Battle screen, singles: a stripped-down card (header, radar + stage chart,
   const foot = turnable.children[2].children;
   assert.deepEqual(foot.map((c) => c.className), ["bt-ability", "flip-btn", "bt-ev"], "ability | arrow | EV yield");
   foot[1].listeners.click[0]();
-  turnable.listeners.click[0]({ target: { closest: (sel) => (sel === ".flip-btn" ? foot[1] : null) } });
+  turnable.listeners.click[0]({ target: { closest: (sel) => (sel.split(", ").includes(".flip-btn") ? foot[1] : null) } });
   assert.deepEqual([flips, opened], [1, 1], "the arrow turns the card; the card doesn't open");
   const ownTurnable = battleCard(mon, { snap, t, own: true, battle: field, icons: () => null, onFlip() {}, flipped: true });
   assert.ok(ownTurnable.className.includes("flipped"));

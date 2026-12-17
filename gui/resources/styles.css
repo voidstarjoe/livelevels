@@ -172,9 +172,9 @@ main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)
     grid-template-rows: auto minmax(var(--viz-min, 0px), auto) auto auto minmax(0, 1fr); }
   #screen-party.fill .card > .viz, .rows .card > .viz { align-self: stretch; container-type: size; }
   #screen-party.fill .viz .radar-wrap, .rows .viz .radar-wrap { flex: none; max-width: none; }
-  #screen-party.fill .viz .radar, .rows .viz .radar { width: auto; max-width: 100%; height: min(305px, 100cqh); }
+  #screen-party.fill .viz .radar, .rows .viz .radar { width: auto; max-width: 100%; height: min(305px, calc(100cqh - var(--cap))); }
   .rows .viz.battle .radar-wrap { flex: 0 1 50%; max-width: 240px; min-width: 0; }
-  .rows .viz.battle .radar { height: min(244px, 100cqh); }
+  .rows .viz.battle .radar { height: min(244px, calc(100cqh - var(--cap))); }
   #screen-party.fill .card > .analysis, .rows .card > .analysis {
     align-self: stretch; min-height: 0; display: flex; flex-direction: column; }
   #screen-party.fill .analysis .an-body, .rows .analysis .an-body { flex: 1 1 auto; min-height: 0; }
@@ -402,7 +402,7 @@ table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
 #battle .bcard > .bc-body:has(> .viz.stages-only) { flex: 1 0 auto; }
 #battle .bc-body > .viz.stages-only { container-type: normal; }
 #battle .bcard .viz.battle .radar-wrap { flex: 0 1 50%; max-width: 240px; min-width: 0; }
-#battle .bcard .viz .radar { width: auto; max-width: 100%; height: min(244px, 100cqh); }
+#battle .bcard .viz .radar { width: auto; max-width: 100%; height: min(244px, calc(100cqh - var(--cap))); }
 #battle .bcard > .bt-yield { margin-top: 0.4rem; font-size: 0.9rem; }
 /* ability | the turn arrow, in the middle of the card's bottom side, resting on the values'
    line (its icon's bottom on their baseline) | EV yield */
@@ -550,6 +550,7 @@ table.moves.compact .type { min-width: 0; }
 .ev-strip table { width: 100%; table-layout: fixed; }
 .ev-strip th, .ev-strip td { padding: 0.05rem 0; border: 0; text-align: center; font-variant-numeric: tabular-nums; }
 .ev-strip th { font-size: 0.9em; border-bottom: 1px solid var(--border); }
+#battle .bcard .ev-strip th { border-bottom: 0; } /* (singles: no line between the names and the values) */
 .ev-caption { text-align: center; font-size: 0.85em; margin-top: 0.15rem; }
 /* the text shrinks with the space, down to a lower bound: the radar's text
    scales with the chart (min width = min text size), the stage chart's with
@@ -563,6 +564,19 @@ table.moves.compact .type { min-width: 0; }
 
 /* IV radar chart */
 .radar-wrap { display: grid; justify-items: center; flex: 1 1 15rem; max-width: 319px; }
+/* under the chart its total ("sum / max IVs"; the histogram's: EVs), the strips' captions' size;
+   the charts leave it room (--cap, in the heights below) */
+.viz { --cap: calc(0.85rem * 1.4 + 0.4rem); }
+.chart-total { grid-area: 2 / 1; margin-top: 0.4rem; font-size: 0.85rem; line-height: 1.4; text-align: center; }
+.radar-wrap.swap > .chart-total { transition: opacity 0.2s, visibility 0s; }
+.radar-wrap.swap > .ev-total, .evs-shown .radar-wrap.swap > .iv-total { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s linear 0.2s; }
+.evs-shown .radar-wrap.swap > .ev-total { opacity: 1; visibility: visible; }
+/* Battle screen, singles: the chart's total and the strip's under it on one line (both at the
+   bottom of the charts' room) */
+#battle .bcard .viz.battle { align-items: stretch; }
+#battle .bcard .viz.battle > .radar-wrap { position: relative; padding-bottom: var(--cap); align-content: center; }
+#battle .bcard .viz.battle > .stages:has(.ev-caption) { position: relative; padding-bottom: var(--cap); }
+#battle .bcard .viz.battle :is(.chart-total, .ev-caption) { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; font-size: 0.85rem; line-height: 1.4; }
 .radar { display: block; width: 100%; max-width: 319px; height: auto; }
 .radar .grid { fill: none; stroke: #3a404c; stroke-width: 1; }
 .radar .ring { stroke-dasharray: 3 3; }
@@ -572,6 +586,37 @@ table.moves.compact .type { min-width: 0; }
 .radar .label { font-size: 11px; }
 .radar .label.unknown { color: var(--muted); } /* a trainer's Pokemon: stat names, no values */
 .radar .verdict { font-size: 30px; font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
+/* own Pokemon: the radar and the EV histogram stacked, a tap swaps them (.evs-shown on the card).
+   "best": the radar shrinks away, then the columns grow from the baseline one after another
+   (back: the columns drop, then the radar returns); "normal": a plain cross-fade */
+.radar-wrap.swap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.radar-wrap > svg { grid-area: 1 / 1; }
+.radar-wrap.swap > .radar:not(.ev-hist) { transition: opacity 0.2s ease 0.22s, transform 0.2s ease 0.22s; }
+.evs-shown .radar-wrap.swap > .radar:not(.ev-hist) { opacity: 0; transform: scale(0.85); transition: opacity 0.2s ease, transform 0.2s ease; }
+.ev-hist { opacity: 0; visibility: hidden; transition: opacity 0.15s ease 0.2s, visibility 0s linear 0.35s; }
+.evs-shown .ev-hist { opacity: 1; visibility: visible; transition: opacity 0.15s ease 0.12s, visibility 0s; }
+.ev-hist .col { fill: #3890e8; fill-opacity: 0.6; stroke: #3890e8; stroke-width: 1.5;
+  transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); transition: transform 0.18s ease-in; }
+.ev-hist .col.full { fill-opacity: 1; }
+.evs-shown .ev-hist .col { transform: none; transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) calc(0.22s + var(--i) * 0.05s); }
+.ev-hist .val { font-size: 12px; font-weight: 700; opacity: 0; transition: opacity 0.1s; }
+.ev-hist .val.zero { color: var(--muted); font-weight: 400; }
+.evs-shown .ev-hist .val { opacity: 1; transition: opacity 0.2s calc(0.4s + var(--i) * 0.05s); }
+.ev-hist .label { font-size: 11px; color: var(--muted); }
+.ev-hist.compact .val, .ev-hist.compact .label { font-size: 13px; }
+.ev-hist .grid.base { stroke: var(--muted); }
+html.anim-normal .radar-wrap.swap > .radar:not(.ev-hist), html.anim-normal .evs-shown .radar-wrap.swap > .radar:not(.ev-hist) { transform: none; transition: opacity 0.15s; }
+html.anim-normal .ev-hist { transition: opacity 0.15s, visibility 0s linear 0.15s; }
+html.anim-normal .evs-shown .ev-hist { transition: opacity 0.15s, visibility 0s; }
+html.anim-normal .ev-hist :is(.col, .val) { transform: none; opacity: 1; transition: none; }
+/* Battle screen, singles: the EVs row under the stage chart becomes the IVs while the chart shows the EVs */
+.strip-swap { display: grid; }
+.strip-swap > * { grid-area: 1 / 1; transition: opacity 0.2s, visibility 0s; }
+.strip-swap > .iv-strip, .evs-shown .strip-swap > .ev-strip:not(.iv-strip) { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s linear 0.2s; }
+.evs-shown .strip-swap > .iv-strip { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: reduce) {
+  .radar-wrap.swap > svg, .ev-hist, .ev-hist :is(.col, .val), .strip-swap > * { transition: none !important; }
+}
 
 /* stats table: compact on small screens; scrolls sideways only as a last resort */
 .table-wrap { overflow-x: auto; margin-bottom: 0.9rem; }
@@ -802,7 +847,7 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 .overlay .card > .viz { align-self: stretch; container-type: size; }
 .overlay .carousel.radar-off { grid-template-rows: auto minmax(0, auto) auto auto minmax(0, 1fr); }
 .overlay .viz .radar-wrap { flex: none; max-width: none; }
-.overlay .viz .radar { width: auto; max-width: 100%; height: min(305px, 100cqh); }
+.overlay .viz .radar { width: auto; max-width: 100%; height: min(305px, calc(100cqh - var(--cap))); }
 .overlay .card > .analysis { align-self: stretch; min-height: 0; display: flex; flex-direction: column; }
 .overlay .analysis .an-body { flex: 1 1 auto; min-height: 0; }
 .overlay .analysis.open .an-inner { overflow-y: auto; }

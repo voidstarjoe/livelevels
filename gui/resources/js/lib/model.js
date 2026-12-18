@@ -1,4 +1,4 @@
-// Pure helpers over the snapshot DTO (docs/contract.md). No DOM, no network:
+// Pure helpers over the snapshot DTO (docs/dev/README.md). No DOM, no network:
 // testable with Node.
 
 export const CONTRACT_VERSION = 2;

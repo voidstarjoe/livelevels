@@ -1,4 +1,4 @@
-// Pokemon icons served by the backend (`GET /icon/<id>`, docs/contract.md):
+// Pokemon icons served by the backend (`GET /icon/<id>`, docs/dev/README.md):
 // fetched once per game + species, turned into an image URL, kept in memory.
 // They come from the user's ROM: the app never ships game graphics.
 

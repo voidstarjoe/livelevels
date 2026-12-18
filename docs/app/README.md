@@ -1,0 +1,69 @@
+# The app
+
+The app shows what a **backend** reads from your game. Install the app, set up a backend for
+the way you play (see [Supported today](../../README.md#supported-today)), then connect the
+two.
+
+## Install
+
+### Android
+
+Android 8.0 or newer.
+
+- **With [Obtainium](https://github.com/ImranR98/Obtainium)** (recommended: it tells you
+  when there is an update and installs it): *Add app* → paste
+  `https://github.com/voidstarjoe/livelevels` → *Add*, then *Install*.
+- **By hand**: download `livelevels-<version>.apk` from the
+  [Releases](https://github.com/voidstarjoe/livelevels/releases) on the phone and open it.
+  Android asks once to allow installing apps from your browser or file manager.
+
+Updates install over the old version and keep your data.
+
+### Browser or desktop
+
+There is no packaged desktop app yet. From a copy of this repository, with
+[mise](https://mise.jdx.dev/) installed:
+
+```
+mise install          # the tools listed in mise.toml, inside the project only
+mise run gui-web      # then open http://127.0.0.1:8650 in a browser
+```
+
+`mise run gui-setup` once and then `mise run gui` open the desktop window (Neutralinojs)
+instead.
+
+## Connect
+
+The backend runs a small server on the device where you play (the **host**, e.g. your
+computer). The app connects to it over your network: it needs the host's **address** and
+**port** (8642 unless you changed it).
+
+### With a QR code (pairing)
+
+A backend can show a pairing QR code holding its address and port (the mGBA backend:
+[`pair()`](../backends/mgba/README.md#connect-a-phone)). Scan it:
+
+- with the phone's **camera app**: the link opens livelevels, already set up;
+- or **from the app**: the QR button next to *Host address*, on the first screen or in
+  *Settings → Connection*.
+
+### By hand
+
+Type the host's address in *Host address* and tap *Connect* (or *Apply* in *Settings →
+Connection*). The port is *Backend port* in the same place.
+
+To find the host's address, look in its network settings (Linux: `ip -4 addr`; Windows:
+`ipconfig`, the *IPv4 Address* line). On a home network it usually looks like
+`192.168.x.x`.
+
+The phone must be able to reach the host: usually, both on the same Wi-Fi network.
+
+### While you play
+
+- The app updates as you play: party, battles, PC boxes, Day Care.
+- When the host stops answering, the app keeps showing the last data with an *offline* mark,
+  and reconnects by itself.
+- The app remembers every game it has seen (the switch button at the top): you can look at
+  them even when the host is off.
+
+Something not working? See the [FAQ](../faq.md).

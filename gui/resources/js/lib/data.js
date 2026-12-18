@@ -1,4 +1,4 @@
-// The GUI's data beyond the live snapshot (docs/contract.md v2), cached in a
+// The GUI's data beyond the live snapshot (docs/dev/README.md v2), cached in a
 // store (lib/store.js) so the backend sends each thing once, and kept per
 // game (game.family + save.id, see gameKey) so every game seen can be viewed
 // offline:

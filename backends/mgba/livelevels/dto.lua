@@ -1,4 +1,4 @@
--- Builds the DTOs of docs/contract.md (v2): the snapshot (live data), the
+-- Builds the DTOs of docs/dev/README.md (v2): the snapshot (live data), the
 -- catalog (static ROM data) and the PC boxes. Facts only, no analysis.
 local ctx = require("livelevels.ctx")
 local json = require("livelevels.json")
@@ -213,7 +213,7 @@ local function readBattle(partyRaw, enemyRaw)
     trainer = s.kind == "trainer" and battle.trainer() or json.null }
 end
 
--- Identity of the save (docs/contract.md: opaque to the GUI, unique within
+-- Identity of the save (docs/dev/README.md: opaque to the GUI, unique within
 -- game.family): the player's trainer ID (SaveBlock2 +0x0A, u32: TID + SID) as
 -- 8 hex digits; nil before a game is loaded or started. Also the player's
 -- name (SaveBlock2 +0, 7 characters + terminator) and the trainer ID the game
@@ -254,7 +254,7 @@ local function boxSummary()
   return { current = storage.current(ptr), hashes = hashes }
 end
 
--- The Day Cares (docs/contract.md `daycare`): only those with Pokemon. A Pokemon
+-- The Day Cares (docs/dev/README.md `daycare`): only those with Pokemon. A Pokemon
 -- there is kept as it was left: the game adds its steps to its EXP (1 per step,
 -- up to the max level's) only when it is taken back, and levels it up then. It is
 -- sent as it will be then (EXP, level), with `steps` and `levelLeft` (its level
@@ -423,7 +423,7 @@ function dto.build(env)
   return snap
 end
 
--- Icon of a species (`/icon/<id>`, docs/contract.md); id "egg" = the egg icon.
+-- Icon of a species (`/icon/<id>`, docs/dev/README.md); id "egg" = the egg icon.
 -- Returns the JSON body, or nil if there is no such icon.
 function dto.icon(id)
   if id == "item" then -- the held-item mark (8x8)

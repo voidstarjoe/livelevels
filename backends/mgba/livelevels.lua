@@ -1,6 +1,6 @@
 -- livelevels.lua — livelevels backend for mGBA 0.10+: reads Gen 3 Pokemon games
 -- (supported today: Pokemon FRLG+, see livelevels/profiles/) and publishes the data
--- for the livelevels GUI (gui/) on 127.0.0.1 (docs/contract.md).
+-- for the livelevels GUI (gui/) on 127.0.0.1 (docs/dev/README.md).
 --
 -- Load in mGBA: Tools -> Scripting -> File -> Load script. The scripting
 -- console shows only diagnostics (startup, game detection, GUI connections,
@@ -192,7 +192,7 @@ else
       if joined then log("GUI connected (" .. n .. " open)")
       else log("GUI disconnected: " .. tostring(why) .. (n > 0 and (" (" .. n .. " still open)") or "")) end
     end,
-    -- static data and boxes on request (docs/contract.md): /catalog, /box/<n>, /icon/<id>
+    -- static data and boxes on request (docs/dev/README.md): /catalog, /box/<n>, /icon/<id>
     handle = function(path)
       if path == "/pair" then
         return "200 OK", "text/html; charset=utf-8", pair.page({ port = port, lan = lan, addresses = net.addresses() })

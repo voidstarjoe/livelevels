@@ -1,4 +1,76 @@
-# livelevels data contract — v2
+# For developers
+
+## Layout
+
+| Folder | What |
+|---|---|
+| `backends/mgba/` | the mGBA backend: `livelevels.lua` (entry point), `livelevels/` (modules: game detection, one data-only profile per ROM, the Gen 3 decoding, the DTOs, the HTTP/SSE server), `tests/`, `tools/` |
+| `gui/` | the app's pages (`resources/`: HTML, CSS, JS modules, i18n), the Neutralinojs desktop shell, `tests/` |
+| `mobile/` | the Android app (Capacitor), wrapping `gui/resources` |
+| `docs/` | the [documentation](../README.md); `docs/dev/` the [contract](#the-contract-v2) between backend and app, with examples |
+| `tools/` | GUI and contract tools: `explain.mjs` (render a snapshot as text), `serve-gui.mjs`, `preview/` (screenshots of the GUI without mGBA) |
+
+The backend only reads the game and publishes **facts** (IVs, EVs, stats, battle state,
+ROM tables); everything derived (grades, analysis, projections) is computed by the app.
+
+## Tools
+
+Everything goes through [mise](https://mise.jdx.dev/) and the project's `mise.toml`
+(nothing global):
+
+| Task | |
+|---|---|
+| `mise run test` | all offline tests: backend (Lua), the script as mGBA loads it, the app (Node) |
+| `mise run fixture` | rebuild the backend's test data from a save and its ROM (`LIVELEVELS_SAV`, `LIVELEVELS_ROM`; kept out of git) |
+| `mise run gui-web` / `gui-lan` | serve the app to a browser on this computer / on the network |
+| `mise run gui-setup`, `gui` | the desktop shell |
+| `mise run app-setup`, `app` | Android SDK, then build the APK and copy it to a phone (adb) |
+| `mise run explain` | the latest snapshot as text, with the app's own logic |
+
+The mGBA backend's own notes (adding a
+game, mGBA 0.10.5's quirks) are in [`backends/mgba/README.md`](../../backends/mgba/README.md).
+
+## Writing a backend
+
+A backend is anything that reads a running Pokémon game and serves it to the app following
+the [contract](#the-contract-v2): an emulator script (like the [mGBA one](../../backends/mgba/)),
+a plugin for another emulator, a tool reading a save file, or a game rebuilt to serve the
+contract itself. The app doesn't know or care which.
+
+### What it must do
+
+- **Serve HTTP** on a port (8642 by default) reachable from the phone, with the endpoints of
+  the contract's [Transport](#transport): the live snapshot as Server-Sent Events
+  (`/events`), the game's static data (`/catalog`), the PC boxes (`/box/<n>`), the menu icons
+  (`/icon/<id>`). Every response carries `Access-Control-Allow-Origin: *`.
+- **Publish facts, not opinions.** IVs, EVs, stats, moves, battle state, the game's tables:
+  the app computes grades, analysis and projections itself, the same way for every backend.
+- **Describe the game's rules** (`game.rules`: EV caps, the physical/special split, what
+  hatching and time-based evolutions depend on), so the app doesn't assume one game.
+- **Identify the ROM and the save** (`game.romId`, `game.family`, `save.id`): the app keeps
+  data per game with them.
+- **Only read.** A backend never writes to the game or to the save.
+- **Never ship game data.** Names, icons and tables are read from the user's own ROM at
+  runtime.
+
+### Nice to have
+
+- A **pairing page** (`/pair`) with a QR code holding `livelevels://connect?host=…&port=…`
+  (contract: [Pairing](#pairing)).
+- Debug logs of the snapshots, to check what the user saw (the mGBA backend writes
+  `livelevels-live.json` and friends; `mise run explain` renders them with the app's logic).
+
+
+### Adding it here
+
+A new backend gets its folder in `backends/<name>/`, its user page in
+`docs/backends/<name>/` (install, settings, supported games) and a row in the README's
+*Supported today* table.
+
+The contract has a version (`v`): new fields keep it, a changed or removed field raises it,
+and the app then tells the user which side to update ([Versioning](#versioning)).
+
+## The contract (v2)
 
 The contract between a **backend** (something that reads a running Pokémon game, today the
 mGBA Lua script) and the **GUI**. The GUI knows only this contract: nothing about emulators,
@@ -30,11 +102,12 @@ and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `gam
 (2026-12-17) `catalog.expMax` (likewise fetched again when missing); (2026-12-18) `catalog.dataVersion`
 (a kept catalog with a lower one, or none, is fetched again).
 
-## Transport
+### Transport
 
-The backend runs an HTTP server on every interface, so a GUI on another device (a phone) can
-reach it; `lan = false` in `livelevels-config.lua` keeps it on `127.0.0.1` (this device only). The port is configurable on both sides; default **8642**
-(mGBA backend: `livelevels-config.lua` next to `livelevels.lua`, see `livelevels-config.example.lua`).
+The backend runs an HTTP server. To be reachable from another device (a phone) it listens on
+the network, not only on `127.0.0.1` (the mGBA backend does by default: see
+[its settings](../backends/mgba/README.md#settings)). The port is configurable on both sides;
+default **8642**, the app's default.
 The GUI finds the backend on `127.0.0.1`, or, when the page was served over the network,
 on the host the page came from.
 
@@ -62,7 +135,7 @@ data: {"type":"snapshot","v":2,"seq":42,...}
 The JSON is on a single `data:` line (no newlines inside). `EventSource` reconnects by
 itself, so the GUI survives emulator restarts.
 
-## Pairing
+### Pairing
 
 A phone app finds the backend through a link, shown as a QR code by `GET /pair`
 (mGBA backend: type `pair()` in the scripting console to open it):
@@ -76,7 +149,7 @@ and the app's own scanner reads the same text. Unknown query parameters are igno
 more (e.g. a pairing token) can be added later. Example QR:
 [`examples/pair-qr.svg`](examples/pair-qr.svg) (`192.168.1.20`, port 8642).
 
-## Versioning
+### Versioning
 
 - `v` is the contract version (an integer).
 - **Same version**: fields may be *added*. Consumers must ignore fields they do not know.
@@ -84,7 +157,7 @@ more (e.g. a pairing token) can be added later. Example QR:
 - A GUI that receives an unknown `v` shows an "incompatible backend" message instead of
   guessing.
 
-## Conventions
+### Conventions
 
 - **Stat keys**: `hp`, `atk`, `def`, `spe`, `spa`, `spd`. Every per-stat value is an object with
   these keys (never a positional array). Battle-only stats add `acc` and `eva`.
@@ -95,7 +168,7 @@ more (e.g. a pairing token) can be added later. Example QR:
   provide it" (treat the same way).
 - Party/box `slot` is 1-based, as shown in the game.
 
-## Message: `snapshot`
+### Message: `snapshot`
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -116,7 +189,7 @@ more (e.g. a pairing token) can be added later. Example QR:
 
 When `status.state` is not `"ok"`, the other state fields may be empty or missing.
 
-### `game`
+#### `game`
 
 | Field | Meaning |
 |---|---|
@@ -138,7 +211,7 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | `settings.ivCalc` | FRLG+ Key System "IV Calculation": `"actual"`, `"perfect"`, `"zero"`, or null if unknown |
 | `settings.evCalc` | FRLG+ Key System "EV Calculation": `"actual"`, `"zero"`, or null if unknown |
 
-### Mon
+#### Mon
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -169,7 +242,7 @@ not stored either: the backend derives it from `exp.total` and the species' grow
 A slot whose data fails the game's checksum is sent as `{ "slot": n, "invalid": true }` with
 no other field (corrupted data, or wrong addresses for this ROM).
 
-### Battle
+#### Battle
 
 | Field | Meaning |
 |---|---|
@@ -182,7 +255,7 @@ no other field (corrupted data, or wrong addresses for this ROM).
 `slot` points into `party` (player side) or `opponent.party`. Stat stages are battle-only and
 reset when a Pokémon leaves the field.
 
-### Catalog
+#### Catalog
 
 `GET /catalog`: every species of the ROM (internal IDs 1–411 in Gen 3), the abilities they
 use, the item names, the moves, the type chart and the location names. `v` and `romId` as in the snapshot. Built once per ROM by the backend.
@@ -201,7 +274,7 @@ use, the item names, the moves, the type chart and the location names. `v` and `
 | `locations[id]` | name of a map section (a Pokémon's `origin.metLocation`) |
 | `expMax` | total EXP at Lv.100 for each growth rate, indexed by a species' `growthRate` (0 Medium Fast, 1 Erratic, 2 Fluctuating, 3 Medium Slow, 4 Fast, 5 Slow) |
 
-### Box
+#### Box
 
 `GET /box/<n>`:
 
@@ -214,7 +287,7 @@ use, the item names, the moves, the type chart and the location names. `v` and `
 | `hash` | the same hash the snapshot lists for this box (a GUI keeps it to know when to fetch again) |
 | `mons` | Mon[] of the occupied slots (`slot` 1–30), without `stats`, `hp`, `status` |
 
-### Day Care
+#### Day Care
 
 One entry per Day Care holding Pokémon (FRLG: `"route5"` keeps one, no eggs; `"fourIsland"`
 keeps two and makes eggs; Emerald: `"route117"`, two, makes eggs):
@@ -226,7 +299,7 @@ keeps two and makes eggs; Emerald: `"route117"`, two, makes eggs):
 | `eggReady` | a Day Care that makes eggs only: an egg is waiting to be picked up |
 | `eggPid` | a Day Care that makes eggs only: the waiting egg's personality (null when there is none). The game decides it when the egg appears: nature, gender, ability slot and shininess are known before the pickup; species, IVs and moves are decided at the pickup |
 
-## Example
+### Example
 
 [`examples/snapshot-v2.json`](examples/snapshot-v2.json): a snapshot built from a real save
 and ROM (party of two, outside a battle; `save.id` and the box hashes are made up).
@@ -255,7 +328,7 @@ A battle fragment (illustrative values):
 }
 ```
 
-## Icon
+### Icon
 
 Game graphics are read from the user's ROM by the backend; the GUI never ships them. An icon
 never changes for a ROM, so it is not part of the snapshot: the GUI asks for it once per
@@ -270,7 +343,7 @@ species and keeps it (keyed by `game.romId`).
 Palette index 0 is transparent. Gen 3: the first frame of the party-menu icon; `item`: the
 held-item mark of the party menu (its mail variant is not served).
 
-## Open points
+### Open points
 
 - Moves (IDs, PP) and held item names are not in v2; they can be added later without a new
   version.

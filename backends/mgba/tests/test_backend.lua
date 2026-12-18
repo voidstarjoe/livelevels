@@ -1,4 +1,4 @@
--- Backend tests: JSON encoder, game detection, snapshot DTO vs docs/contract.md,
+-- Backend tests: JSON encoder, game detection, snapshot DTO vs docs/dev/README.md,
 -- SSE server on mock sockets that mimic mGBA 0.10.5's socket API.
 -- Usage (from backends/mgba, or `mise run test`): lua tests/test_backend.lua tests/fixtures/ram.lua
 package.path = "./?.lua;./tests/?.lua;" .. package.path
@@ -81,6 +81,15 @@ do
   assert(decodeBytes({ 0xFD, 0x01, 0x00, 0xC2, 0xC3, 0xFC, 0x01, 0x04, 0xBE, 0xBF, 0xFF }) == " HIDE", "control codes")
   assert(decodeBytes({ 0x2D, 0x2E, 0x5C, 0xB0, 0xB1, 0xB2, 0xF0, 0x1B, 0x14, 0xF6, 0x34, 0xFF }) == "&+(…“”:éÑüLv", "symbols and accents")
   emu.read8 = real
+  -- docs/backends/mgba/README.md lists exactly the ROMs the profiles mark as verified
+  local doc = assert(io.open("../../docs/backends/mgba/README.md")):read("a")
+  local inDoc, inProfiles = {}, {}
+  for crc in doc:gmatch("`(%x%x%x%x%x%x%x%x)`") do inDoc[crc:lower()] = true end
+  for _, name in ipairs(detect.PROFILES) do
+    for _, v in ipairs(require(name).verified or {}) do inProfiles[v.crc32] = true end
+  end
+  for crc in pairs(inProfiles) do assert(inDoc[crc], "docs/backends/mgba/README.md misses the verified ROM " .. crc) end
+  for crc in pairs(inDoc) do assert(inProfiles[crc], "docs/backends/mgba/README.md lists " .. crc .. ", no profile has it") end
   print("OK: game detection")
 end
 
@@ -88,7 +97,7 @@ end
 -- Snapshot DTO vs the contract example
 ------------------------------------------------------------------------
 local function readJson(path) return D.decode(assert(io.open(path)):read("a")) end
-local example = readJson("../../docs/examples/snapshot-v2.json")
+local example = readJson("../../docs/dev/examples/snapshot-v2.json")
 local backend = { name = "livelevels-mgba", version = "test", emulator = "mGBA" }
 local snap = dto.build({ backend = backend, gameCode = "AGB-BPRE", state = "ok" })
 local enc = json.encode(snap)
@@ -191,7 +200,7 @@ do
 
   -- /catalog: every species, the shape of the example
   local cat = D.decode(dto.catalogBody())
-  local wantCat = readJson("../../docs/examples/catalog-v2.json")
+  local wantCat = readJson("../../docs/dev/examples/catalog-v2.json")
   sameShape(wantCat, cat, "", { [".species"] = true, [".abilities"] = true, [".items"] = true })
   assert(cat.items["1"] == "MASTER BALL" and cat.items["13"] == "POTION" and cat.items["200"] == "LEFTOVERS"
     and cat.items["52"] == nil and cat.items["376"] ~= nil and cat.items["377"] == nil,
@@ -258,7 +267,7 @@ do
   -- /box/<n>: the fixture copies party slot 1 into the current box, slot 3
   local cur = got.boxes.current
   local box = D.decode(dto.box(cur))
-  sameShape(readJson("../../docs/examples/box-v2.json"), box, "", { [".save"] = true })
+  sameShape(readJson("../../docs/dev/examples/box-v2.json"), box, "", { [".save"] = true })
   assert(box.index == cur and box.hash == got.boxes.hashes[cur + 1], "same hash as in the snapshot")
   assert(box.save == got.save.id and box.romId == got.game.romId, "box identity")
   assert(#box.name > 0, "box name")
@@ -642,9 +651,9 @@ do
   assert(pair.link("192.168.1.20", 8642) == "livelevels://connect?host=192.168.1.20&port=8642", "pairing link")
   local svg = assert(pair.svg(pair.link("192.168.1.20", 8642)))
   assert(svg:find("^<svg") and svg:find('viewBox="0 0 37 37"', 1, true), "QR SVG: version 3 (29 modules) + quiet zone")
-  -- docs/examples/pair-qr.svg is this exact output; gui/tests/pair.test.js decodes it with jsQR
-  local example = assert(io.open("../../docs/examples/pair-qr.svg")):read("a")
-  assert(example == svg .. "\n", "QR SVG == docs/examples/pair-qr.svg (decoded by the GUI tests)")
+  -- docs/dev/examples/pair-qr.svg is this exact output; gui/tests/pair.test.js decodes it with jsQR
+  local example = assert(io.open("../../docs/dev/examples/pair-qr.svg")):read("a")
+  assert(example == svg .. "\n", "QR SVG == docs/dev/examples/pair-qr.svg (decoded by the GUI tests)")
   local page = pair.page({ port = 8642, lan = true, addresses = { "192.168.1.20", "10.0.0.7" } })
   local _, codes = page:gsub("<figure><svg", "")
   assert(page:find('<svg class="wordmark"', 1, true), "the logo")

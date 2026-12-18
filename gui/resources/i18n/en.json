@@ -187,7 +187,7 @@
   "settings.keepAwake": "Keep the screen on while connected",
   "scan.aim": "Aim at the QR code on the host's screen.",
   "scan.cancel": "Cancel",
-  "scan.notOurs": "This QR code is not an livelevels pairing code.",
+  "scan.notOurs": "This QR code is not a livelevels pairing code.",
   "scan.noCamera": "No camera found. Type the address instead.",
   "settings.animations": "Animations",
   "settings.animBest": "Best",

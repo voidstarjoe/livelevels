@@ -1,6 +1,6 @@
 -- Phone pairing page (GET /pair, opened by typing pair() in mGBA's scripting
 -- console): one QR code per LAN address of this device. The QR holds a link
--- `livelevels://connect?host=<ip>&port=<port>` (docs/contract.md, "Pairing"): the
+-- `livelevels://connect?host=<ip>&port=<port>` (docs/dev/README.md, "Pairing"): the
 -- phone's camera app opens the livelevels app with it, and the app's own scanner
 -- reads the same link. Self-contained HTML (no external files).
 local qrencode = require("livelevels.vendor.qrencode")

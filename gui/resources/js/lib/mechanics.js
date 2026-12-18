@@ -1,4 +1,4 @@
-// Game mechanics over contract data (docs/contract.md): stat formula, natures,
+// Game mechanics over contract data (docs/dev/README.md): stat formula, natures,
 // Hidden Power, stat stages, IV tiers. Pure functions, testable with Node.
 // Game-dependent values come from `game.rules`; the Gen 3 specifics live here
 // keyed by generation.

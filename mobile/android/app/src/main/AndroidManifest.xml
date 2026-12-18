@@ -24,7 +24,7 @@
             </intent-filter>
 
             <!-- pairing links livelevels://connect?host=…&port=… (the QR code shown by
-                 the backend, docs/contract.md "Pairing"): the camera app opens
+                 the backend, docs/dev/README.md "Pairing"): the camera app opens
                  the app with them -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

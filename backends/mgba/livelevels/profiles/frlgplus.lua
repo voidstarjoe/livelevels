@@ -14,6 +14,11 @@ return {
   language = "en",
   -- FRLG+ shares its game code with vanilla FireRed: these ROM texts must be
   -- found at these addresses (they are elsewhere in the vanilla ROM)
+  -- ROMs checked in the game (CRC32 of the whole ROM); listed in docs/backends/mgba/README.md
+  -- (a test keeps the two equal). Other ROMs passing the fingerprint are accepted too.
+  verified = {
+    { crc32 = "964763c0", edition = "the latest FRLG+ patch on FireRed (USA) 1.0" },
+  },
   fingerprint = {
     { addr = 0x0826DB8C + 1 * 11, text = "BULBASAUR" }, -- gSpeciesNames[1]
     { addr = 0x082778EC + 1 * 13, text = "STENCH" },    -- gAbilityNames[1]

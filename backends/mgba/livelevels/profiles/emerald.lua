@@ -10,6 +10,11 @@ return {
   engine = "gen3",
   generation = 3,
   language = "en",
+  -- ROMs checked in the game (CRC32 of the whole ROM); listed in docs/backends/mgba/README.md
+  -- (a test keeps the two equal). Other ROMs passing the fingerprint are accepted too.
+  verified = {
+    { crc32 = "1f1c08fb", edition = "Emerald (USA, Europe)" },
+  },
   fingerprint = {
     { addr = 0x083185C8 + 1 * 11, text = "BULBASAUR" }, -- gSpeciesNames[1]
     { addr = 0x0831B6DB + 1 * 13, text = "STENCH" },    -- gAbilityNames[1]

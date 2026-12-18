@@ -1,9 +1,9 @@
-// The contract v2 examples (docs/examples): the snapshot as the backend sends
+// The contract v2 examples (docs/dev/examples): the snapshot as the backend sends
 // it (raw), the catalog and a box; `snap` = snapshot + catalog, as the GUI
 // renders it.
 import { readFileSync } from "node:fs";
 
-const read = (name) => JSON.parse(readFileSync(new URL(`../../docs/examples/${name}`, import.meta.url)));
+const read = (name) => JSON.parse(readFileSync(new URL(`../../docs/dev/examples/${name}`, import.meta.url)));
 export const rawSnap = read("snapshot-v2.json");
 export const catalog = read("catalog-v2.json");
 export const boxExample = read("box-v2.json");

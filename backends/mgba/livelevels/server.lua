@@ -1,4 +1,4 @@
--- HTTP server for the GUI (docs/contract.md), on mGBA's non-blocking sockets.
+-- HTTP server for the GUI (docs/dev/README.md), on mGBA's non-blocking sockets.
 --   GET /events    Server-Sent Events: the latest snapshot on connect, then one per change
 --   GET /snapshot  the latest snapshot as JSON
 --   anything else: asked to opts.handle(path) (e.g. /icon/<id>), else 404

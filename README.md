@@ -1,42 +1,75 @@
-# livelevels
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/livelevels-dark.svg">
+    <img src="docs/img/livelevels-light.svg" alt="livelevels" height="64">
+  </picture>
+</p>
 
-Live IVs, EVs and stats of your Pokémon while you play a Gen 3 game in an emulator.
+<p align="center">Live IVs, EVs and stat analysis for Pokémon games, on your phone while you play.</p>
 
-**Experimental.** Today it supports one game: the ROM hack **Pokémon FRLG+** (based on FireRed
-US 1.0) in **mGBA 0.10.5**.
+---
 
-How it works:
+livelevels follows the Pokémon game you are playing and shows, as you play:
 
-- a **backend** reads the running game and publishes facts (IVs, EVs, levels, stats, battle
-  state…) over HTTP on your computer: today a Lua script for mGBA (`backends/mgba/`);
-- a **GUI** shows them and does all the analysis (IV grades, nature fit, stat projections…):
-  a desktop app (Neutralinojs, `gui/`) that also works in a browser, e.g. on a phone in the
-  same network.
+- **your party**: IVs, EVs, stats, nature, ability, moves, the EXP and HP bars;
+- **battles**: the opponent's Pokémon, stat stages, hit chances, type matchups of your moves;
+- **your PC boxes and the Day Care**, with search, sorting and filters, eggs included;
+- **a grade and an analysis for every Pokémon**: how good its IVs and nature are for its
+  species, which EVs to train, whether its Hidden Power is worth using
+  ([how it works](docs/app/grading.md)).
 
-They talk through a documented contract: [`docs/contract.md`](docs/contract.md).
+It never changes your game or your save: it only reads.
 
-The backend only reads the game's memory: it never writes to it or to your save file.
+## How it works
 
-## Quick start
+A **backend** reads the game where it runs and serves plain facts over your network; the
+**app** (Android, or a browser) shows them and does all the computing. They speak a
+documented [contract](docs/dev/README.md), so any source that follows it works with the
+same app.
 
-Tools are managed with [mise](https://mise.jdx.dev/) (`mise.toml`).
+## Supported today
 
-1. In mGBA, load your ROM, then *Tools → Scripting → File → Load script* →
-   `backends/mgba/livelevels.lua`.
-2. `mise run gui-setup` once, then `mise run gui` (desktop app), or `mise run gui-web` and
-   open the address it prints in a browser.
-3. Phone in the same network: run `mise run gui-lan` and open the address it prints.
+| Backend | Games |
+|---|---|
+| [mGBA](docs/backends/mgba/README.md) 0.10.5 | Pokémon Emerald (USA, Europe), Pokémon FRLG+ ([exact ROMs](docs/backends/mgba/README.md)) |
 
-Tests: `mise run test`.
+The app runs on Android 8.0 or newer, or in a browser (for now from the source).
+
+## Get started
+
+1. [Install the app](docs/app/README.md#install).
+2. Set up a backend: [mGBA](docs/backends/mgba/README.md).
+3. [Connect](docs/app/README.md#connect) the two (a QR code does it).
+
+## Documentation
+
+Using it:
+
+- [Install and connect the app](docs/app/README.md)
+- [Grades and analysis](docs/app/grading.md)
+- [FAQ](docs/faq.md)
+
+Backends:
+
+- [mGBA](docs/backends/mgba/README.md), with its supported games
+
+Development:
+
+- [Layout and tools](docs/dev/README.md)
+- [The contract](docs/dev/README.md#the-contract-v2)
+- [Writing a backend](docs/dev/README.md#writing-a-backend)
+
+Everything in one place: [docs/](docs/README.md).
 
 ## Legal
 
-livelevels is not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The
-Pokémon Company. Pokémon and all related names are trademarks of their respective owners.
+livelevels is not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures
+or The Pokémon Company. Pokémon and all related names are trademarks of their respective
+owners.
 
-This repository contains no ROMs, saves or game assets. The images the GUI shows (e.g. menu
-icons) are read at runtime from the ROM you provide. You need your own legitimate copy of the
-game.
+This repository contains no ROMs, saves or game assets. The images the app shows (e.g. menu
+icons) are read at runtime from the ROM you provide. You need your own legitimate copy of
+the game.
 
 ## License
 
@@ -49,5 +82,7 @@ of the License, or (at your option) any later version. See [`LICENSE`](LICENSE).
 All versions of this project, including the commits made before the license file was
 added, are licensed under the same terms.
 
-The bundled DejaVu fonts (`gui/resources/fonts/`) keep their own license
-(`LICENSE-DejaVu.txt`).
+Bundled third-party files keep their own licenses: the DejaVu fonts
+(`gui/resources/fonts/LICENSE-DejaVu.txt`), the QR code encoder
+(`backends/mgba/livelevels/vendor/`, BSD-3-Clause) and the QR code reader
+(`gui/resources/js/vendor/`, Apache-2.0).

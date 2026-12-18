@@ -4,6 +4,7 @@ local text = require("livelevels.gen3.text")
 local PROFILES = { "livelevels.profiles.frlgplus", "livelevels.profiles.emerald" }
 
 local detect = {}
+detect.PROFILES = PROFILES
 
 function detect.byId(id)
   for _, name in ipairs(PROFILES) do

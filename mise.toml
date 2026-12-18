@@ -69,8 +69,8 @@ dir = "mobile"
 run = [
   "npx cap sync android",
   "cd android && ./gradlew --console=plain assembleDebug",
-  "adb push android/app/build/outputs/apk/debug/app-debug.apk /sdcard/Download/livelevels.apk",
-  "echo 'On the phone: Files -> Download -> livelevels.apk -> Install (or Update)'",
+  "adb push android/app/build/outputs/apk/debug/app-debug.apk /sdcard/Download/livedevels.apk",
+  "echo 'On the phone: Files -> Download -> livedevels.apk -> Install (or Update): the app liveDevels, beside livelevels'",
 ]
 
 [tasks.release]

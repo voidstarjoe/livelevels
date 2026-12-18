@@ -73,7 +73,7 @@ function toggleBattleFlip(key) {
 // party (the Party screen), pc (the PC and Day Care cards), battle (the Battle screen, singles);
 // the wild ones: wild (Party screen), bwild (Battle screen, singles). Swapped in place so it
 // animates. Every view starts on the IV radar, the Battle screen's (at every battle's start) on the
-// one chosen in Settings ("Default Chart in Battle").
+// one chosen in Settings ("Default chart in battle").
 const CHART_STATES = { party: [0, 1, 2], pc: [0, 1, 2], battle: [0, 1, 2, 3], wild: [0, 2], bwild: [0, 2] };
 const chartState = { party: 0, pc: 0, battle: 0, wild: 0, bwild: 0 };
 function showBattleChartFirst(state) {

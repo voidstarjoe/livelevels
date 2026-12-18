@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Debug builds (`mise run app`): a separate app, "liveDevels", so test builds signed with the
+     debug key sit beside the release app (Obtainium, release key) instead of clashing with it. -->
+<resources>
+    <string name="app_name">liveDevels</string>
+    <string name="title_activity_main">liveDevels</string>
+</resources>

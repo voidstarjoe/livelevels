@@ -54,8 +54,12 @@ android {
         }
     }
     buildTypes {
+        // a separate app ("liveDevels", white icon: src/debug/res), so it installs beside the
+        // release one, whose key differs
         debug {
             signingConfig signingConfigs.debug
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-dev"
         }
         release {
             if (releasePropsFile.exists()) signingConfig signingConfigs.release

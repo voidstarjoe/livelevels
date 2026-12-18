@@ -14,7 +14,7 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - **Tap the chart to cycle**: your Pokémon go IVs → EVs → Damage taken; wild Pokémon go IVs →
   Damage taken. On the Battle screen your Pokémon have four steps (IVs, EVs, Damage taken with
   the EVs, Damage taken with the IVs), the row under the stat stages following along.
-- **Settings → Default Chart in Battle**: the chart your Pokémon start on at every battle.
+- **Settings → Default chart in battle**: the chart your Pokémon start on at every battle.
 - **Settings → Show base stats**: a Base row (with the total) in the cards' stats table.
 
 ### Changed

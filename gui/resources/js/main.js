@@ -1,4 +1,4 @@
-// ivev GUI: connects to the backend and shows every Pokemon (cards from view.js).
+// livelevels GUI: connects to the backend and shows every Pokemon (cards from view.js).
 // Four screens: Box, Party (every card; in battle your row and the opponent's),
 // Battle (only in a battle: the Pokemon on the field), Settings. The nav bar
 // has three buttons: the middle one is Party out of battle; in a battle it is
@@ -129,11 +129,11 @@ let raw = null, offlineAt = null, catalogState = null;
 // you view another one doesn't move you. At startup the backend gets
 // STARTUP_WAIT_MS to answer with a game (decided: the first view is chosen).
 let live = null, viewKey = null, stored = null, decided = false, gameToDelete = null;
-const STARTUP_WAIT_MS = globalThis.ivevStartupWaitMs ?? 2000; // (tests: shorter)
+const STARTUP_WAIT_MS = globalThis.livelevelsStartupWaitMs ?? 2000; // (tests: shorter)
 // Connection lost for LIVE_LOSS_MS (e.g. mGBA closed during a battle): the
 // viewed game stops counting as live and shows as kept (offline, no battle);
 // shorter drops (a reconnect) leave the view as it is.
-const LIVE_LOSS_MS = globalThis.ivevLiveLossMs ?? 5000;
+const LIVE_LOSS_MS = globalThis.livelevelsLiveLossMs ?? 5000;
 let liveGone = false, liveLossTimer = null;
 
 async function loadDicts() {
@@ -975,9 +975,8 @@ function updateModal() {
 }
 // In a browser the phone's back button closes a card or sheet through a
 // history entry (popstate). Not in the Android app: there the WebView ignored
-// the first tap for about a second after every history.back() (seen on a
-// Xiaomi, Android WebView), and the app's own back button handler
-// (setupApp) closes them directly.
+// the first tap for about a second after every history.back(), and the app's
+// own back button handler (setupApp) closes them directly.
 function pushBackEntry(state) {
   if (!appMode) globalThis.history?.pushState?.(state, "");
 }
@@ -985,13 +984,13 @@ function openSheet() {
   setSheetPull(0, 1);
   $("sheet").hidden = false;
   updateModal();
-  pushBackEntry({ ivevSheet: true });
+  pushBackEntry({ livelevelsSheet: true });
 }
 function closeSheet(animated = true) {
   const sh = $("sheet");
   if (sh.hidden || sheetClosing) return;
   const done = () => { sheetClosing = false; sh.hidden = true; sh.classList?.remove("dragging"); setSheetPull(0, 1); updateModal(); };
-  if (globalThis.history?.state?.ivevSheet) globalThis.history.back();
+  if (globalThis.history?.state?.livelevelsSheet) globalThis.history.back();
   if (!animated || typeof requestAnimationFrame === "undefined") { done(); return; }
   sheetClosing = true;
   sh.classList?.remove("dragging");
@@ -1107,7 +1106,7 @@ function openBoxCard(i, kind = "box") {
   updateModal();
   renderOverlay();
   // the phone's back button closes the card instead of leaving the page
-  pushBackEntry({ ivevCard: true });
+  pushBackEntry({ livelevelsCard: true });
 }
 // Closes the card: animated = it slides down (swipe, back button), else at once
 // (e.g. another screen chosen). The history entry of the card is dropped.
@@ -1124,7 +1123,7 @@ function closeBoxCard(animated = true) {
     $("overlay-track").replaceChildren();
     updateModal();
   };
-  if (globalThis.history?.state?.ivevCard) { overlayClosing = true; globalThis.history.back(); overlayClosing = false; }
+  if (globalThis.history?.state?.livelevelsCard) { overlayClosing = true; globalThis.history.back(); overlayClosing = false; }
   if (!animated || typeof requestAnimationFrame === "undefined") { done(); return; }
   overlayClosing = true;
   ov.classList?.remove("dragging");
@@ -1192,8 +1191,8 @@ function animateBars() {
   const moving = offlineAt == null && !barsQuiet && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const fresh = new Map(); // key -> the bars drawn by this render
   for (const bar of all) {
-    if (bar.ivevSeen) continue; // drawn by an earlier render: not current
-    bar.ivevSeen = true;
+    if (bar.livelevelsSeen) continue; // drawn by an earlier render: not current
+    bar.livelevelsSeen = true;
     const key = `${bar.getAttribute("data-key")}:${bar.classList.contains("hp") ? "hp" : "exp"}`;
     if (!fresh.has(key)) fresh.set(key, []);
     fresh.get(key).push(bar);
@@ -1855,7 +1854,7 @@ async function main() {
   start();
 }
 
-// Android app: pairing links (ivev://connect?…, from the camera app or any
+// Android app: pairing links (livelevels://connect?…, from the camera app or any
 // link) open the app and set the PC; back from the background → reconnect
 // at once (Android may have closed the connection meanwhile).
 function setupApp() {

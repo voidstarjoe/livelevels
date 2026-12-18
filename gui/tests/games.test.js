@@ -57,7 +57,7 @@ const kv = new Map([
   ["last", { snap: rawSnap, savedAt: 1 }], // from before games: dropped
 ]);
 globalThis.indexedDB = fakeIndexedDB(kv);
-globalThis.ivevStartupWaitMs = 30;
+globalThis.livelevelsStartupWaitMs = 30;
 globalThis.fetch = fakeFetch({ requests: [] });
 const ls = {};
 globalThis.localStorage = { getItem: (k) => ls[k] ?? null, setItem: (k, v) => { ls[k] = v; } };

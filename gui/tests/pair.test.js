@@ -35,5 +35,5 @@ test("the backend's pairing QR decodes to the pairing link", () => {
   const { data, w } = rasterize(svg);
   const code = jsQR(data, w, w);
   assert.ok(code, "QR found");
-  assert.equal(code.data, "ivev://connect?host=192.168.1.20&port=8642");
+  assert.equal(code.data, "livelevels://connect?host=192.168.1.20&port=8642");
 });

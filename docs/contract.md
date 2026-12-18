@@ -1,4 +1,4 @@
-# ivev data contract — v2
+# livelevels data contract — v2
 
 The contract between a **backend** (something that reads a running Pokémon game, today the
 mGBA Lua script) and the **GUI**. The GUI knows only this contract: nothing about emulators,
@@ -32,10 +32,9 @@ and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `gam
 
 ## Transport
 
-The backend runs an HTTP server on `127.0.0.1`; only if the user opts in (`lan = true` in
-`ivev-config.lua`) it listens on every interface, so a GUI page opened on another device
-(a phone) can reach it. The port is configurable on both sides; default **8642**
-(mGBA backend: `ivev-config.lua` next to `ivev.lua`, see `ivev-config.example.lua`).
+The backend runs an HTTP server on every interface, so a GUI on another device (a phone) can
+reach it; `lan = false` in `livelevels-config.lua` keeps it on `127.0.0.1` (this device only). The port is configurable on both sides; default **8642**
+(mGBA backend: `livelevels-config.lua` next to `livelevels.lua`, see `livelevels-config.example.lua`).
 The GUI finds the backend on `127.0.0.1`, or, when the page was served over the network,
 on the host the page came from.
 
@@ -69,10 +68,10 @@ A phone app finds the backend through a link, shown as a QR code by `GET /pair`
 (mGBA backend: type `pair()` in the scripting console to open it):
 
 ```
-ivev://connect?host=<IPv4>&port=<port>
+livelevels://connect?host=<IPv4>&port=<port>
 ```
 
-The phone's camera app opens the ivev app with it (the app registers the `ivev` scheme),
+The phone's camera app opens the livelevels app with it (the app registers the `livelevels` scheme),
 and the app's own scanner reads the same text. Unknown query parameters are ignored, so
 more (e.g. a pairing token) can be added later. Example QR:
 [`examples/pair-qr.svg`](examples/pair-qr.svg) (`192.168.1.20`, port 8642).

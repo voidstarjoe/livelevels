@@ -18,9 +18,9 @@ CAP_TELEMETRY_DISABLED = "1"
 
 # The mGBA backend lives in backends/mgba (tests and tools run from there).
 [tasks.fixture]
-description = "Build the mGBA backend's test fixture from a save and the ROM (IVEV_SAV, IVEV_ROM env vars, absolute paths)"
+description = "Build the mGBA backend's test fixture from a save and the ROM (LIVELEVELS_SAV, LIVELEVELS_ROM env vars, absolute paths)"
 dir = "backends/mgba"
-run = 'python3 -I tools/sav2ram.py "$IVEV_SAV" tests/fixtures/ram.lua "$IVEV_ROM"'
+run = 'python3 -I tools/sav2ram.py "$LIVELEVELS_SAV" tests/fixtures/ram.lua "$LIVELEVELS_ROM"'
 
 [tasks.test]
 description = "All offline tests: mGBA backend (Lua) + script in mGBA mode, GUI (incl. the frozen analysis reference)"
@@ -46,7 +46,7 @@ description = "Serve the GUI to a normal browser on http://127.0.0.1:8650 (dev: 
 run = "node tools/serve-gui.mjs"
 
 [tasks.gui-lan]
-description = "Serve the GUI to phones on the local network (needs lan = true in ivev-config.lua)"
+description = "Serve the GUI to phones on the local network"
 run = "node tools/serve-gui.mjs --lan"
 
 [tasks.explain]
@@ -66,12 +66,9 @@ run = [
 [tasks.app]
 description = "Android app: build the debug APK with the current GUI and copy it to the phone's Download folder (adb); install it by tapping it in the Files app"
 dir = "mobile"
-# No `adb install`: Xiaomi phones allow it only with "Install via USB", which
-# needs a Xiaomi account (the user chose not to). Updates keep the app's data:
-# every build is signed with the same key (mobile/.keystore).
 run = [
   "npx cap sync android",
   "cd android && ./gradlew --console=plain assembleDebug",
-  "adb push android/app/build/outputs/apk/debug/app-debug.apk /sdcard/Download/ivev.apk",
-  "echo 'On the phone: Files -> Download -> ivev.apk -> Install (or Update)'",
+  "adb push android/app/build/outputs/apk/debug/app-debug.apk /sdcard/Download/livelevels.apk",
+  "echo 'On the phone: Files -> Download -> livelevels.apk -> Install (or Update)'",
 ]

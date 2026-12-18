@@ -1,6 +1,6 @@
 {
-  "appId": "io.github.voidstarjoe.ivev",
-  "appName": "ivev",
+  "appId": "io.github.voidstarjoe.livelevels",
+  "appName": "livelevels",
   "webDir": "../gui/resources",
   "server": {
     "androidScheme": "http",

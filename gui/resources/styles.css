@@ -1,8 +1,8 @@
 /* Embedded font (gui/resources/fonts, license in LICENSE-DejaVu.txt): the same
    on every platform, no dependency on the system's fonts. */
-@font-face { font-family: "ivev mono"; src: url("/fonts/DejaVuSansMono.ttf") format("truetype");
+@font-face { font-family: "livelevels mono"; src: url("/fonts/DejaVuSansMono.ttf") format("truetype");
   font-weight: 400; font-style: normal; font-display: block; }
-@font-face { font-family: "ivev mono"; src: url("/fonts/DejaVuSansMono-Bold.ttf") format("truetype");
+@font-face { font-family: "livelevels mono"; src: url("/fonts/DejaVuSansMono-Bold.ttf") format("truetype");
   font-weight: 700; font-style: normal; font-display: block; }
 
 :root {
@@ -16,7 +16,8 @@
   --warn: #e0a84a;
   --bad: #e5604d;
   --border: #2d323c;
-  font-family: "ivev mono", monospace;
+  --ideal: hsl(280 80% 72%); /* = tier S, the analysis' "ideal" */
+  font-family: "livelevels mono", monospace;
   font-size: 14px;
   -webkit-text-size-adjust: 100%;
   color-scheme: dark; /* dark scrollbars and form controls */
@@ -41,6 +42,20 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 .topbar-right { display: grid; justify-items: end; align-items: center; gap: 0.2rem 0.5rem; min-width: 0;
   grid-template-areas: "conn switch" "game switch"; }
 #conn { grid-area: conn; }
+/* the short logo before the page's title. Its ink (the "l" outlines: 1556 font units tall,
+   DejaVu Sans Mono Bold, 2048 per em) is 0.86em of the title; the title's capitals are
+   1493 / 2048 = 0.729em. The svg sits on the title's baseline (align-items: baseline), then
+   moves down half the difference: its middle = the capitals' middle. */
+.brand { display: flex; align-items: baseline; gap: 0.45em; min-width: 0; font-size: 1.2rem; }
+.brand h1 { font-size: 1em; min-width: 0; }
+.ll { flex: none; height: 0.86em; width: calc(0.86em * 2155 / 1556); position: relative; top: calc((0.86em - 0.729em) / 2); }
+.ll-iv { fill: var(--ideal); }
+.ll-ev { fill: var(--accent); }
+/* the long logo: "iv" and "ev" in the two colors */
+.wordmark { font-weight: 700; white-space: nowrap; }
+.wordmark .wm-iv { color: var(--ideal); }
+.wordmark .wm-ev { color: var(--accent); }
+.about .wordmark { font-size: 1.25rem; }
 #game { grid-area: game; }
 #game { font-size: 0.75rem; text-align: right; }
 #game:empty::before { content: "\00a0"; } /* no game: the line keeps its height, the top bar too */
@@ -921,6 +936,7 @@ main:has(> #status:not([hidden])) > .page-dots { display: none; }
 #screen-box:not(:has(.box-row)) .box-head { display: none; }
 .games-empty { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; padding: 0 1.5rem; }
 :is(.connect, .games-empty) p { margin: 0.3rem 0 0; }
+.connect .wordmark.big { font-size: 2.3rem; line-height: 1; margin: 0 0 1.4rem; }
 :is(.connect, .games-empty) .hint-title { font-size: 1.15rem; color: var(--text); margin: 0 0 0.5rem; }
 :is(.connect, .games-empty) a { color: var(--accent); }
 .btrack > .loading-area { grid-column: 1 / -1; }

@@ -24,7 +24,7 @@ export async function loadSettings() {
   try {
     const raw = hasNeutralino()
       ? await Neutralino.storage.getData(KEY)
-      : localStorage.getItem("ivev." + KEY);
+      : localStorage.getItem("livelevels." + KEY);
     return { ...DEFAULTS, ...(raw ? JSON.parse(raw) : {}) };
   } catch {
     return { ...DEFAULTS }; // no data yet
@@ -34,5 +34,5 @@ export async function loadSettings() {
 export async function saveSettings(s) {
   const raw = JSON.stringify(s);
   if (hasNeutralino()) await Neutralino.storage.setData(KEY, raw);
-  else localStorage.setItem("ivev." + KEY, raw);
+  else localStorage.setItem("livelevels." + KEY, raw);
 }

@@ -17,13 +17,13 @@ emu = {
   read32 = function(_, a) return byteAt(a) | (byteAt(a + 1) << 8) | (byteAt(a + 2) << 16) | (byteAt(a + 3) << 24) end,
   getGameCode = function() return "AGB-BPRE" end,
 }
-IVEV_TEST = true
-local M = dofile("ivev.lua")
-local ctx = require("ivev.ctx")
-local detect = require("ivev.detect")
+LIVELEVELS_TEST = true
+local M = dofile("livelevels.lua")
+local ctx = require("livelevels.ctx")
+local detect = require("livelevels.detect")
 ctx.use(detect.run())
 local json, dto = M.json, M.dto
-local snap = dto.build({ backend = { name = "ivev-mgba", version = "preview" }, gameCode = "AGB-BPRE", state = "ok" })
+local snap = dto.build({ backend = { name = "livelevels-mgba", version = "preview" }, gameCode = "AGB-BPRE", state = "ok" })
 local function write(name, text) local f = assert(io.open(out .. "/" .. name, "w")); f:write(text); f:close() end
 write("snap.json", json.encode(snap))
 write("catalog.json", dto.catalogBody())

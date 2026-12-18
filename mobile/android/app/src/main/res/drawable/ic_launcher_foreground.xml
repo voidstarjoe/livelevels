@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon's "ll": the bold "l" of DejaVu Sans Mono (the app's font) twice, as outlines,
+     purple (the grade S / "ideal" color) then blue (the app's accent). Their ink is centered
+     in the 108dp adaptive icon, 46dp wide: inside the 66dp circle every launcher shape keeps. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="31.0000" android:translateY="37.3930"
+        android:scaleX="0.0213457" android:scaleY="0.0213457">
+        <path android:fillColor="#CB7EF1" android:pathData="M297 1089L297 225L0 225L0 0L590 0L590 1089Q590 1221 631 1276Q672 1331 770 1331L1004 1331L1004 1556L688 1556Q479 1556 388 1448Q297 1340 297 1089Z"/>
+        <path android:fillColor="#6AA9FF" android:pathData="M1448 1089L1448 225L1151 225L1151 0L1741 0L1741 1089Q1741 1221 1782 1276Q1823 1331 1921 1331L2155 1331L2155 1556L1839 1556Q1630 1556 1539 1448Q1448 1340 1448 1089Z"/>
+    </group>
+</vector>

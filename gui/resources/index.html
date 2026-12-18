@@ -3,12 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>ivev</title>
+  <title>livelevels</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header id="topbar">
-    <h1 id="view-title"></h1>
+    <!-- the short logo "ll" (the app font's bold "l" twice, as paths: its ink centered on the
+         title's capitals, see .brand in styles.css), then the page's title -->
+    <div class="brand">
+      <svg class="ll" viewBox="0 0 2155 1556" aria-hidden="true"><path class="ll-iv" d="M297 1089L297 225L0 225L0 0L590 0L590 1089Q590 1221 631 1276Q672 1331 770 1331L1004 1331L1004 1556L688 1556Q479 1556 388 1448Q297 1340 297 1089Z"/><path class="ll-ev" d="M1448 1089L1448 225L1151 225L1151 0L1741 0L1741 1089Q1741 1221 1782 1276Q1823 1331 1921 1331L2155 1331L2155 1556L1839 1556Q1630 1556 1539 1448Q1448 1340 1448 1089Z"/></svg>
+      <h1 id="view-title"></h1>
+    </div>
     <div class="topbar-right">
       <span id="conn" class="pill"></span>
       <span class="game-line">
@@ -37,6 +42,7 @@
          how to connect, the host's address and port; the QR scanner only in
          the app; after a failed attempt, which address failed -->
     <section id="connect" class="connect" hidden>
+      <p class="wordmark big" aria-label="livelevels">l<span class="wm-iv">iv</span>el<span class="wm-ev">ev</span>els</p>
       <p class="hint-title" data-i18n="hint.title">No host connected</p>
       <p class="muted" data-i18n="connect.first">Connect to a running backend.</p>
       <div id="connect-fail" class="connect-fail off"><!-- always there (.off = invisible): no jump when it shows -->
@@ -68,7 +74,7 @@
         <!-- while connecting: a spinner in its middle, same size, clicks ignored -->
         <button id="connect-go" type="submit" data-i18n="connect.go">Connect</button>
       </form>
-      <p class="muted guide"><span data-i18n="hint.guide">Setup guide:</span> <a class="ext" href="https://github.com/example/ivev">github.com/example/ivev</a></p>
+      <p class="guide"><a class="ext" href="https://github.com/voidstarjoe/livelevels" data-i18n="hint.guide">Setup guide</a></p>
     </section>
     <!-- connected, but the game's data (the ROM's catalog) couldn't be fetched -->
     <section id="nodata" class="connect" hidden>
@@ -183,9 +189,8 @@
       <!-- version: the GUI's (gui/package.json, checked by a test); links: placeholders -->
       <section class="set-group about">
         <h2 data-i18n="settings.about">About</h2>
-        <p>ivev 0.1.0</p>
-        <p><a class="ext" href="https://github.com/example/ivev">github.com/example/ivev</a></p>
-        <p><span data-i18n="settings.beer">Buy me a beer on</span> <a class="ext" href="https://example.com/donate">example.com</a></p>
+        <p><span class="wordmark">l<span class="wm-iv">iv</span>el<span class="wm-ev">ev</span>els</span> 0.1.0</p>
+        <p><a class="ext" href="https://github.com/voidstarjoe/livelevels">github.com/voidstarjoe/livelevels</a></p>
       </section>
     </div>
   </main>

@@ -1,5 +1,5 @@
 // Pairing the phone app with a PC (docs/contract.md, "Pairing"): the link in
-// the backend's QR code, `ivev://connect?host=<ip>&port=<port>`, and the
+// the backend's QR code, `livelevels://connect?host=<ip>&port=<port>`, and the
 // address typed by hand. Pure functions, no DOM.
 
 // A host name or an IPv4 address: letters, digits, dots, hyphens (no scheme,
@@ -8,10 +8,10 @@ const HOST = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 export const validHost = (h) => typeof h === "string" && HOST.test(h);
 export const validPort = (p) => Number.isInteger(p) && p >= 1 && p <= 65535;
 
-// The QR's text → { host, port }, or null if it is not an ivev pairing link.
+// The QR's text → { host, port }, or null if it is not an livelevels pairing link.
 // Extra parameters are ignored (more may come, e.g. a token).
 export function parsePairLink(text) {
-  const m = /^ivev:\/\/connect\?(.*)$/i.exec(String(text ?? "").trim());
+  const m = /^livelevels:\/\/connect\?(.*)$/i.exec(String(text ?? "").trim());
   if (!m) return null;
   const q = new URLSearchParams(m[1]);
   const host = q.get("host"), port = Number(q.get("port"));

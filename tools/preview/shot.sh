@@ -1,12 +1,12 @@
 #!/bin/sh
 # Screenshots of the GUI without mGBA (data from the test fixture).
 #   tools/preview/shot.sh "<query>" WIDTH HEIGHT out.png [slow ms, default 2500]
-# Prepares $TMPDIR/ivev-preview (dump + copy of gui/resources with the fake
+# Prepares $TMPDIR/livelevels-preview (dump + copy of gui/resources with the fake
 # backend), serves it on 127.0.0.1:8655 and runs Firefox headless with a fresh
 # profile. Query options: see fake.js.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
-OUT="${TMPDIR:-/tmp}/ivev-preview"; mkdir -p "$OUT/data"
+OUT="${TMPDIR:-/tmp}/livelevels-preview"; mkdir -p "$OUT/data"
 if [ ! -f "$OUT/data/snap.json" ] || [ "$ROOT/backends/mgba/tests/fixtures/ram.lua" -nt "$OUT/data/snap.json" ]; then
   (cd "$ROOT/backends/mgba" && lua "$HERE/dump.lua" tests/fixtures/ram.lua "$OUT/data")
 fi

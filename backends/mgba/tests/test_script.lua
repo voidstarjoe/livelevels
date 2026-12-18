@@ -1,4 +1,4 @@
--- ivev.lua loaded the way mGBA loads it, with mock console/callbacks/sockets:
+-- livelevels.lua loaded the way mGBA loads it, with mock console/callbacks/sockets:
 -- no return values (they crash mGBA 0.10.5), diagnostics, debug logs, reload,
 -- GUI connection messages, unsupported game.
 -- Usage (from backends/mgba, or `mise run test`): lua tests/test_script.lua tests/fixtures/ram.lua
@@ -67,17 +67,17 @@ function listener:listen() return 1 end
 function listener:accept() return table.remove(pendingClients, 1) end
 socket = { bind = function() return listener end }
 
-IVEV_TEST = false
-IVEV_CONFIG = false -- the developer's own ivev-config.lua must not change the results
-IVEV_LOG_DIR = assert(os.getenv("TMPDIR") or "/tmp")
-for _, f in ipairs({ "ivev-live.json", "ivev-catalog.json", "ivev-seen.log", "ivev-trace.log" }) do os.remove(IVEV_LOG_DIR .. "/" .. f) end
+LIVELEVELS_TEST = false
+LIVELEVELS_CONFIG = false -- the developer's own livelevels-config.lua must not change the results
+LIVELEVELS_LOG_DIR = assert(os.getenv("TMPDIR") or "/tmp")
+for _, f in ipairs({ "livelevels-live.json", "livelevels-catalog.json", "livelevels-seen.log", "livelevels-trace.log" }) do os.remove(LIVELEVELS_LOG_DIR .. "/" .. f) end
 
 ------------------------------------------------------------------------
 -- load
 ------------------------------------------------------------------------
-local n = select("#", dofile("ivev.lua"))
-assert(n == 0, "ivev.lua must not return values when run in mGBA, got " .. n)
-assert(said("loaded. GUI server on http://127.0.0.1:8642"), "startup message")
+local n = select("#", dofile("livelevels.lua"))
+assert(n == 0, "livelevels.lua must not return values when run in mGBA, got " .. n)
+assert(said("loaded. GUI server on port 8642, open to the local network"), "startup message (lan on by default)")
 assert(said("game detected: Pokemon FRLG+ (AGB-BPRE, profile frlgplus)"), "detection message")
 assert(count("frame") == 1 and count("start") == 1, "callbacks registered")
 fire("frame", 60)
@@ -98,7 +98,7 @@ gui:fire("received") -- EOF
 assert(said("GUI disconnected: closed by the GUI"), "disconnect message, with the reason")
 do
   local stamped = true
-  for _, m in ipairs(messages) do if not m:match("^%u+ %d%d:%d%d:%d%d ivev: ") then stamped = false end end
+  for _, m in ipairs(messages) do if not m:match("^%u+ %d%d:%d%d:%d%d livelevels: ") then stamped = false end end
   assert(stamped, "every console line starts with the time")
 end
 print("OK: GUI connect/disconnect messages")
@@ -110,7 +110,7 @@ local function get(path)
   listener:fire("received"); c:fire("received")
   return c.sent
 end
-local live0 = D.decode(assert(io.open(IVEV_LOG_DIR .. "/ivev-live.json")):read("a"))
+local live0 = D.decode(assert(io.open(LIVELEVELS_LOG_DIR .. "/livelevels-live.json")):read("a"))
 local iconRes = get("/icon/" .. live0.party[1].speciesId)
 assert(iconRes:find("^HTTP/1.1 200 OK") and iconRes:find("Content-Type: application/json", 1, true), "icon served")
 local icon = D.decode(iconRes:match("\r\n\r\n(.*)$"))
@@ -130,10 +130,10 @@ assert(get("/box/14"):find("^HTTP/1.1 404") and get("/box/x"):find("^HTTP/1.1 40
 print("OK: /icon/<id>, /catalog, /box/<n>")
 
 -- phone pairing: hint at startup, /pair page, pair() in the console opens it
-assert(said("To connect a phone, set lan = true in ivev-config.lua"), "pairing hint (lan off)")
+assert(said("To connect a phone, type pair()"), "pairing hint (lan on by default)")
 local pairRes = get("/pair")
 assert(pairRes:find("^HTTP/1.1 200") and pairRes:find("Content-Type: text/html", 1, true)
-  and pairRes:find("lan = true", 1, true), "/pair served (lan off: explains how to open it)")
+  and pairRes:find("Pair a phone", 1, true), "/pair served")
 local realExecute, opened = os.execute, nil
 os.execute = function(cmd) opened = cmd; return true end
 assert(type(pair) == "function", "pair() is a global for the console")
@@ -153,19 +153,19 @@ print("OK: phone pairing (hint, /pair, pair())")
 ------------------------------------------------------------------------
 -- debug logs: snapshots as JSON
 ------------------------------------------------------------------------
-local live = D.decode(assert(io.open(IVEV_LOG_DIR .. "/ivev-live.json")):read("a"))
+local live = D.decode(assert(io.open(LIVELEVELS_LOG_DIR .. "/livelevels-live.json")):read("a"))
 assert(live.type == "snapshot" and live.status.state == "ok" and #live.party >= 1, "live snapshot")
 local seenLines = {}
-for line in assert(io.open(IVEV_LOG_DIR .. "/ivev-seen.log")):lines() do seenLines[#seenLines + 1] = D.decode(line) end
+for line in assert(io.open(LIVELEVELS_LOG_DIR .. "/livelevels-seen.log")):lines() do seenLines[#seenLines + 1] = D.decode(line) end
 -- one line per party Pokemon + the opponent copy of party slot 1 (fixture)
 assert(#seenLines == #live.party + #live.opponent.party, "seen: one line per Pokemon, got " .. #seenLines)
 local first = seenLines[1]
 assert(first.side == "party" and first.mon.speciesId and first.catalog.species[tostring(first.mon.speciesId)]
   and first.rules.evCapStat == 252, "seen line: mon + catalog + rules")
-local catFile = D.decode(assert(io.open(IVEV_LOG_DIR .. "/ivev-catalog.json")):read("a"))
+local catFile = D.decode(assert(io.open(LIVELEVELS_LOG_DIR .. "/livelevels-catalog.json")):read("a"))
 assert(catFile.romId == live.game.romId and catFile.species["1"], "the ROM's catalog next to the logs")
 local traceLines = 0
-for line in assert(io.open(IVEV_LOG_DIR .. "/ivev-trace.log")):lines() do
+for line in assert(io.open(LIVELEVELS_LOG_DIR .. "/livelevels-trace.log")):lines() do
   assert(D.decode(line).type == "snapshot"); traceLines = traceLines + 1
 end
 assert(traceLines >= 1, "trace")
@@ -185,7 +185,7 @@ emu.read32 = function(s, a) if a == slot2 then return real32(s, a) ~ 1 end retur
 messages = {}
 fire("frame", 90)
 local fails = 0
-for _, m in ipairs(messages) do if m:find("ivev: 1 Pokemon failed the game's checksum (party slot 2)", 1, true) then fails = fails + 1 end end
+for _, m in ipairs(messages) do if m:find("livelevels: 1 Pokemon failed the game's checksum (party slot 2)", 1, true) then fails = fails + 1 end end
 assert(fails == 1, "checksum failure reported once, got " .. fails)
 emu.read32 = function(s, a) -- every party slot unreadable: the addresses are wrong
   if a >= 0x02024204 and a < 0x02024204 + 600 then return real32(s, a) ~ 0x01010101 end
@@ -203,7 +203,7 @@ print("OK: data checks in the console (profile check, checksum failures)")
 -- reload: the previous instance stops
 ------------------------------------------------------------------------
 removed = 0
-dofile("ivev.lua")
+dofile("livelevels.lua")
 assert(removed == 2 and count("frame") == 1 and count("start") == 1, "reload removes the old callbacks")
 print("OK: reload replaces the previous instance")
 
@@ -217,7 +217,7 @@ fire("frame", 90)
 local warnings = 0
 for _, m in ipairs(messages) do if m:find("unsupported game AGB-BPEE", 1, true) then warnings = warnings + 1 end end
 assert(warnings == 1, "one 'unsupported game' warning, got " .. warnings)
-local after = D.decode(assert(io.open(IVEV_LOG_DIR .. "/ivev-live.json")):read("a"))
+local after = D.decode(assert(io.open(LIVELEVELS_LOG_DIR .. "/livelevels-live.json")):read("a"))
 assert(after.status.state == "unsupported", "unsupported snapshot published")
 gameCode = "AGB-BPRE"
 fire("start")

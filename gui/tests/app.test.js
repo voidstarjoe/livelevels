@@ -43,12 +43,12 @@ globalThis.Capacitor = {
   },
 };
 
-globalThis.ivevLiveLossMs = 40; // (the real wait: 5 s)
+globalThis.livelevelsLiveLossMs = 40; // (the real wait: 5 s)
 await import("../resources/js/main.js");
 const settle = () => new Promise((r) => setTimeout(r, 10));
 await settle();
 const submit = (id) => dom[id].listeners.submit[0]({ preventDefault() {} });
-const saved = () => JSON.parse(store["ivev.settings"]);
+const saved = () => JSON.parse(store["livelevels.settings"]);
 
 test("first start: no PC yet → the connect panel, no connection", () => {
   assert.equal(sources.length, 0);
@@ -137,7 +137,7 @@ test("live, the PC not readable yet (the title screen), none kept here: a messag
 });
 
 test("a pairing link (camera app / QR) switches PC; connected → screen kept on", async () => {
-  appListeners.appUrlOpen({ url: "ivev://connect?host=10.0.0.5&port=9000" });
+  appListeners.appUrlOpen({ url: "livelevels://connect?host=10.0.0.5&port=9000" });
   await settle();
   assert.equal(source().url, "http://10.0.0.5:9000/events");
   assert.deepEqual([saved().host, saved().port], ["10.0.0.5", 9000]);

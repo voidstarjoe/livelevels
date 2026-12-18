@@ -39,7 +39,7 @@ function neutralinoStore(storage) {
   };
 }
 
-function idbStore(idb, name = "ivev") {
+function idbStore(idb, name = "livelevels") {
   const db = new Promise((resolve, reject) => {
     const req = idb.open(name, 1);
     req.onupgradeneeded = () => req.result.createObjectStore("kv");

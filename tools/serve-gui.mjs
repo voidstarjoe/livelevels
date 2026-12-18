@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Serves the GUI (gui/resources) to a normal browser, for development: e.g.
 // the browser's responsive design mode to check the mobile layout. The page
-// connects to the backend (ivev.lua in mGBA) as the Neutralino app does.
+// connects to the backend (livelevels.lua in mGBA) as the Neutralino app does.
 //   node tools/serve-gui.mjs [--port 8650] [--lan]
 // Listens on 127.0.0.1 only; with --lan on every interface, so a phone on the
-// same network can open it (the page then looks for the backend on this PC:
-// set `lan = true` in ivev-config.lua too). No dependencies.
+// same network can open it (the page then looks for the backend on this PC,
+// open to the network by default: not with `lan = false`). No dependencies.
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import { readFile } from "node:fs/promises";
@@ -35,7 +35,7 @@ createServer(async (req, res) => {
     res.writeHead(404, { "Content-Type": "text/plain" }).end("not found\n");
   }
 }).listen(port, lan ? "0.0.0.0" : "127.0.0.1", () => {
-  console.log(`ivev GUI on http://127.0.0.1:${port}/ (Ctrl+C to stop)`);
+  console.log(`livelevels GUI on http://127.0.0.1:${port}/ (Ctrl+C to stop)`);
   if (!lan) {
     console.log("Mobile layout: open it in Firefox and press Ctrl+Shift+M (Chrome: Ctrl+Shift+M in DevTools).");
     return;
@@ -45,5 +45,5 @@ createServer(async (req, res) => {
   console.log("On a phone in the same network, open:");
   for (const a of addrs) console.log(`  http://${a}:${port}/`);
   if (!addrs.length) console.log("  (no network address found)");
-  console.log("The backend must accept it too: `lan = true` in ivev-config.lua (then reload ivev.lua).");
+  console.log("The backend must accept it too: not `lan = false` in livelevels-config.lua.");
 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build a fake RAM image (Lua table of memory regions) from a Gen 3 FRLG .sav,
-placing party/PC data at the addresses ivev.lua reads. Used by tests/test_backend.lua and
+placing party/PC data at the addresses livelevels.lua reads. Used by tests/test_backend.lua and
 tests/test_script.lua (run from backends/mgba: `mise run fixture`).
 
 Usage: sav2ram.py <file.sav> <out.lua> [<rom.gba>]
@@ -15,7 +15,7 @@ import struct
 import sys
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
-from ivev_sav import ORDERS, load_sections, parse_mon  # noqa: E402
+from livelevels_sav import ORDERS, load_sections, parse_mon  # noqa: E402
 
 PLAYER_PARTY_COUNT = 0x02023FA9
 ENEMY_PARTY = 0x02023FAC
@@ -173,7 +173,7 @@ def main():
         for k in range(78):
             ptr = struct.unpack_from("<I", rom, ABILITY_DESCS - 0x08000000 + 4 * k)[0]
             regions.setdefault(ptr, rom[ptr - 0x08000000:ptr - 0x08000000 + 60])
-    # the reference decoding (ivev_sav.py, independent of the Lua decoder) of
+    # the reference decoding (livelevels_sav.py, independent of the Lua decoder) of
     # the same bytes, for tests/test_structs.lua: party + every PC box slot
     def ref(raw, party):
         m = parse_mon(raw, party=party)

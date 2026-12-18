@@ -1,9 +1,9 @@
--- Audit of the Gen 3 struct decoding (ivev/gen3/pokemon.lua, storage.lua):
+-- Audit of the Gen 3 struct decoding (livelevels/gen3/pokemon.lua, storage.lua):
 --   A. synthetic: Pokemon built and encrypted by this test's own encoder, for
 --      all 24 substructure orders, edge-case IVs, egg/ability bits, corrupted
 --      data, party (100B) and PC (80B) layouts;
 --   B. the real save (fixture) against the independent Python decoder
---      (tools/ivev_sav.py, written by sav2ram.py to tests/fixtures/expected.json);
+--      (tools/livelevels_sav.py, written by sav2ram.py to tests/fixtures/expected.json);
 --   C. stored party stats against the Gen 3 stat formula (computed here).
 -- Usage (from backends/mgba, or `mise run test`):
 --   lua tests/test_structs.lua tests/fixtures/ram.lua
@@ -30,9 +30,9 @@ emu = {
 }
 local function poke(addr, bytes) for i = 1, #bytes do mem[addr + i - 1] = bytes:byte(i) end end
 
-local ctx = require("ivev.ctx")
-local P = require("ivev.gen3.pokemon")
-local detect = require("ivev.detect")
+local ctx = require("livelevels.ctx")
+local P = require("livelevels.gen3.pokemon")
+local detect = require("livelevels.detect")
 
 ------------------------------------------------------------------------
 -- A. synthetic Pokemon
@@ -165,11 +165,11 @@ do
 end
 
 ------------------------------------------------------------------------
--- B. the real save: Lua decoder vs the Python reference (ivev_sav.py)
+-- B. the real save: Lua decoder vs the Python reference (livelevels_sav.py)
 ------------------------------------------------------------------------
 local profile = assert(detect.run(), "fixture must be FRLG+")
 ctx.use(profile)
-local storage = require("ivev.gen3.storage")
+local storage = require("livelevels.gen3.storage")
 local fixtureDir = arg[1]:match("^(.*)/") or "."
 local expectedFile = io.open(fixtureDir .. "/expected.json")
 local seenOrders = {}
@@ -229,7 +229,7 @@ end
 -- equality is expected when nothing is pending. FRLG+'s Key System "IV/EV
 -- Calculation" settings other than the default would break this (backlog).
 do
-  local rom = require("ivev.gen3.rom")
+  local rom = require("livelevels.gen3.rom")
   local SHEDINJA = 303
   local LABEL = { "HP", "Atk", "Def", "Spe", "SpA", "SpD" }
   local function natureMult(nature, i) -- stat index 2..6 = Atk Def Spe SpA SpD

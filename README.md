@@ -1,4 +1,4 @@
-# ivev
+# livelevels
 
 Live IVs, EVs and stats of your Pokémon while you play a Gen 3 game in an emulator.
 
@@ -22,18 +22,16 @@ The backend only reads the game's memory: it never writes to it or to your save 
 Tools are managed with [mise](https://mise.jdx.dev/) (`mise.toml`).
 
 1. In mGBA, load your ROM, then *Tools → Scripting → File → Load script* →
-   `backends/mgba/ivev.lua`.
+   `backends/mgba/livelevels.lua`.
 2. `mise run gui-setup` once, then `mise run gui` (desktop app), or `mise run gui-web` and
    open the address it prints in a browser.
-3. Phone in the same network: copy `backends/mgba/ivev-config.example.lua` to
-   `ivev-config.lua` with `lan = true`, reload the script, run `mise run gui-lan` and open
-   the address it prints.
+3. Phone in the same network: run `mise run gui-lan` and open the address it prints.
 
 Tests: `mise run test`.
 
 ## Legal
 
-ivev is not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The
+livelevels is not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The
 Pokémon Company. Pokémon and all related names are trademarks of their respective owners.
 
 This repository contains no ROMs, saves or game assets. The images the GUI shows (e.g. menu

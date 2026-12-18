@@ -9,7 +9,7 @@
   const q = new URLSearchParams(location.search);
   if (q.has("app")) window.Capacitor = { isNativePlatform: () => true, Plugins: {} };
   // host=<address>: the app's PC already set (with down: unreachable)
-  if (q.has("host")) localStorage.setItem("ivev.settings", JSON.stringify({ host: q.get("host") }));
+  if (q.has("host")) localStorage.setItem("livelevels.settings", JSON.stringify({ host: q.get("host") }));
   const realFetch = window.fetch.bind(window);
   let icons = null;
   const json = (body) => ({ ok: true, status: 200, json: async () => body });
@@ -149,7 +149,7 @@
 
 // games: two more kept games in the page's IndexedDB (before the page reads its index)
 if (new URLSearchParams(location.search).has("games")) {
-  const r = indexedDB.open("ivev", 1);
+  const r = indexedDB.open("livelevels", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("kv");
   r.onsuccess = async () => {
     const snap = await (await fetch("/snap.json")).json();

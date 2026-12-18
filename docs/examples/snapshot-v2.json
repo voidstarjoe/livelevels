@@ -4,7 +4,7 @@
   "seq": 42,
   "time": "2026-12-11T16:05:12Z",
   "backend": {
-    "name": "ivev-mgba",
+    "name": "livelevels-mgba",
     "version": "0.1.0",
     "emulator": "mGBA"
   },

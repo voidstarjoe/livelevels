@@ -387,11 +387,11 @@ test("Settings: the drawer's side applies and is saved at once", async () => {
   dom["drawer-side"].value = "right";
   dom["drawer-side"].listeners.change[0]();
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(JSON.parse(store["ivev.settings"]).drawerSide, "right");
+  assert.equal(JSON.parse(store["livelevels.settings"]).drawerSide, "right");
   dom["drawer-side"].value = "left";
   dom["drawer-side"].listeners.change[0]();
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(JSON.parse(store["ivev.settings"]).drawerSide, "left");
+  assert.equal(JSON.parse(store["livelevels.settings"]).drawerSide, "left");
 });
 
 test("Settings: animations best (default) / normal apply and are saved at once", async () => {
@@ -399,11 +399,11 @@ test("Settings: animations best (default) / normal apply and are saved at once",
   dom.animations.value = "normal";
   dom.animations.listeners.change[0]();
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(JSON.parse(store["ivev.settings"]).animations, "normal");
+  assert.equal(JSON.parse(store["livelevels.settings"]).animations, "normal");
   dom.animations.value = "best";
   dom.animations.listeners.change[0]();
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(JSON.parse(store["ivev.settings"]).animations, "best");
+  assert.equal(JSON.parse(store["livelevels.settings"]).animations, "best");
 });
 
 test("party drawer: the tab opens a bar of the party's icons with their level, under your name; a tap scrolls the cards there and closes it", () => {
@@ -638,11 +638,11 @@ test("browser / desktop: the PC address shows the page's own host; another one i
   dom.host.value = "192.168.1.20";
   await apply();
   assert.equal(source.url, "http://192.168.1.20:8642/events");
-  assert.equal(JSON.parse(store["ivev.settings"]).host, "192.168.1.20");
+  assert.equal(JSON.parse(store["livelevels.settings"]).host, "192.168.1.20");
   source.onerror(); // (that attempt over: Apply works again)
   dom.host.value = "127.0.0.1"; // the default again: kept as "" (follows the page)
   await apply();
   assert.equal(source.url, "http://127.0.0.1:8642/events");
-  assert.equal(JSON.parse(store["ivev.settings"]).host, "");
+  assert.equal(JSON.parse(store["livelevels.settings"]).host, "");
 });
 

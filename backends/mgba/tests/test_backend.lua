@@ -23,11 +23,11 @@ emu = {
   getGameCode = function() return gameCode end,
 }
 
-IVEV_TEST = true
-local M = dofile("ivev.lua")
+LIVELEVELS_TEST = true
+local M = dofile("livelevels.lua")
 local json, dto, server = M.json, M.dto, M.server
-local ctx = require("ivev.ctx")
-local detect = require("ivev.detect")
+local ctx = require("livelevels.ctx")
+local detect = require("livelevels.detect")
 
 ------------------------------------------------------------------------
 -- JSON encoder
@@ -68,7 +68,7 @@ do
   local real = emu.read8
   local decodeBytes = function(bytes)
     emu.read8 = function(s, a) if a >= 0x02039000 and a < 0x02039000 + #bytes then return bytes[a - 0x02039000 + 1] end return real(s, a) end
-    local out = require("ivev.gen3.text").decode(0x02039000, #bytes + 2)
+    local out = require("livelevels.gen3.text").decode(0x02039000, #bytes + 2)
     emu.read8 = real
     return out
   end
@@ -89,7 +89,7 @@ end
 ------------------------------------------------------------------------
 local function readJson(path) return D.decode(assert(io.open(path)):read("a")) end
 local example = readJson("../../docs/examples/snapshot-v2.json")
-local backend = { name = "ivev-mgba", version = "test", emulator = "mGBA" }
+local backend = { name = "livelevels-mgba", version = "test", emulator = "mGBA" }
 local snap = dto.build({ backend = backend, gameCode = "AGB-BPRE", state = "ok" })
 local enc = json.encode(snap)
 local got = D.decode(enc)
@@ -268,7 +268,7 @@ do
   assert(copy.level == first.level and copy.stats == nil and copy.status == nil, "box mon: level from EXP, no stats/status")
   assert(dto.box(14) == nil and dto.box(-1) == nil and dto.box("x") == nil, "no such box")
   -- a changed box changes its hash (and only its own)
-  local st = require("ivev.gen3.storage")
+  local st = require("livelevels.gen3.storage")
   local slotAddr = st.base() + 4 + (cur * 30 + 2) * 80
   local real8 = emu.read8
   emu.read8 = function(s, a) if a == slotAddr + 40 then return (real8(s, a) + 1) & 0xFF end return real8(s, a) end
@@ -308,7 +308,7 @@ end
 -- National Pokedex numbers and gender ratios (ROM tables)
 ------------------------------------------------------------------------
 do
-  local rom = require("ivev.gen3.rom")
+  local rom = require("livelevels.gen3.rom")
   assert(rom.nationalDex(1) == 1 and rom.nationalDex(251) == 251, "Kanto/Johto: same numbers")
   assert(rom.nationalDex(303) == 292, "Shedinja: internal 303 -> #292")
   assert(rom.nationalDex(277) == 252 and rom.nationalDex(411) == 358, "Treecko #252, Chimecho #358")
@@ -400,7 +400,7 @@ end
 -- Status decoding (STATUS1)
 ------------------------------------------------------------------------
 do
-  local P = require("ivev.gen3.pokemon")
+  local P = require("livelevels.gen3.pokemon")
   local function st(v) return table.concat({ tostring((P.status(v))), tostring(select(2, P.status(v))) }, ",") end
   assert(st(0) == "nil,0" and st(3) == "slp,3" and st(0x08) == "psn,0" and st(0x80) == "tox,0"
     and st(0x88) == "tox,0" and st(0x10) == "brn,0" and st(0x20) == "frz,0" and st(0x40) == "par,0", "status bits")
@@ -608,7 +608,7 @@ do
   local lst = listener
   server.stop()
   assert(sse.closed and not server.running(), "stop closes everything")
-  assert(lst.closed and IVEV_CLOSED_SOCKETS[#IVEV_CLOSED_SOCKETS] == lst, "the listener: closed and kept (no destructor)")
+  assert(lst.closed and LIVELEVELS_CLOSED_SOCKETS[#LIVELEVELS_CLOSED_SOCKETS] == lst, "the listener: closed and kept (no destructor)")
   socket = nil
   assert(not server.start(8642), "no socket API -> server not started")
   print("OK: SSE server")
@@ -621,7 +621,7 @@ do
   local net, pair = M.net, M.pair
   local fib = table.concat({
     "Main:", "  +-- 0.0.0.0/0 3 0 5", "     |-- 0.0.0.0", "        /0 universe UNICAST",
-    "     +-- 10.64.0.0/16 2 0 2", "        |-- 10.64.12.7", "           /32 host LOCAL",
+    "     +-- 10.0.0.0/16 2 0 2", "        |-- 10.0.0.7", "           /32 host LOCAL",
     "     +-- 127.0.0.0/8 2 0 2", "        |-- 127.0.0.1", "           /32 host LOCAL",
     "     +-- 192.168.1.0/24 2 0 2", "        |-- 192.168.1.0", "           /32 link UNICAST",
     "        |-- 192.168.1.20", "           /32 host LOCAL",
@@ -629,7 +629,7 @@ do
     "Local:", "        |-- 192.168.1.20", "           /32 host LOCAL", "",
   }, "\n")
   local a = net.parseFibTrie(fib)
-  assert(#a == 2 and a[1] == "192.168.1.20" and a[2] == "10.64.12.7",
+  assert(#a == 2 and a[1] == "192.168.1.20" and a[2] == "10.0.0.7",
     "fib_trie: local addresses, no loopback/broadcast/duplicates, 192.168 first: " .. table.concat(a, ","))
   local win = "Ethernet adapter:\r\n   IPv4 Address. . . . . . . . . . . : 192.168.0.5\r\n"
     .. "   Indirizzo IPv4. . . . . . . . . . : 172.20.1.2\r\n   Subnet Mask . . . : 255.255.255.0\r\n"
@@ -639,21 +639,22 @@ do
   assert(#mac == 1 and mac[1] == "192.168.1.9", "ifconfig parsed")
   assert(type(net.addresses()) == "table", "addresses() never fails")
 
-  assert(pair.link("192.168.1.20", 8642) == "ivev://connect?host=192.168.1.20&port=8642", "pairing link")
+  assert(pair.link("192.168.1.20", 8642) == "livelevels://connect?host=192.168.1.20&port=8642", "pairing link")
   local svg = assert(pair.svg(pair.link("192.168.1.20", 8642)))
   assert(svg:find("^<svg") and svg:find('viewBox="0 0 37 37"', 1, true), "QR SVG: version 3 (29 modules) + quiet zone")
   -- docs/examples/pair-qr.svg is this exact output; gui/tests/pair.test.js decodes it with jsQR
   local example = assert(io.open("../../docs/examples/pair-qr.svg")):read("a")
   assert(example == svg .. "\n", "QR SVG == docs/examples/pair-qr.svg (decoded by the GUI tests)")
-  local page = pair.page({ port = 8642, lan = true, addresses = { "192.168.1.20", "10.64.12.7" } })
-  local _, codes = page:gsub("<svg", "")
+  local page = pair.page({ port = 8642, lan = true, addresses = { "192.168.1.20", "10.0.0.7" } })
+  local _, codes = page:gsub("<figure><svg", "")
+  assert(page:find('<svg class="wordmark"', 1, true), "the logo")
   assert(codes == 2 and page:find("192.168.1.20:8642", 1, true) and page:find("several addresses", 1, true),
     "one QR per address, with the address in plain text")
   assert(not page:find("src=", 1, true) and not page:find("<link", 1, true) and not page:find("<script", 1, true),
     "self-contained page")
   local closed = pair.page({ port = 8642, lan = false, addresses = { "192.168.1.20" } })
-  assert(not closed:find("<svg", 1, true) and closed:find("lan = true", 1, true), "lan off: how to open it, no QR")
+  assert(not closed:find("<figure>", 1, true) and closed:find("lan = true", 1, true), "lan off: how to open it, no QR")
   local none = pair.page({ port = 9000, lan = true, addresses = {} })
-  assert(not none:find("<svg", 1, true) and none:find("9000", 1, true), "no address found: enter it by hand")
+  assert(not none:find("<figure>", 1, true) and none:find("9000", 1, true), "no address found: enter it by hand")
   print("OK: phone pairing (addresses, QR page)")
 end

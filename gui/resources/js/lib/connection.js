@@ -1,4 +1,4 @@
-// Connection to an ivev backend: Server-Sent Events on http://<host>:<port>/events.
+// Connection to an livelevels backend: Server-Sent Events on http://<host>:<port>/events.
 // EventSource reconnects by itself; we only report the state.
 //   onState(state): "connecting" | "open" | "retrying"
 //   onSnapshot(snapshot object)

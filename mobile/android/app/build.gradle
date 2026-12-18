@@ -7,14 +7,26 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// The app's version is the GUI's (gui/package.json). versionCode = major * 10000 +
+// minor * 100 + patch (0.1.0 -> 100), so it always grows with the version.
+def appVersion = new groovy.json.JsonSlurper().parse(file('../../../gui/package.json')).version
+def (vMajor, vMinor, vPatch) = appVersion.tokenize('.-')[0..2]*.toInteger()
+
+// Release key: mobile/.keystore/release.properties (not in git) with storeFile (a name in
+// mobile/.keystore), storePassword, keyAlias, keyPassword. Without it a release build is
+// left unsigned. See docs/dev/README.md, "Releasing".
+def releaseProps = new Properties()
+def releasePropsFile = file('../../.keystore/release.properties')
+if (releasePropsFile.exists()) releasePropsFile.withInputStream { releaseProps.load(it) }
+
 android {
     namespace = "io.github.voidstarjoe.livelevels"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "io.github.voidstarjoe.livelevels"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode vMajor * 10000 + vMinor * 100 + vPatch
+        versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -32,13 +44,24 @@ android {
             keyAlias "androiddebugkey"
             keyPassword "android"
         }
+        if (releasePropsFile.exists()) {
+            release {
+                storeFile file("../../.keystore/" + releaseProps.storeFile)
+                storePassword releaseProps.storePassword
+                keyAlias releaseProps.keyAlias
+                keyPassword releaseProps.keyPassword
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            minifyEnabled true
+            if (releasePropsFile.exists()) signingConfig signingConfigs.release
+            // no shrinking: the app is a WebView over plain files, and Capacitor finds its
+            // plugins by reflection
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

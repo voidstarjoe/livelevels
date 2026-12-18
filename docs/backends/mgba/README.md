@@ -30,10 +30,11 @@ sense) and will need their own analysis in the app.
 
 ## Install
 
-1. Download `livelevels-mgba-<version>.zip` from the
-   [Releases](https://github.com/voidstarjoe/livelevels/releases) and unzip it anywhere, for
-   example in your Documents folder. Keep its files together: `livelevels.lua` needs the
-   `livelevels` folder next to it.
+1. From the [Releases](https://github.com/voidstarjoe/livelevels/releases), take the latest one
+   titled *livelevels mGBA backend* (its title says the oldest app it works with) and
+   download `livelevels-mgba-<version>.zip`. Unzip it anywhere, for example in your
+   Documents folder. Keep its files together: `livelevels.lua` needs the `livelevels` folder
+   next to it.
 2. In mGBA, load your game.
 3. Open *Tools → Scripting…*, then *File → Load script…* and choose `livelevels.lua`.
 4. The scripting window says the script is loaded and, a moment later, which game it detected:

@@ -24,6 +24,9 @@ CLAUDE.md
 # Local configuration of the mGBA script (backends/mgba)
 livelevels-config.lua
 
+# Release files (tools/release.sh)
+dist/
+
 # Tool caches kept inside the project
 .cache/
 

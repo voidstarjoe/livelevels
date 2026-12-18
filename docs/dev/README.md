@@ -30,6 +30,46 @@ Everything goes through [mise](https://mise.jdx.dev/) and the project's `mise.to
 The mGBA backend's own notes (adding a
 game, mGBA 0.10.5's quirks) are in [`backends/mgba/README.md`](../../backends/mgba/README.md).
 
+## Releasing
+
+The app and each backend are versioned and released separately; what ties them is the
+contract's version ([table](../app/README.md#versions)).
+
+| | App | mGBA backend |
+|---|---|---|
+| Version | `version` in `gui/package.json` (Android's `versionName`; `versionCode` = major × 10000 + minor × 100 + patch) | `VERSION` in `backends/mgba/livelevels.lua` |
+| Tag | `v0.1.0` | `mgba-v0.3.0` |
+| Release title | `livelevels app 0.1.0` | `livelevels mGBA backend 0.3.0, for app 0.1.0 and later` |
+| File | `livelevels-0.1.0.apk` | `livelevels-mgba-0.3.0.zip` |
+| *Latest* on GitHub | yes | no (the page keeps showing the app) |
+
+Obtainium follows the repository's releases: the backends' have no APK and are skipped
+(and the app's guide suggests a title filter `^livelevels app `). Keep the app's titles
+starting with `livelevels app `.
+
+`mise run release` (or `mise run release -- app` / `-- mgba`) runs the tests and writes the
+files into `dist/`. It refuses to run with uncommitted changes in the code.
+
+### The release key
+
+The APK is signed with a key that must never change: Android installs an update only when
+it is signed by the same key as the installed app. Make it once, keep it out of git, and
+keep a backup somewhere safe (losing it means users must uninstall and reinstall).
+
+```
+mise exec -- keytool -genkeypair -keystore mobile/.keystore/release.jks -alias livelevels \
+  -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=livelevels"
+```
+
+Then `mobile/.keystore/release.properties` (the folder is git-ignored):
+
+```
+storeFile=release.jks
+storePassword=<the keystore password>
+keyAlias=livelevels
+keyPassword=<the key password>
+```
+
 ## Writing a backend
 
 A backend is anything that reads a running Pokémon game and serves it to the app following

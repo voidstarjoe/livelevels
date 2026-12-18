@@ -13,11 +13,27 @@ Android 8.0 or newer.
 - **With [Obtainium](https://github.com/ImranR98/Obtainium)** (recommended: it tells you
   when there is an update and installs it): *Add app* → paste
   `https://github.com/voidstarjoe/livelevels` → *Add*, then *Install*.
-- **By hand**: download `livelevels-<version>.apk` from the
-  [Releases](https://github.com/voidstarjoe/livelevels/releases) on the phone and open it.
+
+  The same page also has the backends' releases, which have no app inside: Obtainium skips
+  them by itself. To be sure it only ever looks at the app's releases, set *Filter release
+  titles by regular expression* to `^livelevels app ` in the app's settings in Obtainium.
+- **By hand**: from the [Releases](https://github.com/voidstarjoe/livelevels/releases), open
+  the latest one titled *livelevels app* on the phone and download `livelevels-<version>.apk`.
   Android asks once to allow installing apps from your browser or file manager.
 
 Updates install over the old version and keep your data.
+
+### Versions
+
+The app and each backend have their own version and their own releases. They work together
+when they speak the same version of the [contract](../dev/README.md#the-contract-v2):
+
+| Contract | App | mGBA backend |
+|---|---|---|
+| v2 | 0.1.0 and later | 0.3.0 and later |
+
+A backend's release title says the oldest app it works with. When the two don't match, the
+app says which one to update.
 
 ### Browser or desktop
 

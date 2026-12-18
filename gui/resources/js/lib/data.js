@@ -29,6 +29,9 @@ function gameEntry(snap, key, seenAt) {
   };
 }
 
+// the catalog's data version this GUI expects (contract: catalog.dataVersion)
+export const CATALOG_DATA = 2;
+
 export function createData({ store, fetchJson, base, onChange = () => {}, now = () => Date.now(), saveDelayMs = 2000 }) {
   const catalogs = new Map(), catalogLoads = new Map();
   const boxes = new Map(), boxBusy = new Set();
@@ -37,8 +40,8 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
   let lastTimer = null, games = null;
   const eggSeen = new Map(); // game key -> the personality of the last waiting egg looked at (null: none)
 
-  // a kept catalog from before the item names or the moves (`stale`): used as it is (it works
-  // offline, without those names); refreshCatalog() fetches a newer one, once per session, when live
+  // a kept catalog older than CATALOG_DATA (`stale`: missing fields, names decoded the old way):
+  // used as it is (it works offline); refreshCatalog() fetches a newer one, once per session, when live
   const stale = new Set(), refreshed = new Set();
   const fetchCatalog = async (romId) => {
     const c = await fetchJson(`${base()}/catalog`);
@@ -52,7 +55,7 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
       catalogLoads.set(romId, (async () => {
         let c = await store.get(`cat-${romId}`);
         if (!c) c = await fetchCatalog(romId);
-        else if (!c.items || !c.moves || !c.expMax || !c.machines) stale.add(romId);
+        else if ((c.dataVersion ?? 0) < CATALOG_DATA) stale.add(romId);
         catalogs.set(romId, c);
         return c;
       })().finally(() => catalogLoads.delete(romId)));

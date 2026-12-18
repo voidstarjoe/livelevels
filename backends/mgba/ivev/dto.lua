@@ -11,6 +11,10 @@ local text = require("ivev.gen3.text")
 local dto = {}
 
 dto.VERSION = 2
+-- The catalog's data version: raised whenever what the catalog holds or how it is read from
+-- the ROM changes (a new field, a decoding fix), so a GUI keeping an older one fetches it again.
+-- 1: everything up to the breeding data; 2: the full western character set (NIDORAN♀...).
+dto.CATALOG_DATA = 2
 local KEYS = { "hp", "atk", "def", "spe", "spa", "spd" }
 
 local function stats6(a)
@@ -333,7 +337,7 @@ local function fullCatalog()
     -- total EXP at Lv.100 per growth rate (index = a species' growthRate)
     c.expMax = json.array()
     for g = 0, 5 do c.expMax[g + 1] = rom.expForLevel(g, 100) end
-    full.text = json.encode({ v = dto.VERSION, romId = id, species = c.species, abilities = c.abilities, types = c.types,
+    full.text = json.encode({ v = dto.VERSION, dataVersion = dto.CATALOG_DATA, romId = id, species = c.species, abilities = c.abilities, types = c.types,
       machines = c.machines, items = c.items, moves = c.moves, typeChart = c.typeChart, locations = c.locations, expMax = c.expMax })
   end
   return full

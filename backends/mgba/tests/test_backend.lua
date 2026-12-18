@@ -64,6 +64,23 @@ do
   assert(not detect.run(), "a ROM failing the fingerprint must not match")
   emu.read8 = real8
   ctx.use(p)
+  -- text: the full western character set (pokeemerald charmap.txt)
+  local real = emu.read8
+  local decodeBytes = function(bytes)
+    emu.read8 = function(s, a) if a >= 0x02039000 and a < 0x02039000 + #bytes then return bytes[a - 0x02039000 + 1] end return real(s, a) end
+    local out = require("ivev.gen3.text").decode(0x02039000, #bytes + 2)
+    emu.read8 = real
+    return out
+  end
+  local N, I, D, O, R, A = 0xC8, 0xC3, 0xBE, 0xC9, 0xCC, 0xBB
+  assert(decodeBytes({ 0x53, 0x54, 0x00, 0xCE, 0xCC, 0xBB, 0xC3, 0xC8, 0xBF, 0xCC, 0xFF }) == "PKMN TRAINER", "PKMN glyphs")
+  assert(decodeBytes({ N, I, D, O, R, A, N, 0xB6, 0xFF }) == "NIDORAN♀", "♀")
+  assert(decodeBytes({ N, I, D, O, R, A, N, 0xB5, 0xFF }) == "NIDORAN♂", "♂")
+  assert(decodeBytes({ 0x55, 0x56, 0x57, 0x58, 0x59, 0x00, 0xBD, 0xBB, 0xCD, 0xBF, 0xFF }) == "POKéBLOCK CASE", "POKéBLOCK glyphs")
+  -- a placeholder ({PLAYER} = FD 01) is skipped with its argument, a color code (FC 01 xx) too
+  assert(decodeBytes({ 0xFD, 0x01, 0x00, 0xC2, 0xC3, 0xFC, 0x01, 0x04, 0xBE, 0xBF, 0xFF }) == " HIDE", "control codes")
+  assert(decodeBytes({ 0x2D, 0x2E, 0x5C, 0xB0, 0xB1, 0xB2, 0xF0, 0x1B, 0x14, 0xF6, 0x34, 0xFF }) == "&+(…“”:éÑüLv", "symbols and accents")
+  emu.read8 = real
   print("OK: game detection")
 end
 
@@ -179,7 +196,8 @@ do
   assert(cat.items["1"] == "MASTER BALL" and cat.items["13"] == "POTION" and cat.items["200"] == "LEFTOVERS"
     and cat.items["52"] == nil and cat.items["376"] ~= nil and cat.items["377"] == nil,
     "item names: unused ids left out, the table's end found")
-  assert(cat.v == 2 and cat.romId == got.game.romId, "catalog envelope")
+  assert(cat.v == 2 and cat.romId == got.game.romId and cat.dataVersion == dto.CATALOG_DATA, "catalog envelope")
+  assert(cat.species["29"].name == "NIDORAN♀" and cat.species["32"].name == "NIDORAN♂", "♀ / ♂ in names")
   local _, wantSp = next(wantCat.species)
   local _, wantAb = next(wantCat.abilities)
   local n = 0

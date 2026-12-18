@@ -27,7 +27,8 @@ and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `gam
 `GET /icon/item` (a GUI that kept an older catalog without `items` fetches it again);
 (2026-12-16) `daycare`; Mon `moves`, `origin`, battle `active[].moves`, `catalog.moves`,
 `catalog.typeChart`, `catalog.locations`, `save.playerFemale` (a GUI that kept an older catalog without `moves` fetches it again);
-(2026-12-17) `catalog.expMax` (likewise fetched again when missing).
+(2026-12-17) `catalog.expMax` (likewise fetched again when missing); (2026-12-18) `catalog.dataVersion`
+(a kept catalog with a lower one, or none, is fetched again).
 
 ## Transport
 
@@ -186,6 +187,8 @@ reset when a Pokémon leaves the field.
 
 `GET /catalog`: every species of the ROM (internal IDs 1–411 in Gen 3), the abilities they
 use, the item names, the moves, the type chart and the location names. `v` and `romId` as in the snapshot. Built once per ROM by the backend.
+`dataVersion` (int) goes up whenever the catalog's content or its reading from the ROM changes
+(a new field, a text decoding fix): a GUI that kept a catalog with a lower one fetches it again.
 
 | Field | Meaning |
 |---|---|

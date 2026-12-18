@@ -1,7 +1,7 @@
 -- Game detection: game code + ROM fingerprint -> profile.
 local text = require("ivev.gen3.text")
 
-local PROFILES = { "ivev.profiles.frlgplus" }
+local PROFILES = { "ivev.profiles.frlgplus", "ivev.profiles.emerald" }
 
 local detect = {}
 

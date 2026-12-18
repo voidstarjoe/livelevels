@@ -255,5 +255,6 @@
   "an.l.others": "Others",
   "an.hp.stab": ", one of its own types",
   "an.hp.coverage": ", a type it lacks",
-  "an.evs.rest": "{a} & {b} (rest in {rest})"
+  "an.evs.rest": "{a} & {b} (rest in {rest})",
+  "daycare.place.route117": "Route 117"
 }

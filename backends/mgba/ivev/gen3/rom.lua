@@ -273,11 +273,13 @@ function R.typeChart()
   return out
 end
 
--- Map section names (a Pokemon's met location): { [id] = name }.
+-- Map section names (a Pokemon's met location): { [id] = name }. FRLG: a pointer per
+-- section; Emerald: gRegionMapEntries (profile.mapNameStride, the pointer at mapNameOffset).
 function R.locationNames()
   local out = {}
+  local stride, at = ctx.profile.mapNameStride or 4, ctx.profile.mapNameOffset or 0
   for id = 0, ctx.profile.locationCount - 1 do
-    local ptr = ctx.r32(ctx.addr.mapNames + id * 4)
+    local ptr = ctx.r32(ctx.addr.mapNames + id * stride + at)
     if romPtr(ptr) then out[id] = text.decode(ptr, 24) end
   end
   return out

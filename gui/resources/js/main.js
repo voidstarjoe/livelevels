@@ -212,7 +212,7 @@ function showScreen(name) {
 // until the Day Care page shows (remembered per game: the dot comes back only for a new egg)
 function updateEggDot() {
   const key = lastSnap ? gameKey(lastSnap) : null;
-  const pid = lastSnap?.daycare?.find?.((p) => p.place === "fourIsland")?.eggPid ?? null;
+  const pid = lastSnap?.daycare?.find?.((p) => p.eggPid != null)?.eggPid ?? null;
   let show = false;
   if (key && pid != null) {
     const seen = data.eggSeenNow(key);

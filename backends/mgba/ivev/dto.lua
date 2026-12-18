@@ -286,9 +286,14 @@ local function readDaycare()
     for k, v in pairs(extra or {}) do p[k] = v end
     places[#places + 1] = p
   end
-  place("route5", dc.route5, 1)
-  local eggPid = ctx.r32(sb1 + dc.fourIsland + dc.eggPid)
-  place("fourIsland", dc.fourIsland, 2, { eggReady = eggPid ~= 0, eggPid = eggPid ~= 0 and eggPid or json.null })
+  for _, pl in ipairs(dc.places) do
+    local extra = nil
+    if pl.eggPid then -- (a Day Care that breeds)
+      local eggPid = ctx.r32(sb1 + pl.offset + pl.eggPid)
+      extra = { eggReady = eggPid ~= 0, eggPid = eggPid ~= 0 and eggPid or json.null }
+    end
+    place(pl.id, pl.offset, pl.count, extra)
+  end
   return places
 end
 
@@ -297,8 +302,11 @@ end
 local function eggSteps()
   local dc = ctx.profile.daycare
   local sb1 = ctx.addr.saveBlock1Ptr and ctx.r32(ctx.addr.saveBlock1Ptr) or 0
-  if not dc or not dc.eggSteps or sb1 < 0x02000000 or sb1 >= 0x02040000 then return json.null end
-  return ctx.r8(sb1 + dc.fourIsland + dc.eggSteps)
+  if not dc or sb1 < 0x02000000 or sb1 >= 0x02040000 then return json.null end
+  for _, pl in ipairs(dc.places) do
+    if pl.eggSteps then return ctx.r8(sb1 + pl.offset + pl.eggSteps) end
+  end
+  return json.null
 end
 
 -- exposed for tests/tools: catalog of the given species (+ evolution chains)

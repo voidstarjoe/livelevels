@@ -24,12 +24,15 @@ return {
   -- the Day Cares, in SaveBlock1 (FRLG+ include/global.h; offsets checked by the ROM's literals
   -- and, Route 5, in the game 2026-12-16). DaycareMon = BoxPokemon 80B, mail 56B, u32 steps @0x88.
   daycare = {
-    route5 = 0x3C98,     -- route5DayCareMon: one Pokemon, no eggs
-    fourIsland = 0x2F7C, -- daycare.mons[2] (FRLG+ header comment says 0x2F80: stale)
     monSize = 0x8C,
     steps = 0x88,
-    eggPid = 0x118,      -- daycare.offspringPersonality after the 2 mons: not 0 = an egg is waiting
-    eggSteps = 0x11C,    -- daycare.stepCounter (u8): every egg in the party loses a cycle when it hits 255
+    places = {
+      { id = "route5", offset = 0x3C98, count = 1 },  -- route5DayCareMon: one Pokemon, no eggs
+      -- daycare.mons[2] (FRLG+ header comment says 0x2F80: stale); after the 2 mons
+      -- offspringPersonality (not 0 = an egg is waiting) and stepCounter (u8: every egg in
+      -- the party loses a cycle when it hits 255)
+      { id = "fourIsland", offset = 0x2F7C, count = 2, eggPid = 0x118, eggSteps = 0x11C },
+    },
   },
   moveCount = 355,     -- move IDs 1..354
   machineCount = 58,   -- TM01..TM50, HM01..HM08

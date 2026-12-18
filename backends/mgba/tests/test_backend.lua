@@ -105,7 +105,7 @@ do
   local mon = {}
   for i = 0, 79 do mon[#mon + 1] = string.char(emu:read8(p.addr.playerParty + i)) end
   local steps = 5000
-  table.insert(regions, 1, { sb1 + p.daycare.route5, table.concat(mon) .. string.rep("\0", 56) .. string.pack("<I4", steps) })
+  table.insert(regions, 1, { sb1 + p.daycare.places[1].offset, table.concat(mon) .. string.rep("\0", 56) .. string.pack("<I4", steps) })
   local s2 = D.decode(json.encode(dto.build({ backend = backend, gameCode = "AGB-BPRE", state = "ok" })))
   table.remove(regions, 1)
   assert(#s2.daycare == 1 and s2.daycare[1].place == "route5", "Route 5's Day Care")
@@ -125,7 +125,7 @@ do
   end
   local fi = boxMon(0) .. string.pack("<I4", 300) .. boxMon(1) .. string.pack("<I4", 300)
     .. string.pack("<I4I1", 0x12345678, 200)
-  table.insert(regions, 1, { sb1 + p.daycare.fourIsland, fi })
+  table.insert(regions, 1, { sb1 + p.daycare.places[2].offset, fi })
   local s3 = D.decode(json.encode(dto.build({ backend = backend, gameCode = "AGB-BPRE", state = "ok" })))
   table.remove(regions, 1)
   local four = s3.daycare[1]

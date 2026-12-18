@@ -215,14 +215,14 @@ use, the item names, the moves, the type chart and the location names. `v` and `
 ### Day Care
 
 One entry per Day Care holding Pokémon (FRLG: `"route5"` keeps one, no eggs; `"fourIsland"`
-keeps two and makes eggs):
+keeps two and makes eggs; Emerald: `"route117"`, two, makes eggs):
 
 | Field | Meaning |
 |---|---|
-| `place` | `"route5"`, `"fourIsland"` |
+| `place` | `"route5"`, `"fourIsland"`, `"route117"` |
 | `mons` | Mon[] (`slot` 1–2), without `stats`, `hp`, `status`, **as they will be when taken back**: the game keeps a Pokémon as it was left and adds 1 EXP per step only then (up to the max level's EXP), so `exp` and `level` already include the steps. Plus `steps` (walked since it was left) and `levelLeft` (its level when left; the fee is 100 + 100 per level gained) |
-| `eggReady` | `"fourIsland"` only: an egg is waiting to be picked up |
-| `eggPid` | `"fourIsland"` only: the waiting egg's personality (null when there is none). The game decides it when the egg appears: nature, gender, ability slot and shininess are known before the pickup; species, IVs and moves are decided at the pickup |
+| `eggReady` | a Day Care that makes eggs only: an egg is waiting to be picked up |
+| `eggPid` | a Day Care that makes eggs only: the waiting egg's personality (null when there is none). The game decides it when the egg appears: nature, gender, ability slot and shininess are known before the pickup; species, IVs and moves are decided at the pickup |
 
 ## Example
 

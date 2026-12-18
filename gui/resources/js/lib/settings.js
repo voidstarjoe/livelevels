@@ -7,7 +7,11 @@ const KEY = "settings";
 // host: the PC running the backend (phone app only: elsewhere the page knows it).
 // keepAwake: phone app, keep the screen on while connected (in the foreground only).
 // animations: "best" (smooth, heavier) or "normal" (lighter, for slower phones; styles.css)
-export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left", host: "", keepAwake: true, animations: "best" };
+// baseStats: a "Base" row in the cards' stats table. battleChart: the chart your Pokemon's cards
+// show first on the Battle screen (singles), a state of the tap's cycle (main.js): 0 the IVs, 1 the
+// EVs, 2 damage taken + the EVs, 3 damage taken + the IVs
+export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left", host: "", keepAwake: true, animations: "best",
+  baseStats: false, battleChart: 0 };
 
 // True inside the Neutralino app. neutralino.js also loads in a normal browser
 // (`mise run gui-web`), but only the app injects the NL_* globals.

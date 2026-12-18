@@ -158,23 +158,38 @@ test("opponent card, wild battle: radar + stage chart + analysis; table with IV 
   assert.equal(card.findAll((e) => e.className === "gbar exp").length, 0, "no EXP bar");
 });
 
-test("opponent card, trainer battle: the radar without values (IVs unknown), stage chart, no analysis", () => {
+test("opponent card, trainer battle: the damage radar (IVs unknown) above the stage chart, no analysis", () => {
   const mon = snap.party[1];
   const card = monCard(mon, "#2", { snap, t, own: false, battle: foeBattle(mon), trainer: true, icons: () => null });
-  const radar = card.findAll((e) => e.tag === "svg");
-  assert.equal(radar.length, 1, "the radar's frame");
-  const labels = radar[0].findAll((e) => e.tag === "text");
-  assert.equal(labels.length, 6, "six labels, no verdict");
-  assert.ok(labels.every((l) => l.attrs.class === "label unknown"), "uncolored");
-  assert.deepEqual(labels.map((l) => l.textContent), ["HP–", "Atk–", "Def–", "Spe–", "SpD–", "SpA–"], "stat name and a dash");
-  assert.equal(radar[0].findAll((e) => e.tag === "polygon").length, 0, "no polygon");
-  assert.equal(card.findAll((e) => e.className === "viz battle").length, 1, "next to the stage chart, like a wild one");
+  const svgs = card.findAll((e) => e.tag === "svg");
+  assert.equal(svgs.length, 1, "one chart");
+  assert.ok(svgs[0].attrs.class.includes("types-radar"), "the damage radar");
+  assert.equal(svgs[0].findAll((e) => (e.attrs?.class ?? "").includes("tlabel")).length, 17, "a vertex per type ('???' left out)");
+  assert.ok(card.textContent.includes("Damage taken"), "its caption");
+  assert.equal(card.findAll((e) => e.className === "viz battle stacked").length, 1, "stacked over the stage chart");
   assert.equal(card.findAll((e) => e.className.startsWith("stage-row")).length, 8);
   assert.ok(!card.textContent.includes("Analysis"), "no analysis");
   assert.deepEqual(rowLabelsOf(card), ["", "Stats"]);
   // own Pokemon in a trainer battle keep everything
   const own = monCard(snap.party[0], "#1", { snap, t, own: true, trainer: true, icons: () => null });
   assert.ok(own.findAll((e) => e.tag === "svg").length === 1 && own.textContent.includes("Analysis"));
+});
+
+test("damage radar: each type's factor on the log scale (x0 center … x4 outer ring), dots where it isn't x1", async () => {
+  const { typeRadar } = await import("../resources/js/view.js");
+  // (the example catalog's chart is partial: the pairs this test needs)
+  const catalog = { ...snap.catalog, typeChart: [[13, 4, 0], [11, 5, 2], [11, 4, 2], [12, 5, 2], [12, 4, 2], [0, 5, 0.5]] };
+  // Rock/Ground (Geodude): Water and Grass x4, Normal x1/2, Electric x0
+  const chart = typeRadar({ types: [5, 4] }, catalog);
+  const names = catalog.types.filter((_, k) => k !== 9);
+  const pts = chart.findAll((e) => e.tag === "polygon")[0].attrs.points.split(" ").map((p) => p.split(",").map(Number));
+  const r = (name) => Math.hypot(...pts[names.indexOf(name)]);
+  assert.equal(r("Electric"), 0, "immune: the center");
+  assert.ok(Math.abs(r("Water") - 88) < 0.2 && Math.abs(r("Grass") - 88) < 0.2, "x4: the outer ring");
+  assert.ok(Math.abs(r("Psychic") - 88 * 3 / 5) < 0.2, "x1: the solid ring");
+  assert.ok(r("Normal") < r("Psychic"), "a resistance: inside it");
+  assert.equal(chart.findAll((e) => (e.attrs?.class ?? "").startsWith("mu-dot")).length,
+    names.filter((n) => r(n) !== 88 * 3 / 5 && Math.abs(r(n) - 88 * 3 / 5) > 0.2).length, "a dot per factor other than x1");
 });
 
 test("Box list row: icon, species, types, level, IV grade, box number; a button", () => {
@@ -201,6 +216,19 @@ test("PC Pokemon card: stats computed (the game computes them on withdrawal), no
     "the same stats the game stored (this Pokemon has nothing pending)");
   assert.equal(card.findAll((e) => e.className === "gbar hp").length, 0, "no HP bar");
   assert.equal(card.findAll((e) => e.className === "gbar exp").length, 1, "EXP bar");
+});
+
+test("base stats (a setting): a Base row after EV (opponents: before Stats), their total aside", () => {
+  const mon = snap.party[0], base = snap.catalog.species[String(mon.speciesId)].baseStats;
+  const rowsOf = (card) => card.findAll((e) => e.tag === "tr").map((r) => r.children[0].textContent);
+  assert.ok(!rowsOf(monCard(mon, "#1", { snap, t, own: true, icons: () => null })).includes("Base"), "off by default");
+  const own = monCard(mon, "#1", { snap, t, own: true, baseStats: true, icons: () => null });
+  assert.deepEqual(rowsOf(own).slice(0, 5), ["", "IV", "EV", "Base", "Stats"]);
+  const row = own.findAll((e) => e.tag === "tr").find((r) => r.children[0].textContent === "Base");
+  assert.deepEqual(row.children.slice(1, 7).map((c) => Number(c.textContent)), Object.values(base));
+  assert.equal(Number(row.children[7].textContent), Object.values(base).reduce((a, v) => a + v, 0), "the total");
+  const foe = monCard(snap.party[1], "#2", { snap, t, own: false, baseStats: true, icons: () => null });
+  assert.deepEqual(rowsOf(foe).slice(-2), ["Base", "Stats"]);
 });
 
 test("HP bar: in the header of every card with HP; on the field the battle's HP", () => {
@@ -397,13 +425,16 @@ test("held item: 'Item: NAME' under the bars and the game's mark over the icon; 
   assert.equal(loading.findAll((e) => e.className === "held-mark").length, 0);
 });
 
-test("own Pokemon: a tap swaps the IV radar for the EV histogram (highest value = tallest column); each with its total under it", () => {
+test("own Pokemon: a tap cycles the IV radar, the EV histogram (highest value = tallest column), the damage radar; each with its caption", () => {
   const mon = { ...snap.party[0], evs: { hp: 0, atk: 10, def: 0, spe: 40, spa: 0, spd: 0 } };
-  let toggles = 0;
-  const card = monCard(mon, "#1", { snap, t, own: true, icons: () => null, evsGroup: "party", evsShown: false, onToggleEvs: () => toggles++ });
+  let taps = 0;
+  const chart = (state, states = [0, 1, 2]) => ({ group: "party", state, states, onNext: () => taps++ });
+  const card = monCard(mon, "#1", { snap, t, own: true, icons: () => null, chart: chart(0) });
   const wrap = card.findAll((e) => (e.className ?? "").startsWith("radar-wrap"))[0];
   assert.equal(wrap.className, "radar-wrap swap");
-  assert.equal(card.attrs["data-evs"], "party");
+  assert.equal(card.attrs["data-chart"], "party");
+  const svgClasses = wrap.children.filter((c) => c.tag === "svg").map((c) => c.attrs.class.split(" ").slice(0, 2).join(" "));
+  assert.deepEqual(svgClasses, ["radar", "radar ev-hist", "radar types-radar"], "the three charts stacked");
   const hist = wrap.children.find((c) => (c.attrs?.class ?? "").includes("ev-hist"));
   const cols = hist.findAll((e) => (e.attrs?.class ?? "").startsWith("col"));
   assert.equal(cols.length, 2, "a column per stat above 0");
@@ -411,12 +442,30 @@ test("own Pokemon: a tap swaps the IV radar for the EV histogram (highest value 
   assert.ok(Math.abs(atk - spe / 4) < 0.1, "Atk 10, Spe 40: Spe the tallest, Atk a quarter of it");
   const totals = wrap.children.filter((c) => (c.className ?? "").startsWith("chart-total")).map((c) => c.textContent);
   const ivSum = Object.values(mon.ivs).reduce((a, v) => a + v, 0);
-  assert.deepEqual(totals, [`${ivSum} / 186 IVs`, "50 / 510 EVs"]);
+  assert.deepEqual(totals, [`${ivSum} / 186 IVs`, "50 / 510 EVs", "Damage taken"]);
   wrap.listeners.click[0]();
-  assert.equal(toggles, 1);
-  assert.ok(monCard(mon, "#1", { snap, t, own: true, icons: () => null, evsGroup: "party", evsShown: true, onToggleEvs() {} }).className.includes("evs-shown"));
+  assert.equal(taps, 1);
+  const cls = (state) => monCard(mon, "#1", { snap, t, own: true, icons: () => null, chart: chart(state) }).className.split(" ");
+  assert.ok(cls(1).includes("evs-shown") && !cls(1).includes("mu-shown"));
+  assert.ok(cls(2).includes("mu-shown") && !cls(2).includes("evs-shown"));
+  // a wild one: the IV radar and the damage radar only
+  const wild = monCard(mon, "#1", { snap, t, own: false, icons: () => null, chart: { ...chart(0), group: "wild", states: [0, 2] } });
+  const wildWrap = wild.findAll((e) => (e.className ?? "").startsWith("radar-wrap"))[0];
+  assert.deepEqual(wildWrap.children.filter((c) => c.tag === "svg").map((c) => c.attrs.class.split(" ").slice(0, 2).join(" ")),
+    ["radar", "radar types-radar"]);
   const foe = monCard(mon, "#1", { snap, t, own: false, icons: () => null });
-  assert.equal(foe.findAll((e) => (e.className ?? "") === "radar-wrap").length, 1, "no swap where it isn't asked (opponents)");
+  assert.equal(foe.findAll((e) => (e.className ?? "") === "radar-wrap").length, 1, "no swap where it isn't asked");
+});
+
+test("Battle screen, singles: four chart states; the strip shows the EVs, the IVs in states 1 and 3", () => {
+  const mon = snap.party[0];
+  const field = { side: "player", position: 0, slot: 1, hp: mon.hp, stats: mon.stats,
+    stages: { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 }, status: null };
+  const card = (state) => battleCard(mon, { snap, t, own: true, battle: field, icons: () => null,
+    chart: { group: "battle", state, states: [0, 1, 2, 3], onNext() {} } }, () => {});
+  assert.equal(card(0).findAll((e) => e.className === "strip-swap").length, 1, "the strip: EVs and IVs stacked");
+  const classes = [0, 1, 2, 3].map((s) => card(s).className.split(" ").filter((c) => ["evs-shown", "mu-shown", "strip-ivs"].includes(c)));
+  assert.deepEqual(classes, [[], ["evs-shown", "strip-ivs"], ["mu-shown"], ["mu-shown", "strip-ivs"]]);
 });
 
 test("no room for the radar: hidden, the IV row shows the tiers and the verdict (always rendered, shown by CSS)", () => {
@@ -452,6 +501,9 @@ test("Battle screen tile: the essentials, a button that opens the card", () => {
   assert.ok(own.findAll((e) => e.className === "stages").length === 1, "stage chart");
   assert.ok(own.findAll((e) => e.className.startsWith("gbar ")).length === 2, "HP and EXP bars");
   assert.ok(!text.includes("EV "), "no EV yield on your own");
+  const evSum = Object.values(mon.evs).reduce((a, v) => a + v, 0);
+  assert.deepEqual(own.findAll((e) => e.className === "ev-caption muted").map((e) => e.textContent), [`${evSum} / 510 EVs`],
+    "its EVs' total under the strip, as in singles");
   const ownFoot = own.children.at(-1);
   assert.equal(ownFoot.className, "bt-yield", "your own: the footer with the ability");
   assert.deepEqual(ownFoot.children.map((c) => c.className), ["bt-ability"], "its name only");

@@ -195,7 +195,9 @@ main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)
   #screen-party.fill .viz .radar-wrap, .rows .viz .radar-wrap { flex: none; max-width: none; }
   #screen-party.fill .viz .radar, .rows .viz .radar { width: auto; max-width: 100%; height: min(305px, calc(100cqh - var(--cap))); }
   .rows .viz.battle .radar-wrap { flex: 0 1 50%; max-width: 240px; min-width: 0; }
-  .rows .viz.battle .radar { height: min(244px, calc(100cqh - var(--cap))); }
+  /* (its width is set by the wrap, half the row: the height follows it, so the chart has no empty
+     bands above and under it and the caption stays right under it) */
+  .rows .viz.battle .radar { width: 100%; height: auto; max-height: min(244px, calc(100cqh - var(--cap))); }
   #screen-party.fill .card > .analysis, .rows .card > .analysis {
     align-self: stretch; min-height: 0; display: flex; flex-direction: column; }
   #screen-party.fill .analysis .an-body, .rows .analysis .an-body { flex: 1 1 auto; min-height: 0; }
@@ -264,13 +266,33 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   width: 3rem; height: var(--hint-room); padding: 0; border: 0; min-height: 0; background: none; color: var(--muted); opacity: 0.6;
   cursor: pointer;
 }
-/* a small filled triangle, a little room above and under it */
-:root { --hint-room: 1.15rem; } /* the triangle in the middle: as far from the card as from the bar */
-.tri { width: 0.75rem; height: 0.45rem; background: currentColor; }
-.row-hint.down { top: calc(100% - var(--hint-room)); }
-.row-hint.down .tri { clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.row-hint.up { bottom: calc(100% - var(--hint-room)); }
-.row-hint.up .tri { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+/* a small filled triangle in the room between the card and the bar (the hint spans it exactly),
+   bouncing there; the one pointing up leaves the card's edge (squashed a little against it), slows
+   down, still strikes the top bar's edge with its tip, falls back faster */
+:root { --hint-room: 1.15rem; }
+.tri { width: 0.75rem; height: 0.45rem; background: currentColor; --travel: calc(var(--hint-room) - 0.45rem); }
+.row-hint.down { top: calc(100% - var(--hint-room)); align-items: start; }
+.row-hint.down .tri { clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: bottom; animation: hint-bounce-down 1.3s infinite; }
+.row-hint.up { bottom: calc(100% - var(--hint-room)); align-items: end; }
+.row-hint.up .tri { clip-path: polygon(50% 0, 100% 100%, 0 100%); transform-origin: bottom; animation: hint-bounce-up 1.3s infinite;
+  --travel: calc(var(--hint-room) - 0.45rem + 1px); } /* (the row starts a fraction of a pixel under the top bar: the tip goes under its edge) */
+@keyframes hint-bounce-up {
+  0% { translate: 0 0; scale: 1 0.7; animation-timing-function: cubic-bezier(0.2, 0.6, 0.55, 0.85); }
+  6% { translate: 0 0; scale: 1; animation-timing-function: cubic-bezier(0.2, 0.6, 0.55, 0.85); }
+  50% { translate: 0 calc(-1 * var(--travel)); scale: 1; animation-timing-function: cubic-bezier(0.45, 0.15, 0.8, 0.4); }
+  97% { translate: 0 0; scale: 1; }
+  100% { translate: 0 0; scale: 1 0.7; }
+}
+/* the one pointing down falls the other way: onto the nav bar's edge (its tip squashed a little
+   there), then up against the card's edge */
+@keyframes hint-bounce-down {
+  0% { translate: 0 var(--travel); scale: 1 0.7; animation-timing-function: cubic-bezier(0.2, 0.6, 0.55, 0.85); }
+  6% { translate: 0 var(--travel); scale: 1; animation-timing-function: cubic-bezier(0.2, 0.6, 0.55, 0.85); }
+  50% { translate: 0 0; scale: 1; animation-timing-function: cubic-bezier(0.45, 0.15, 0.8, 0.4); }
+  97% { translate: 0 var(--travel); scale: 1; }
+  100% { translate: 0 var(--travel); scale: 1 0.7; }
+}
+@media (prefers-reduced-motion: reduce) { .row-hint .tri { animation: none; } }
 .card > * { align-self: start; } /* a section taller in the next card leaves space below, not inside */
 /* The card's back (moves, origin): it takes the room of the sections under the
    header (contain: size: it never makes the card taller; a long back scrolls).
@@ -591,14 +613,14 @@ table.moves.compact .type { min-width: 0; }
 .radar.compact .verdict { font-size: 34px; }
 
 /* IV radar chart */
-.radar-wrap { display: grid; justify-items: center; flex: 1 1 15rem; max-width: 319px; }
+.radar-wrap { display: grid; justify-items: center; align-content: center; flex: 1 1 15rem; max-width: 319px; } /* (chart and caption together, centered: the caption at a fixed distance however tall the room) */
 /* under the chart its total ("sum / max IVs"; the histogram's: EVs), the strips' captions' size;
    the charts leave it room (--cap, in the heights below) */
 .viz { --cap: calc(0.85rem * 1.4 + 0.4rem); }
 .chart-total { grid-area: 2 / 1; margin-top: 0.4rem; font-size: 0.85rem; line-height: 1.4; text-align: center; }
 .radar-wrap.swap > .chart-total { transition: opacity 0.2s, visibility 0s; }
-.radar-wrap.swap > .ev-total, .evs-shown .radar-wrap.swap > .iv-total { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s linear 0.2s; }
-.evs-shown .radar-wrap.swap > .ev-total { opacity: 1; visibility: visible; }
+.radar-wrap.swap > :is(.ev-total, .mu-total), :is(.evs-shown, .mu-shown) .radar-wrap.swap > .iv-total { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s linear 0.2s; }
+.evs-shown .radar-wrap.swap > .ev-total, .mu-shown .radar-wrap.swap > .mu-total { opacity: 1; visibility: visible; }
 /* Battle screen, singles: the chart's total and the strip's under it on one line (both at the
    bottom of the charts' room) */
 #battle .bcard .viz.battle { align-items: stretch; }
@@ -614,13 +636,17 @@ table.moves.compact .type { min-width: 0; }
 .radar .label { font-size: 11px; }
 .radar .label.unknown { color: var(--muted); } /* a trainer's Pokemon: stat names, no values */
 .radar .verdict { font-size: 30px; font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
-/* own Pokemon: the radar and the EV histogram stacked, a tap swaps them (.evs-shown on the card).
-   "best": the radar shrinks away, then the columns grow from the baseline one after another
-   (back: the columns drop, then the radar returns); "normal": a plain cross-fade */
+/* a tap cycles through the charts stacked in one place (view.js chartWrap): the IV radar, the EV
+   histogram (.evs-shown on the card), the damage radar (.mu-shown). "best": a radar shrinks away,
+   then the histogram's columns grow from the baseline one after another (they drop when it goes)
+   or the other radar grows back in; "normal": a plain cross-fade */
 .radar-wrap.swap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .radar-wrap > svg { grid-area: 1 / 1; }
 .radar-wrap.swap > .radar:not(.ev-hist) { transition: opacity 0.2s ease 0.22s, transform 0.2s ease 0.22s; }
-.evs-shown .radar-wrap.swap > .radar:not(.ev-hist) { opacity: 0; transform: scale(0.85); transition: opacity 0.2s ease, transform 0.2s ease; }
+:is(.evs-shown, .mu-shown) .radar-wrap.swap > .radar:not(.ev-hist, .types-radar), .radar-wrap.swap > .types-radar,
+.evs-shown .radar-wrap.swap > .types-radar {
+  opacity: 0; transform: scale(0.85); transition: opacity 0.2s ease, transform 0.2s ease; }
+.mu-shown .radar-wrap.swap > .types-radar { opacity: 1; transform: none; transition: opacity 0.2s ease 0.22s, transform 0.2s ease 0.22s; }
 .ev-hist { opacity: 0; visibility: hidden; transition: opacity 0.15s ease 0.2s, visibility 0s linear 0.35s; }
 .evs-shown .ev-hist { opacity: 1; visibility: visible; transition: opacity 0.15s ease 0.12s, visibility 0s; }
 .ev-hist .col { fill: #3890e8; fill-opacity: 0.6; stroke: #3890e8; stroke-width: 1.5;
@@ -633,15 +659,15 @@ table.moves.compact .type { min-width: 0; }
 .ev-hist .label { font-size: 11px; color: var(--muted); }
 .ev-hist.compact .val, .ev-hist.compact .label { font-size: 13px; }
 .ev-hist .grid.base { stroke: var(--muted); }
-html.anim-normal .radar-wrap.swap > .radar:not(.ev-hist), html.anim-normal .evs-shown .radar-wrap.swap > .radar:not(.ev-hist) { transform: none; transition: opacity 0.15s; }
+html.anim-normal .radar-wrap.swap > .radar:not(.ev-hist) { transform: none !important; transition: opacity 0.15s !important; }
 html.anim-normal .ev-hist { transition: opacity 0.15s, visibility 0s linear 0.15s; }
 html.anim-normal .evs-shown .ev-hist { transition: opacity 0.15s, visibility 0s; }
 html.anim-normal .ev-hist :is(.col, .val) { transform: none; opacity: 1; transition: none; }
-/* Battle screen, singles: the EVs row under the stage chart becomes the IVs while the chart shows the EVs */
+/* Battle screen, singles: the EVs row under the stage chart becomes the IVs (chart states 1 and 3, .strip-ivs) */
 .strip-swap { display: grid; }
 .strip-swap > * { grid-area: 1 / 1; transition: opacity 0.2s, visibility 0s; }
-.strip-swap > .iv-strip, .evs-shown .strip-swap > .ev-strip:not(.iv-strip) { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s linear 0.2s; }
-.evs-shown .strip-swap > .iv-strip { opacity: 1; visibility: visible; }
+.strip-swap > .iv-strip, .strip-ivs .strip-swap > .ev-strip:not(.iv-strip) { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s linear 0.2s; }
+.strip-ivs .strip-swap > .iv-strip { opacity: 1; visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .radar-wrap.swap > svg, .ev-hist, .ev-hist :is(.col, .val), .strip-swap > * { transition: none !important; }
 }
@@ -1023,7 +1049,7 @@ html.anim-normal .collapsible.open .sec-inner { opacity: 1; transition: opacity 
 .drawer:not(.open) :is(.drawer-panel, .tab-close) { visibility: hidden; pointer-events: none; transition: visibility 0s linear 0.18s; }
 .drawer.open .tab-open { visibility: hidden; transition: visibility 0s linear 0.18s; }
 .drawer-title { font-size: 0.85rem; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.drawer-list { display: flex; justify-content: space-around; gap: 0.2rem; }
+.drawer-list { display: flex; justify-content: center; gap: 0.35rem; } /* the icons together in the middle (not spread over the bar) */
 /* while a bar is open the cards it lists step back a little ("best" animations: slightly blurred and
    dimmed (the Party screen: the carousel under it; the Battle screen: that half's cards) */
 :is(#party, .rows > .row) > .carousel, .bhalf > :not(.drawer) { transition: filter 0.18s ease-out; }
@@ -1130,3 +1156,23 @@ input.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .dc-title { margin: 0 0 0.15rem; padding: 0 0.2rem; font-size: 0.85rem; font-weight: 700; color: var(--accent); }
 /* the card: steps on the left, the fee on the right, under the EXP bar */
 .daycare-line { grid-column: 2 / -1; margin-top: 0.35rem; display: flex; justify-content: space-between; gap: 0.8rem; }
+
+/* a trainer's Pokemon: the damage radar (one vertex per attacking type) in the IV radar's place */
+.types-radar .grid.one { stroke: #5a6272; stroke-width: 1.5; }
+.types-radar .poly.mu { color: #8a94a8; }
+.types-radar .tlabel { fill: var(--type); font-weight: 700; font-size: 10px; }
+.radar.compact.types-radar .tlabel { font-size: 11px; }
+.types-radar .mu-dot { fill: currentColor; stroke: var(--card); stroke-width: 1; }
+/* Party screen, a trainer's Pokemon on the field: the damage radar on top, the stage chart under it
+   (--stages-h: the stage chart's height, left to it under the radar) */
+.rows .viz.battle.stacked { --stages-h: 10.6rem; display: grid; grid-template-columns: 100%; grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center; align-items: center; gap: 1.2rem; }
+.rows .viz.battle.stacked > .radar-wrap { flex: none; max-width: none; min-width: 0; }
+.rows .viz.battle.stacked .radar { height: min(244px, calc(100cqh - var(--cap) - var(--stages-h) - 1.2rem)); }
+.rows .viz.battle.stacked > .stages { width: min(100%, 20rem); }
+/* the damage radar's caption: right under the chart, at a fixed distance (not lined up with the
+   totals of the card beside it, as the IV/EV captions are on the Battle screen) */
+.radar-wrap.mu-wrap > .mu-cap { margin-top: 0.35rem; }
+#battle .bcard .viz.battle > .radar-wrap.mu-wrap { padding-bottom: 0; }
+#battle .bcard .viz.battle .radar-wrap.mu-wrap > .mu-cap { position: static; }
+#battle .bcard .viz .types-radar { height: min(244px, calc(100cqh - var(--cap) - 0.35rem)); }

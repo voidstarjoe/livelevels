@@ -13,7 +13,7 @@ const IDS = ["conn", "info", "game", "settings-form", "settings-apply", "port", 
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
   "connect", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
-  "host", "keep-awake", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
+  "host", "keep-awake", "base-stats", "battle-chart", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
 // the page's own listeners (document.addEventListener), e.g. the drawers' outside tap
 const pageListeners = {};
@@ -162,6 +162,21 @@ test("Battle screen: a card's back stays on a swipe, one state per side; the VS 
   assert.ok(!vs.className.includes("off"));
 });
 
+test("Settings: the default chart in battle sets where your Battle screen cards start (the opponent's keep the IVs)", async () => {
+  const classes = (c) => c.className.split(" ").filter((x) => ["evs-shown", "mu-shown", "strip-ivs"].includes(x));
+  dom["battle-chart"].value = "3";
+  dom["battle-chart"].listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  send({ battle: battle(1, 2) });
+  assert.deepEqual(classes(fieldTile(1)), ["mu-shown", "strip-ivs"], "damage taken + the IVs");
+  assert.deepEqual(classes(fieldTile(0)), [], "the opponent's: the IV radar");
+  dom["battle-chart"].value = "0";
+  dom["battle-chart"].listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  send({ battle: battle(1, 2) });
+  assert.deepEqual(classes(fieldTile(1)), []);
+});
+
 test("Party screen in a battle: the bench's moves show their × against the other side's field too", () => {
   const card = tracks()[0].children[2]; // your slot 3, on the bench
   assert.ok(card.findAll((x) => x.tag === "th" && x.className === "num vs").length === 1, "the × column on its back (headed by the rival's icon)");
@@ -184,7 +199,7 @@ test("Party screen title in a battle: the row you look at (a trainer's: Opponent
   send({ battle: battle(1, 2) }); // (back to the trainer battle for the next tests)
 });
 
-test("Battle screen bars: the opposing trainer's name, the Pokemon with level and EV yield; a tap opens that one's card", () => {
+test("Battle screen bars: the opposing trainer's name, the Pokemon with level and EV yield; a tap swipes the half to that one", () => {
   const bar = (half) => halves()[half].children.at(-1);
   const [, panel, tab] = bar(0).children[0].children, [title, list] = panel.children;
   assert.equal(title.textContent, "Trainer: LEADER BROCK");
@@ -217,7 +232,12 @@ test("Battle screen bars: the opposing trainer's name, the Pokemon with level an
   assert.equal(third.stopped, false);
   tab.listeners.click[0]();
   list.children[2].listeners.click[0]();
-  assert.equal(shown(), "party", "the card, on the Party screen");
+  const foeTrack = halves()[0].children[0];
+  assert.equal(shown(), "battle", "still the Battle screen");
+  assert.equal(bar(0).className, "drawer", "the pick closes the bar");
+  assert.equal(foeTrack.scrollLeft, 2 * foeTrack.clientWidth, "the opponent's half, on its 3rd Pokemon");
+  foeTrack.children[2].listeners.click[0]();
+  assert.equal(shown(), "party", "its card opens the Party screen");
   assert.deepEqual([rows().scrollTop, tracks()[1].scrollLeft], [FOE, 200], "the opponent's row, its 3rd Pokemon");
   const foeRowTitle = rows().children.find((r) => r.className === "row foe").children[1].children[0].children[1].children[0];
   assert.equal(foeRowTitle.textContent, "Trainer: LEADER BROCK", "the Party screen's bar keeps its own title");

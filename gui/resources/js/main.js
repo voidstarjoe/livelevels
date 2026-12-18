@@ -8,7 +8,7 @@
 // on Battle goes back to Party. Anywhere else the screen stays.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
 import { isCompatible, battleSummary, fieldOrder, speciesName, CONTRACT_VERSION } from "./lib/model.js";
-import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon } from "./view.js";
+import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon, chartClasses } from "./view.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
 import { loadSettings, saveSettings, inNeutralino, inApp } from "./lib/settings.js";
@@ -68,14 +68,26 @@ function toggleBattleFlip(key) {
   if (on) battleFlipped.add(key);
   turn(`b-${key}`, on);
 }
-// The IV radar or the EV histogram (own Pokemon): one state per view, like the cards' back
-// (party: the Party screen; pc: the PC and Day Care cards; battle: the Battle screen, singles);
-// swapped in place so it animates
-const evsShown = { party: false, pc: false, battle: false };
-const evsCtx = (group) => ({ evsGroup: group, evsShown: evsShown[group], onToggleEvs: () => toggleEvs(group) });
-function toggleEvs(group) {
-  evsShown[group] = !evsShown[group];
-  for (const c of document.querySelectorAll(`[data-evs="${group}"]`)) c.classList.toggle("evs-shown", evsShown[group]);
+// The chart a tap cycles through (view.js chartWrap: 0 IV radar, 1 EV histogram, 2 damage radar,
+// 3 damage radar + the IVs in the strip): one state per view, like the cards' back. Your Pokemon:
+// party (the Party screen), pc (the PC and Day Care cards), battle (the Battle screen, singles);
+// the wild ones: wild (Party screen), bwild (Battle screen, singles). Swapped in place so it
+// animates. Every view starts on the IV radar, the Battle screen's (at every battle's start) on the
+// one chosen in Settings ("Default Chart in Battle").
+const CHART_STATES = { party: [0, 1, 2], pc: [0, 1, 2], battle: [0, 1, 2, 3], wild: [0, 2], bwild: [0, 2] };
+const chartState = { party: 0, pc: 0, battle: 0, wild: 0, bwild: 0 };
+function showBattleChartFirst(state) {
+  chartState.battle = CHART_STATES.battle.includes(state) ? state : 0;
+}
+const chartCtx = (group) => ({ group, state: chartState[group], states: CHART_STATES[group], onNext: () => nextChart(group) });
+function nextChart(group) {
+  const states = CHART_STATES[group];
+  chartState[group] = states[(states.indexOf(chartState[group]) + 1) % states.length];
+  const on = chartClasses(chartState[group]).split(" ").filter(Boolean);
+  for (const c of document.querySelectorAll(`[data-chart="${group}"]`)) {
+    c.classList.remove("evs-shown", "mu-shown", "strip-ivs");
+    if (on.length) c.classList.add(...on);
+  }
 }
 function toggleFlip(group) {
   flipped[group] = !flipped[group];
@@ -352,7 +364,7 @@ const rowTop = (which, rows) => (which === "foe" ? 0 : rows.scrollHeight);
 // opponent's: its EV yield too). The one shown has a border, fainted ones are
 // grey, the ones on the field have a red dot. On the Party screen a tap on an
 // icon scrolls the cards to it (the border moves there at once); on the Battle
-// screen it opens that Pokemon's card; either way the bar closes. It closes with the
+// screen it swipes that half to its card; either way the bar closes. It closes with the
 // tab, a pick, a tap anywhere else or the app's back button. The side (left/right) is a
 // setting (html.drawer-right). Drawers are kept by key across re-renders (the
 // Battle screen's halves are drawn anew: the drawer moves into the new one).
@@ -605,6 +617,11 @@ const fieldCards = (track) => [...track.children].flatMap((c, i) => (c.getAttrib
 function toField(track, smooth = false) {
   const f = fieldCards(track);
   if (f.length) track.scrollTo?.({ left: f[0] * cardStride(track), behavior: smooth ? "smooth" : "auto" });
+}
+// A pick in a half's bar: the half swipes to that Pokemon's card (none for an egg: nothing happens)
+function toCard(track, pid) {
+  const i = [...track.children].findIndex((c) => c.getAttribute?.("data-pid") === String(pid));
+  if (i >= 0) track.scrollTo?.({ left: i * cardStride(track), behavior: "smooth" });
 }
 // Does every half show all its Pokemon on the field? If not, the VS turns red (a reset button).
 function updateVs() {
@@ -1049,9 +1066,9 @@ function overlayCard(e) {
   // a Day Care's Pokemon: the steps and the fee (100 + 100 per level gained) under its EXP bar
   const dc = cardKind !== "daycare" ? null : { steps: e.mon.steps ?? 0,
     cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
-  const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc,
+  const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc, baseStats: settings.baseStats,
     radarHidden: radarHidden.overlay, analysisGroup: "pc", analysisOpen: analysisOpen.pc,
-    onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipShown("pc", flipped.pc), onFlip: () => toggleFlip("pc"), ...evsCtx("pc") });
+    onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipShown("pc", flipped.pc), onFlip: () => toggleFlip("pc"), chart: chartCtx("pc") });
   // each card carries its own swipe-down hint (it moves with the card)
   c.append(el("span", { class: "card-handle", "aria-hidden": "true" }));
   return c;
@@ -1322,8 +1339,9 @@ function renderPage() {
       // × columns; for the ones on the bench too: what their moves would do)
       const targets = active.length ? fieldOrder(active, own ? "opponent" : "player") : null;
       return { snap, t, own, battle: a, onField: !!a, rival, targets, trainer: !own && trainer, pokerusNote, icons: iconFor,
+        baseStats: settings.baseStats,
         radarHidden: radarHidden[inBattle ? (own ? "own" : "foe") : "party"],
-        ...fold(own ? "own" : "wild"), ...(own ? evsCtx("party") : {}) };
+        ...fold(own ? "own" : "wild"), chart: own ? chartCtx("party") : trainer ? null : chartCtx("wild") };
     };
 
     // the drawers' Pokemon (the opponent's: with their EV yield)
@@ -1356,6 +1374,7 @@ function renderPage() {
         $("rows").scrollTo?.({ top: rowTop("own", $("rows")), behavior: "auto" });
         showSlide(rowsView.own, startIndex, false);
         battleNav.ownOnField = [];
+        showBattleChartFirst(settings.battleChart); // every battle starts on the default chart
         if (screen === "party") showScreen("battle");
       }
       const ownNow = onFieldIndexes(rowsView.own);
@@ -1381,7 +1400,7 @@ function renderPage() {
           const other = own ? "opponent" : "player";
           const ctx = { ...base, onField: !!a, battle: a ?? benchEntry(m, side), radarHidden: radarHidden.battle,
             // (singles only: the doubles' tiles have no radar)
-            ...(own && !snap.battle.double ? evsCtx("battle") : { onToggleEvs: null }),
+            chart: snap.battle.double ? null : own ? chartCtx("battle") : trainer ? null : chartCtx("bwild"),
             rival: base.rival ?? (snap.battle.double ? null : fieldOrder(active, other)[0] ?? null),
             // (one front/back state per side: a swipe keeps it)
             flipGroup: `b-${side}`, flipped: flipShown(`b-${side}`, battleFlipped.has(side)), onFlip: () => toggleBattleFlip(side) };
@@ -1394,9 +1413,9 @@ function renderPage() {
       const { foe: foeHalf, own: ownHalf } = battleHalves();
       fillHalf(foeHalf, tiles("opponent"), snap.battle.double, started);
       fillHalf(ownHalf, tiles("player"), snap.battle.double, started);
-      // each half: its side's bar (a tap opens that Pokemon's card on the Party screen)
-      fillDrawer("bfoe", foeHalf, null, { ...foeBar(), onPick: (i) => openCard("foe", foes[i].slot) });
-      fillDrawer("bown", ownHalf, null, { ...ownBar(), onPick: (i) => openCard("own", party[i].slot) });
+      // each half: its side's bar (a tap swipes the half to that Pokemon; its card opens the Party screen)
+      fillDrawer("bfoe", foeHalf, null, { ...foeBar(), onPick: (i) => toCard(foeHalf.children[0], foes[i].pid) });
+      fillDrawer("bown", ownHalf, null, { ...ownBar(), onPick: (i) => toCard(ownHalf.children[0], party[i].pid) });
       $("battle").hidden = false;
     } else {
       cardSection("party", t("section.party"), party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, true))));
@@ -1743,6 +1762,21 @@ async function main() {
   $("animations").addEventListener("change", async () => {
     settings = { ...settings, animations: $("animations").value };
     applyAnimations();
+    await saveSettings(settings);
+  });
+  // the cards' base stats row and the default chart in battle: at once, like the animations
+  $("base-stats").checked = settings.baseStats;
+  $("base-stats").addEventListener("change", async () => {
+    settings = { ...settings, baseStats: $("base-stats").checked };
+    render();
+    await saveSettings(settings);
+  });
+  $("battle-chart").value = String(settings.battleChart);
+  showBattleChartFirst(settings.battleChart);
+  $("battle-chart").addEventListener("change", async () => {
+    settings = { ...settings, battleChart: Number($("battle-chart").value) };
+    showBattleChartFirst(settings.battleChart);
+    render(); // (from Settings: the cards are redrawn, no swap to animate)
     await saveSettings(settings);
   });
   document.addEventListener?.("pointerdown", closeDrawersOutside);

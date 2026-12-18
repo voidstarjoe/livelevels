@@ -207,23 +207,72 @@ export function monIcon(url, mark = null) {
 const fieldDot = (icon, ctx) => (ctx.onField ? el("span", { class: "field-dot" }, icon) : icon);
 const markOf = (mon, icons) => (mon.heldItemId > 0 && !mon.isEgg ? icons?.("item") ?? null : null);
 
-// The IV radar, or (ctx.onToggleEvs: own Pokemon) the radar and the EV histogram
-// stacked, a tap swapping them (ctx.evsShown: the histogram is the one showing)
-// Under the chart its total ("sum / max IVs", the histogram's "sum / max EVs"; none when
-// the IVs are unknown).
+// The chart a tap cycles through (ctx.chart = { group, state, states, onNext }: one state per view,
+// kept in main.js). States: 0 the IV radar, 1 the EV histogram, 2 the damage radar, 3 the damage
+// radar with the IVs in the Battle screen's strip. Own Pokemon: 0 → 1 → 2 (→ 3 on the Battle
+// screen, singles: there the strip under the stage chart shows the EVs, the IVs in 1 and 3);
+// wild ones: 0 → 2. The card carries the state as classes (swapped in place, so it animates).
+export const chartClasses = (state) => ["", "evs-shown strip-ivs", "mu-shown", "mu-shown strip-ivs"][state] ?? "";
+const chartOn = (mon, ctx) => !!ctx.chart && !mon.isEgg && !!mon.ivs;
+const chartAttrs = (mon, ctx) => (chartOn(mon, ctx) ? { "data-chart": ctx.chart.group } : {});
+const chartClass = (mon, ctx) => (chartOn(mon, ctx) && ctx.chart.state ? " " + chartClasses(ctx.chart.state) : "");
+// The charts stacked in one place, each with its caption under it ("sum / max IVs", the
+// histogram's "sum / max EVs", "Damage taken"; none when the IVs are unknown).
 function chartWrap(mon, ctx, radarSvg, unknown = false) {
-  const rules = ctx.snap.game?.rules;
+  const rules = ctx.snap.game?.rules, catalog = ctx.snap.catalog;
   const ivCap = unknown ? null : el("div", { class: "chart-total muted iv-total" }, ivTotal(mon.ivs, rules?.ivMax ?? 31));
-  if (!ctx.onToggleEvs || !mon.evs || mon.isEgg) return el("div", { class: "radar-wrap" }, radarSvg, ivCap);
-  const w = el("div", { class: "radar-wrap swap", role: "button", tabindex: 0, "aria-label": ctx.t("chart.swap") }, radarSvg,
-    evHistogram(mon.evs, { capStat: rules?.evCapStat ?? 252, compact: !!ctx.battle }),
-    ivCap, el("div", { class: "chart-total muted ev-total" }, evTotal(mon.evs, rules?.evCapTotal ?? 510)));
-  w.addEventListener("click", () => ctx.onToggleEvs());
-  w.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ctx.onToggleEvs(); } });
+  const plain = () => el("div", { class: "radar-wrap" }, radarSvg, ivCap);
+  if (!chartOn(mon, ctx)) return plain();
+  const { states } = ctx.chart;
+  const hist = states.includes(1) && mon.evs ? evHistogram(mon.evs, { capStat: rules?.evCapStat ?? 252, compact: !!ctx.battle }) : null;
+  const mu = states.includes(2) ? typeRadar(catalog.species[String(mon.speciesId)], catalog, { compact: !!ctx.battle }) : null;
+  if (!hist && !mu) return plain();
+  const w = el("div", { class: "radar-wrap swap", role: "button", tabindex: 0, "aria-label": ctx.t("chart.swap") }, radarSvg, hist, mu,
+    ivCap, hist ? el("div", { class: "chart-total muted ev-total" }, evTotal(mon.evs, rules?.evCapTotal ?? 510)) : null,
+    mu ? el("div", { class: "chart-total muted mu-total" }, ctx.t("matchups.title")) : null);
+  w.addEventListener("click", () => ctx.chart.onNext());
+  w.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ctx.chart.onNext(); } });
   return w;
 }
-const evsAttrs = (mon, ctx) => (ctx.onToggleEvs && mon.evs && !mon.isEgg ? { "data-evs": ctx.evsGroup ?? null } : {});
-const evsClass = (mon, ctx) => (ctx.onToggleEvs && mon.evs && !mon.isEgg && ctx.evsShown ? " evs-shown" : "");
+// the damage radar in the chart's box, its title as the caption under it
+const matchupWrap = (sp, catalog, t, compact) => {
+  const chart = typeRadar(sp, catalog, { compact });
+  return chart ? el("div", { class: "radar-wrap mu-wrap" }, chart, el("div", { class: "chart-total muted mu-cap" }, t("matchups.title"))) : null;
+};
+
+// A trainer's Pokemon (IVs unknown): in the radar's place a radar of the damage it takes, one
+// vertex per attacking type (the game's order, "???" left out): the factor on a log scale, center
+// x0, then rings x1/4, x1/2, x1 (solid), x2, x4; a vertex not x1 gets a dot colored like the
+// moves' x column (green: good for you). Labels: the type's first three letters in its color.
+const MATCHUP_STEPS = [0, 0.25, 0.5, 1, 2, 4];
+export function typeRadar(sp, catalog, { compact = false } = {}) {
+  if (!sp || !catalog.typeChart) return null;
+  // (its own box, tight around the labels: the caption under it sits at a fixed distance)
+  const [R, LABEL, box] = compact ? [78, 98, "-120 -107 240 213"] : [88, 110, "-134 -119 268 237"];
+  const types = catalog.types.map((name, id) => ({ id, name })).filter((x) => x.id !== 9);
+  const n = types.length, step = (k) => (k / (MATCHUP_STEPS.length - 1)) * R;
+  const at = (i, r) => {
+    const a = (i * 360 / n - 90) * Math.PI / 180;
+    return [Math.round(r * Math.cos(a) * 10) / 10, Math.round(r * Math.sin(a) * 10) / 10];
+  };
+  const factors = types.map((x) => typeFactor(catalog.typeChart, x.id, sp.types));
+  const radius = (f) => step(Math.max(0, MATCHUP_STEPS.indexOf(f)));
+  const points = factors.map((f, i) => at(i, radius(f)).join(",")).join(" ");
+  const ring = (k) => svg("circle", { class: "grid" + (MATCHUP_STEPS[k] === 1 ? " one" : " ring"), cx: 0, cy: 0, r: step(k) });
+  return svg("svg", { class: "radar types-radar" + (compact ? " compact" : ""), viewBox: box, role: "img" },
+    [1, 2, 3, 4, 5].map(ring),
+    types.map((_, i) => { const [x, y] = at(i, R); return svg("line", { class: "grid", x1: 0, y1: 0, x2: x, y2: y }); }),
+    svg("polygon", { class: "poly mu", points }),
+    factors.map((f, i) => {
+      if (f === 1) return null;
+      const [x, y] = at(i, radius(f));
+      return svg("circle", { class: "mu-dot " + tierClass(FACTOR_TIERS[f]), cx: x, cy: y, r: compact ? 3.5 : 3 });
+    }),
+    types.map((x, i) => {
+      const [lx, ly] = at(i, LABEL);
+      return svg("text", { class: `label tlabel type-${typeSlug(x.name)}`, x: lx, y: ly }, x.name.slice(0, 3).toUpperCase());
+    }));
+}
 
 // ♂ / ♀ after the name, colored as in the game
 const genderMark = (g) => (g ? el("span", { class: "gender " + g, title: g }, g === "male" ? "♂" : "♀") : null);
@@ -462,16 +511,17 @@ export function monCard(mon, label, ctx) {
   // radar with the stage chart at its right
   const ivMax = rules?.ivMax ?? 31;
   // (a trainer's Pokemon: IVs unknown, the chart without values)
-  const radar = chartWrap(mon, ctx,
+  const radar = foeOfTrainer ? matchupWrap(sp, catalog, t, !!ctx.battle) : chartWrap(mon, ctx,
     ivRadar(mon.ivs, { ivMax, verdict: result?.verdict.tier ?? null, compact: !!ctx.battle, unknown }), unknown);
   const stages = ctx.battle
     ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
+  // (a trainer's Pokemon on the field: the damage radar above the stage chart, not beside it)
   const viz = radar || stages
-    ? el("div", { class: "viz" + (radar && stages ? " battle" : stages ? " stages-only" : "") }, radar, stages) : empty();
+    ? el("div", { class: "viz" + (radar && stages ? " battle" + (foeOfTrainer ? " stacked" : "") : stages ? " stages-only" : "") }, radar, stages) : empty();
 
   // stats table: IV (wherever the radar is: own and wild Pokemon; values in
-  // the tier colors, total "sum / max"), then own Pokemon EV / Stats /
-  // Pending / Lv.N+1, opponents Stats only
+  // the tier colors, total "sum / max"), then own Pokemon EV / (Base) / Stats /
+  // Pending / Next Lv., opponents (Base) / Stats only
   const rows = [
     el("tr", {}, el("th", {}), STAT_KEYS.map((k) => el("th", { class: "num" }, STAT_LABELS[k])),
       el("th", { class: "num" }, t("row.total"))),
@@ -489,6 +539,8 @@ export function monCard(mon, label, ctx) {
     rows.push(statRow(t("row.ev"), Object.fromEntries(STAT_KEYS.map((k) => [k, mon.evs[k] > 0 ? mon.evs[k] : ""])),
       { extra: `${sum(mon.evs)} / ${rules?.evCapTotal ?? 510}` }));
   }
+  // base stats (a setting, ctx.baseStats): where the EV row is (opponents: before Stats), their total aside
+  if (ctx.baseStats && sp?.baseStats) rows.push(statRow(t("row.base"), sp.baseStats, { extra: String(sum(sp.baseStats)) }));
   // PC Pokemon (ctx.box): the game stores no stats there; it computes them when
   // the Pokemon is withdrawn, from these same values: shown computed
   const stats = mon.stats ?? (ctx.box && sp && mon.ivs && mon.level
@@ -548,34 +600,34 @@ export function monCard(mon, label, ctx) {
   // the front's sections (children 2-5) turn away when the card is flipped (one shared state, main.js)
   const back = ctx.onFlip ? [cardBack(mon, ctx), flipButton(ctx)] : [];
   const flipped = ctx.onFlip && ctx.flipped ? " flipped" : "";
-  return el("article", { class: "card" + typeClass + fainted + noRadar + flipped + evsClass(mon, ctx),
-    "data-flip": ctx.onFlip ? ctx.flipGroup ?? null : null, ...evsAttrs(mon, ctx) }, cardHeader(mon, ctx), viz, table, facts, analysis, back);
+  return el("article", { class: "card" + typeClass + fainted + noRadar + flipped + chartClass(mon, ctx),
+    "data-flip": ctx.onFlip ? ctx.flipGroup ?? null : null, ...chartAttrs(mon, ctx) }, cardHeader(mon, ctx), viz, table, facts, analysis, back);
 }
 
 // Battle screen, your Pokemon: its EVs under the stage chart, as a one-row table (stat names
-// over the values, 0 muted) with "EVs" centered under it
-function evStrip(mon, t, rules = null) {
+// over the values, 0 muted) with "sum / max EVs" centered under it
+function evStrip(mon, rules) {
   if (!mon.evs) return null;
   return el("div", { class: "ev-strip" },
     el("table", {}, el("tr", {}, STAT_KEYS.map((k) => el("th", {}, STAT_LABELS[k]))),
       el("tr", {}, STAT_KEYS.map((k) => el("td", { class: mon.evs[k] > 0 ? null : "muted" }, String(mon.evs[k] ?? 0))))),
-    el("div", { class: "ev-caption muted" }, rules ? evTotal(mon.evs, rules.evCapTotal ?? 510) : t("battle.evs")));
+    el("div", { class: "ev-caption muted" }, evTotal(mon.evs, rules.evCapTotal ?? 510)));
 }
 // …and when the chart above shows the EVs (singles), the IVs in their place: the values
 // in their tiers' colors, "IVs" under them
-function ivStrip(mon, t, rules = null) {
+function ivStrip(mon, rules) {
   if (!mon.ivs) return null;
   return el("div", { class: "ev-strip iv-strip" },
     el("table", {}, el("tr", {}, STAT_KEYS.map((k) => el("th", {}, STAT_LABELS[k]))),
       el("tr", {}, STAT_KEYS.map((k) => el("td", { class: tierClass(ivTier(mon.ivs[k])) }, String(mon.ivs[k]))))),
-    el("div", { class: "ev-caption muted" }, ivTotal(mon.ivs, rules?.ivMax ?? 31)));
+    el("div", { class: "ev-caption muted" }, ivTotal(mon.ivs, rules.ivMax ?? 31)));
 }
 const withEvs = (stages, mon, ctx) => {
   if (!stages || !ctx.own) return stages;
-  // (singles: the totals as captions, lined up with the chart's; doubles: just "EVs")
-  const rules = ctx.onToggleEvs ? ctx.snap.game?.rules ?? {} : null;
-  const evs = evStrip(mon, ctx.t, rules);
-  if (evs && ctx.onToggleEvs) stages.append(el("div", { class: "strip-swap" }, evs, ivStrip(mon, ctx.t, rules)));
+  // the totals as captions ("sum / max EVs"; singles: lined up with the chart's)
+  const rules = ctx.snap.game?.rules ?? {};
+  const evs = evStrip(mon, rules);
+  if (evs && ctx.chart?.states.includes(3)) stages.append(el("div", { class: "strip-swap" }, evs, ivStrip(mon, rules)));
   else if (evs) stages.append(evs);
   return stages;
 };
@@ -592,7 +644,7 @@ export function battleCard(mon, ctx, onOpen) {
   const sp = catalog.species[String(mon.speciesId)];
   const foeOfTrainer = !ctx.own && ctx.trainer;
   const verdict = foeOfTrainer ? null : analyze(mon, catalog, snap.game?.rules)?.verdict.tier ?? null;
-  const radar = chartWrap(mon, ctx,
+  const radar = foeOfTrainer ? matchupWrap(sp, catalog, t, true) : chartWrap(mon, ctx,
     ivRadar(mon.ivs, { ivMax: snap.game?.rules?.ivMax ?? 31, verdict, compact: true, unknown: foeOfTrainer }), foeOfTrainer);
   const fallback = verdict ? el("div", { class: "iv-fallback" }, el("span", { class: "muted" }, "IV"),
     el("span", { class: tierClass(verdict) }, verdict)) : null;
@@ -608,8 +660,8 @@ export function battleCard(mon, ctx, onOpen) {
   const hpNow = ctx.battle?.hp ?? mon.hp;
   // (a button-like element, not a <button>: the turn arrow inside is a real button)
   const b = el("div", { role: "button", tabindex: 0, class: "card bcard" + (firstType ? ` type-${typeSlug(firstType)}` : "")
-    + (hpNow?.current === 0 ? " fainted" : "") + (radar && ctx.radarHidden ? " no-radar" : "") + (flip && ctx.flipped ? " flipped" : "") + evsClass(mon, ctx),
-  "data-flip": flip ? ctx.flipGroup ?? null : null, ...evsAttrs(mon, ctx) },
+    + (hpNow?.current === 0 ? " fainted" : "") + (radar && ctx.radarHidden ? " no-radar" : "") + (flip && ctx.flipped ? " flipped" : "") + chartClass(mon, ctx),
+  "data-flip": flip ? ctx.flipGroup ?? null : null, ...chartAttrs(mon, ctx) },
   cardHeader(mon, ctx), body, facts);
   // (the turn arrow and the IV/EV chart have their own tap)
   b.addEventListener("click", (e) => { if (!e?.target?.closest?.(".flip-btn, .radar-wrap.swap")) onOpen?.(); });

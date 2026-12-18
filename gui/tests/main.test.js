@@ -19,7 +19,7 @@ const IDS = ["conn", "info", "game", "settings-form", "settings-apply", "port", 
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
   "connect", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
-  "host", "keep-awake", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
+  "host", "keep-awake", "base-stats", "battle-chart", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
 // the nav buttons (index.html): one per screen
 for (const name of ["box", "main", "settings"]) {
@@ -404,6 +404,32 @@ test("Settings: animations best (default) / normal apply and are saved at once",
   dom.animations.listeners.change[0]();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(JSON.parse(store["livelevels.settings"]).animations, "best");
+});
+
+test("Settings: base stats and the default chart in battle apply and are saved at once", async () => {
+  const cards = () => dom.party.children[0].children;
+  const hasBase = () => cards()[0].findAll((e) => e.tag === "tr").some((r) => r.children[0].textContent === "Base");
+  assert.equal(dom["base-stats"].checked, false, "default: off");
+  assert.equal(hasBase(), false);
+  dom["base-stats"].checked = true;
+  dom["base-stats"].listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(hasBase(), true, "the cards get the Base row");
+  assert.equal(JSON.parse(store["livelevels.settings"]).baseStats, true);
+  dom["base-stats"].checked = false;
+  dom["base-stats"].listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(hasBase(), false);
+  // the Battle screen's chart (tests/battlenav.test.js): the Party screen's cards keep the IV radar
+  assert.equal(dom["battle-chart"].value, "0", "default: the IVs");
+  dom["battle-chart"].value = "2";
+  dom["battle-chart"].listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(JSON.parse(store["livelevels.settings"]).battleChart, 2);
+  assert.ok(!/evs-shown|mu-shown/.test(cards()[0].className), "not on the Party screen");
+  dom["battle-chart"].value = "0";
+  dom["battle-chart"].listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
 });
 
 test("party drawer: the tab opens a bar of the party's icons with their level, under your name; a tap scrolls the cards there and closes it", () => {

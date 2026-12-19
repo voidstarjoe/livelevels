@@ -125,7 +125,8 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 #screen-settings .set-group > label:not(.check), #screen-settings form > label {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--text); font-size: 0.95rem;
 }
-#screen-settings label select, #screen-settings label input:not([type=checkbox]) { width: 11rem; max-width: 55%; }
+#screen-settings label select, #screen-settings label input:not([type=checkbox]) { flex: none; width: 11rem; max-width: 55%; }
+/* (flex: none: a long name wraps instead of narrowing its control) */
 #screen-settings #port { width: 6rem; }
 #screen-settings .addr-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.95rem; }
 #screen-settings .addr-field { display: flex; gap: 0.4rem; width: 13.5rem; max-width: 62%; }
@@ -440,7 +441,7 @@ table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
   text-align: left; font: inherit; color: inherit; cursor: pointer; }
 #battle .bcard > * { align-self: stretch; }
 #battle .bcard > .card-head { margin-bottom: 0.6rem; }
-#battle .bcard .stages { gap: 0.15rem; }
+#battle .bcard .stages, #battle .bcard .stage-list { gap: 0.15rem; }
 /* the charts and, behind them, the moves (the card's back): one area that turns */
 #battle .bcard > .bc-body { flex: 1 1 0; min-height: 0; display: grid; perspective: 1400px; }
 #battle .bc-body > * { grid-area: 1 / 1; min-height: 0; }
@@ -504,16 +505,17 @@ table.moves.compact .type { min-width: 0; }
 .bt-yield > span { display: grid; }
 .bt-yield > .bt-ev { text-align: right; }
 .bt-label { font-size: 0.75em; line-height: 1.2; }
-.btile .stages { flex: none; max-width: none; gap: 0.15rem; font-size: clamp(0.66rem, 4.2cqi, 0.8rem); }
+.btile .stages, .btile .stage-list { gap: 0.15rem; }
+.btile .stages { flex: none; max-width: none; font-size: clamp(0.66rem, 4.2cqi, 0.8rem); }
 .btile .stage-row { grid-template-columns: 2.6em 1fr 2.6em; gap: 0.3rem; }
 @container (min-width: 21rem) { .btile .stages { font-size: 0.75rem; } }
-/* short halves (small phones): tighter spacing, smaller pips, nothing overlaps */
+/* short halves (small phones): tighter spacing, thinner bars, nothing overlaps */
 @container bhalf (max-height: 19rem) {
   .btile { padding: 0.35rem 0.5rem; }
   .bt-body { gap: 0.35rem; }
   .bt-info { gap: 0.25rem; }
-  .btile .stages { gap: 0; }
-  .btile .pip { height: 0.45rem; }
+  .btile .stages, .btile .stage-list { gap: 0; }
+  .btile .stage-fill { height: 0.6em; }
   .btile .gbar { height: 1rem; }
   .btile .status-row { margin-top: 0; }
   .bt-yield { margin-top: 0.2rem; }
@@ -574,16 +576,33 @@ table.moves.compact .type { min-width: 0; }
 .exp-fill { background: #3890e8; }
 .hatch-fill { background: #c8a848; }
 
-/* stat stages on the field: label | pips -6..+6 | stat after the stage.
-   Label and value columns have the same width: the zero line is the center. */
-.stages { display: grid; gap: 0.25rem; align-content: center; flex: 1 1 14rem; max-width: 20rem;
-  font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+/* stat stages on the field: label | bar -6..+6 | stat after the stage.
+   Label and value columns have the same width: the zero axis is the center,
+   one line through every row, over the bars (.stage-list::after). */
+.stages, .stage-list { display: grid; gap: 0.25rem; align-content: center; }
+.stages { flex: 1 1 14rem; max-width: 20rem; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.stage-list { position: relative; gap: inherit; }
+.stage-list::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: 50%; width: 2px;
+  transform: translateX(-50%); border-radius: 1px; background: var(--muted); }
 .stage-row { display: grid; grid-template-columns: 2.3rem 1fr 2.3rem; gap: 0.4rem; align-items: center; }
 .stage-label { color: var(--muted); text-align: right; }
-.pips { display: flex; align-items: center; justify-content: center; gap: 2px; }
-.pip { flex: 1; max-width: 0.8rem; height: 0.55rem; border-radius: 2px; background: var(--border); }
-.pip.up { background: var(--ok); } .pip.down { background: var(--bad); }
-.zero { width: 2px; height: 0.9rem; margin: 0 1px; background: var(--muted); }
+.stage-track { position: relative; height: 0.9em; }
+.stage-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px;
+  transform: translateY(-50%); background: var(--border); }
+.stage-fill { position: absolute; top: 50%; height: 0.75em; width: calc(var(--n) * 50% / 6); transform: translateY(-50%); }
+.stage-fill.right { left: 50%; border-radius: 0 3px 3px 0; }
+.stage-fill.left { right: 50%; border-radius: 3px 0 0 3px; }
+.up .stage-fill { background: color-mix(in srgb, var(--ok) 75%, transparent); }
+.down .stage-fill { background: color-mix(in srgb, var(--bad) 75%, transparent); }
+/* the stage at the bar's end (inside it, dark, at ±5 and ±6) */
+.stage-num { position: absolute; top: 50%; transform: translateY(-50%); font-size: 0.8em; font-weight: 700; line-height: 1; }
+.stage-num.right { left: calc(50% + var(--n) * 50% / 6 + 3px); }
+.stage-num.left { right: calc(50% + var(--n) * 50% / 6 + 3px); }
+.stage-num.right.inside { left: auto; right: calc(50% - var(--n) * 50% / 6 + 3px); }
+.stage-num.left.inside { right: auto; left: calc(50% - var(--n) * 50% / 6 + 3px); }
+.up .stage-num { color: var(--ok); } .down .stage-num { color: var(--bad); }
+.stage-num.inside { color: var(--bg); }
+.stage-row.neutral > .stage-label, .stage-row.neutral > .stage-value { opacity: 0.55; }
 .stage-value { font-weight: 600; }
 .stage-row.up .stage-value { color: var(--ok); }
 .stage-row.down .stage-value { color: var(--bad); }

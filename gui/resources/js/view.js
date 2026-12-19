@@ -157,33 +157,33 @@ export function statusBadge(status, hp) {
   return label ? el("span", { class: `status status-${label.toLowerCase()}` }, label) : null;
 }
 
-// Stat stages of a Pokemon on the field: per stat 6 pips each side of zero
-// (red = down, green = up) and the stat after the stage multiplier. Acc/Eva:
-// the pips are this Pokemon's stages, the value is a hit chance against the
+// Stat stages of a Pokemon on the field: per stat a bar from the zero axis (one line through
+// every row) toward its stage, -6 left to +6 right (red = down, green = up), the stage written at
+// the bar's end (inside it at ±5 and ±6), and the stat after the stage multiplier; rows at 0
+// dimmed. Acc/Eva: the bar is this Pokemon's stage, the value a hit chance against the
 // rival on the field (100%-accuracy move, at most 100%): Acc = this Pokemon hitting the
 // rival, Eva = the rival hitting this Pokemon (rival stages 0 if unknown, e.g.
 // doubles). Last row: the status badge, centered on the zero line. Every chart
 // has the same rows, so two charts centered in the same grid row line up.
 export function stageChart(b, t, rival = null, statusEl = null) {
   const row = (label, stage, value, good = stage > 0) => {
-    const pips = [];
-    for (let i = -6; i <= 6; i++) {
-      if (i === 0) { pips.push(el("span", { class: "zero" })); continue; }
-      const on = i < 0 ? stage <= i : stage >= i;
-      pips.push(el("span", { class: "pip" + (on ? (i < 0 ? " down" : " up") : "") }));
-    }
-    const dir = stage === 0 ? "" : good ? " up" : " down";
+    const dir = stage === 0 ? " neutral" : good ? " up" : " down";
+    const side = stage > 0 ? " right" : " left", n = Math.abs(stage);
+    const bar = stage === 0 ? [] : [
+      el("span", { class: "stage-fill" + side, style: `--n: ${n}` }),
+      el("span", { class: "stage-num" + side + (n >= 5 ? " inside" : ""), style: `--n: ${n}` }, `${stage > 0 ? "+" : "−"}${n}`)];
     return el("div", { class: "stage-row" + dir },
       el("span", { class: "stage-label" }, label),
-      el("span", { class: "pips" }, pips),
+      el("span", { class: "stage-track" }, bar),
       el("span", { class: "stage-value" }, value ?? ""));
   };
   const acc = b.stages.acc ?? 0, eva = b.stages.eva ?? 0;
   const rAcc = rival?.stages.acc ?? 0, rEva = rival?.stages.eva ?? 0;
   return el("div", { class: "stages" },
-    STAT_KEYS.slice(1).map((k) => row(STAT_LABELS[k], b.stages[k] ?? 0, applyStage(b.stats[k], b.stages[k] ?? 0))),
-    row(t("acc"), acc, `${hitChance(acc, rEva)}%`),
-    row(t("eva"), eva, `${hitChance(rAcc, eva)}%`),
+    el("div", { class: "stage-list" },
+      STAT_KEYS.slice(1).map((k) => row(STAT_LABELS[k], b.stages[k] ?? 0, applyStage(b.stats[k], b.stages[k] ?? 0))),
+      row(t("acc"), acc, `${hitChance(acc, rEva)}%`),
+      row(t("eva"), eva, `${hitChance(rAcc, eva)}%`)),
     el("div", { class: "stage-row status-row" }, el("span"), el("span", { class: "status-slot" }, statusEl), el("span")));
 }
 
@@ -455,10 +455,12 @@ function growthRow(mon, { snap, t }) {
     max != null ? el("span", { class: "muted" }, t("growth.toMax", { exp: max.toLocaleString("en-US") })) : null,
     el("span", { class: "muted" }, t(`growth.${GROWTH_KEY[g]}`)))];
 }
+// (a trainer's Pokemon: no Details, the moves alone; a wild one's keep its Growth)
 function cardBack(mon, ctx) {
   const { t } = ctx;
-  return el("div", { class: "card-back" },
-    el("h4", { class: "back-title" }, t("back.details")), originList(mon, ctx),
+  const details = !ctx.own && ctx.trainer ? null
+    : [el("h4", { class: "back-title" }, t("back.details")), originList(mon, ctx)];
+  return el("div", { class: "card-back" }, details,
     el("h4", { class: "back-title" }, t("back.moves")), movesTable(mon, ctx));
 }
 // the round button at the card's bottom right that turns it

@@ -73,11 +73,12 @@ function toggleBattleFlip(key) {
 // party (the Party screen), pc (the PC and Day Care cards), battle (the Battle screen, singles);
 // the wild ones: wild (Party screen), bwild (Battle screen, singles). Swapped in place so it
 // animates. Every view starts on the IV radar, the Battle screen's (at every battle's start) on the
-// one chosen in Settings ("Default chart in battle").
+// ones chosen in Settings ("Default battle chart (you)", "(wild)").
 const CHART_STATES = { party: [0, 1, 2], pc: [0, 1, 2], battle: [0, 1, 2, 3], wild: [0, 2], bwild: [0, 2] };
 const chartState = { party: 0, pc: 0, battle: 0, wild: 0, bwild: 0 };
-function showBattleChartFirst(state) {
-  chartState.battle = CHART_STATES.battle.includes(state) ? state : 0;
+function showBattleChartFirst() {
+  chartState.battle = CHART_STATES.battle.includes(settings.battleChart) ? settings.battleChart : 0;
+  chartState.bwild = CHART_STATES.bwild.includes(settings.wildChart) ? settings.wildChart : 0;
 }
 const chartCtx = (group) => ({ group, state: chartState[group], states: CHART_STATES[group], onNext: () => nextChart(group) });
 function nextChart(group) {
@@ -1374,7 +1375,7 @@ function renderPage() {
         $("rows").scrollTo?.({ top: rowTop("own", $("rows")), behavior: "auto" });
         showSlide(rowsView.own, startIndex, false);
         battleNav.ownOnField = [];
-        showBattleChartFirst(settings.battleChart); // every battle starts on the default chart
+        showBattleChartFirst(); // every battle starts on the default charts
         if (screen === "party") showScreen("battle");
       }
       const ownNow = onFieldIndexes(rowsView.own);
@@ -1772,13 +1773,16 @@ async function main() {
     await saveSettings(settings);
   });
   $("battle-chart").value = String(settings.battleChart);
-  showBattleChartFirst(settings.battleChart);
-  $("battle-chart").addEventListener("change", async () => {
-    settings = { ...settings, battleChart: Number($("battle-chart").value) };
-    showBattleChartFirst(settings.battleChart);
-    render(); // (from Settings: the cards are redrawn, no swap to animate)
-    await saveSettings(settings);
-  });
+  $("wild-chart").value = String(settings.wildChart);
+  showBattleChartFirst();
+  for (const [id, key] of [["battle-chart", "battleChart"], ["wild-chart", "wildChart"]]) {
+    $(id).addEventListener("change", async () => {
+      settings = { ...settings, [key]: Number($(id).value) };
+      showBattleChartFirst();
+      render(); // (from Settings: the cards are redrawn, no swap to animate)
+      await saveSettings(settings);
+    });
+  }
   document.addEventListener?.("pointerdown", closeDrawersOutside);
   document.addEventListener?.("click", swallowClosingClick, true); // (capture: before the card's own listener)
   // the drawer's side applies (and is saved) at once, no need for Apply

@@ -269,9 +269,13 @@ test("stage chart on the field replaces the Stage/Battle rows", () => {
   assert.equal(rows[0].className, "stage-row up");
   assert.equal(text(rows[0], "stage-value"), "40");
   assert.equal(rows[0].findAll((e) => e.className === "stage-mult").length, 0, "no multiplier");
-  assert.equal(rows[0].findAll((e) => e.className === "pip up").length, 2);
+  const num = (r) => r.findAll((e) => e.className.startsWith?.("stage-num"))[0];
+  assert.deepEqual([num(rows[0]).className, num(rows[0]).textContent, num(rows[0]).style.cssText], ["stage-num right", "+2", "--n: 2"],
+    "a bar to +2, its number at the end");
   assert.deepEqual([rows[1].className, text(rows[1], "stage-value")], ["stage-row down", "12"]);
-  assert.equal(rows[1].findAll((e) => e.className === "pip down").length, 1);
+  assert.deepEqual([num(rows[1]).className, num(rows[1]).textContent], ["stage-num left", "−1"]);
+  assert.equal(rows[3].className, "stage-row neutral", "SpA at 0: dimmed, no bar");
+  assert.equal(rows[3].findAll((e) => e.className.startsWith?.("stage-fill")).length, 0);
   assert.equal(text(rows[2], "stage-value"), "22");
   assert.equal(text(rows[5], "stage-value"), "75%", "Acc -1 vs no rival: 75% hit chance");
   assert.equal(text(rows[6], "stage-value"), "100%");
@@ -627,7 +631,7 @@ test("card back: moves (type, category by type, power, accuracy, PP colored like
     "no flip handler: no back (e.g. a card nobody can turn)");
 });
 
-test("Details by owner: friendship (with what it means), an opponent's Growth only; Return / Frustration's power", () => {
+test("Details by owner: friendship (with what it means), a wild one's Growth only, a trainer's none; Return / Frustration's power", () => {
   const mon = { ...snap.party[0], friendship: 200 }; // PIDGEY
   const back = (m, ctx = {}, s = snap) => monCard(m, "#1", { snap: s, t, own: true, icons: () => null, onFlip() {}, ...ctx })
     .findAll((e) => e.className === "card-back")[0].textContent;
@@ -635,7 +639,9 @@ test("Details by owner: friendship (with what it means), an opponent's Growth on
   assert.ok(!back(mon).includes("Evolves"), "no friendship evolution: the number alone");
   const foe = back(mon, { own: false });
   for (const gone of ["OT", "Met", "Ball", "Game", "Friendship"]) assert.ok(!foe.includes(gone), `an opponent: no ${gone}`);
-  assert.ok(foe.includes("Growth"), "an opponent: Growth");
+  assert.ok(foe.includes("Details") && foe.includes("Growth"), "a wild one: Growth");
+  const trainers = back(mon, { own: false, trainer: true });
+  assert.ok(!trainers.includes("Details") && !trainers.includes("Growth") && trainers.includes("Moves"), "a trainer's: the moves alone");
   // a friendship evolution (method 1), then "day"/"night" ones (2, 3) as the game means them
   const evo = (evolutions, timeEvolutions) => ({ ...snap, game: { ...snap.game, rules: { ...snap.game.rules, timeEvolutions } },
     catalog: { ...snap.catalog, species: { ...snap.catalog.species, 16: { ...snap.catalog.species[16], evolutions } } } });

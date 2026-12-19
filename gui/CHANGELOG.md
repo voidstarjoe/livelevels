@@ -14,7 +14,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - **Tap the chart to cycle**: your Pokémon go IVs → EVs → Damage taken; wild Pokémon go IVs →
   Damage taken. On the Battle screen your Pokémon have four steps (IVs, EVs, Damage taken with
   the EVs, Damage taken with the IVs), the row under the stat stages following along.
-- **Settings → Default chart in battle**: the chart your Pokémon start on at every battle.
+- **Settings → Default battle chart (you)** and **(wild)**: the chart your Pokémon and a wild
+  one start on at every battle.
 - **Settings → Show base stats**: a Base row (with the total) in the cards' stats table.
 
 ### Changed
@@ -23,8 +24,12 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - Party bars: the icons are grouped in the middle instead of spread out.
 - Double battles: the EVs under the stat stages show their total, as in single battles.
 - Party screen in battle: the small arrows between the rows bounce gently.
+- Stat stages: a bar from one zero line to the stage, with the stage written at its end, in
+  place of the small squares; stats still at 0 are dimmed.
+- A trainer's Pokémon: the back of its card shows only the moves (no Details).
 
 ### Fixed
+- Settings: the drop-down menus all have the same width.
 - In battle, the "IVs" total could drift away from its chart when the Analysis was closed.
 
 ## 0.1.0 (2026-12-18)

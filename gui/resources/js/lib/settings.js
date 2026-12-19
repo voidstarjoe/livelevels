@@ -9,9 +9,10 @@ const KEY = "settings";
 // animations: "best" (smooth, heavier) or "normal" (lighter, for slower phones; styles.css)
 // baseStats: a "Base" row in the cards' stats table. battleChart: the chart your Pokemon's cards
 // show first on the Battle screen (singles), a state of the tap's cycle (main.js): 0 the IVs, 1 the
-// EVs, 2 damage taken + the EVs, 3 damage taken + the IVs
+// EVs, 2 damage taken + the EVs, 3 damage taken + the IVs. wildChart: the same for a wild
+// Pokemon's card there: 0 the IVs, 2 damage taken
 export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left", host: "", keepAwake: true, animations: "best",
-  baseStats: false, battleChart: 0 };
+  baseStats: false, battleChart: 0, wildChart: 0 };
 
 // True inside the Neutralino app. neutralino.js also loads in a normal browser
 // (`mise run gui-web`), but only the app injects the NL_* globals.

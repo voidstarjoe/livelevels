@@ -13,7 +13,7 @@ const IDS = ["conn", "info", "game", "settings-form", "settings-apply", "port", 
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
   "connect", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
-  "host", "keep-awake", "base-stats", "battle-chart", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
+  "host", "keep-awake", "base-stats", "battle-chart", "wild-chart", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
 // the page's own listeners (document.addEventListener), e.g. the drawers' outside tap
 const pageListeners = {};
@@ -162,7 +162,7 @@ test("Battle screen: a card's back stays on a swipe, one state per side; the VS 
   assert.ok(!vs.className.includes("off"));
 });
 
-test("Settings: the default chart in battle sets where your Battle screen cards start (the opponent's keep the IVs)", async () => {
+test("Settings: the default battle charts set where the Battle screen cards start (yours, a wild one)", async () => {
   const classes = (c) => c.className.split(" ").filter((x) => ["evs-shown", "mu-shown", "strip-ivs"].includes(x));
   dom["battle-chart"].value = "3";
   dom["battle-chart"].listeners.change[0]();
@@ -175,6 +175,17 @@ test("Settings: the default chart in battle sets where your Battle screen cards 
   await new Promise((r) => setTimeout(r, 0));
   send({ battle: battle(1, 2) });
   assert.deepEqual(classes(fieldTile(1)), []);
+  // the wild one's: its own setting (IVs or damage taken); a trainer's has no chart to choose
+  dom["wild-chart"].value = "2";
+  dom["wild-chart"].listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  send({ battle: { ...battle(1, 2), kind: "wild" } });
+  assert.deepEqual(classes(fieldTile(0)), ["mu-shown"], "the wild one: damage taken");
+  assert.deepEqual(classes(fieldTile(1)), [], "yours keep theirs");
+  dom["wild-chart"].value = "0";
+  dom["wild-chart"].listeners.change[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  send({ battle: battle(1, 2) });
 });
 
 test("Party screen in a battle: the bench's moves show their × against the other side's field too", () => {

@@ -7,6 +7,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 
 ## Unreleased
 
+## 0.2.0 (2026-12-19)
+
 ### New
 - **Damage taken**: a radar of what every attacking type does to a Pokémon (one point per type,
   from immune at the center to ×4 on the outer ring; dots where it is not ×1). It replaces the

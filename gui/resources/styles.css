@@ -1195,3 +1195,17 @@ input.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 #battle .bcard .viz.battle > .radar-wrap.mu-wrap { padding-bottom: 0; }
 #battle .bcard .viz.battle .radar-wrap.mu-wrap > .mu-cap { position: static; }
 #battle .bcard .viz .types-radar { height: min(244px, calc(100cqh - var(--cap) - 0.35rem)); }
+/* Battle screen, singles, in a wide but low window: the stage chart gives way instead of covering the
+   HP / EXP bars: first the EVs row under it goes, then its rows get closer (the status is under the
+   icon too) */
+@media (min-width: 760px) {
+  @container (max-height: 215px) {
+    #battle .bcard .viz.battle .strip-swap, #battle .bcard .viz.battle .ev-strip { display: none; }
+  }
+  @container (max-height: 150px) {
+    #battle .bcard .viz.battle .status-row { display: none; }
+    #battle .bcard .viz.battle .stages, #battle .bcard .viz.battle .stage-list { gap: 0; }
+    #battle .bcard .viz.battle .stage-row { line-height: 1.12; font-size: min(0.8rem, 11.5cqh); }
+    #battle .bcard .viz.battle .stages { padding-top: 0.5rem; }
+  }
+}

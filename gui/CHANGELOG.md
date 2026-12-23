@@ -21,6 +21,10 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 
 Phones, and windows narrower than 900 px, keep the layout they had.
 
+### Fixed
+- Battle screen in a wide but low window: your Pokémon's stat stages no longer cover its HP and
+  EXP bars.
+
 ## 0.2.0 (2026-12-19)
 
 ### New

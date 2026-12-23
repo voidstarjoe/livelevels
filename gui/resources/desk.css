@@ -649,3 +649,30 @@ html.desk #sheet-body { overflow-x: hidden; }
 html.desk #ddetail .stg-grid { grid-template-rows: minmax(0, 1fr) auto auto; }
 html.desk #ddetail .stg-col { grid-row: 1 / -1; grid-template-rows: subgrid; }
 html.desk #ddetail .stg-val { align-self: center; }
+/* narrow window, in a battle: each row icon | level over the bars, so both teams fit (no names, no EV yields) */
+html.desk #dlist { overflow-x: hidden; scrollbar-width: thin; }
+@container main (max-width: 66rem) {
+  html.desk.dbattle #dlist { width: 6.6rem; padding-inline: 0.35rem; }
+  html.desk.dbattle #dlist .drow { grid-template-columns: 2.2rem minmax(0, 1fr); grid-template-areas: "ic lv" "ic bars"; justify-items: stretch;
+    gap: 0.15rem 0.4rem; padding: 0.3rem; }
+  html.desk.dbattle #dlist .drow .dicon { width: 2.2rem; height: 2.2rem; }
+  html.desk.dbattle #dlist .drow .lv { font-size: 0.75rem; }
+  html.desk.dbattle #dlist .drow .yield { display: none; }
+  html.desk.dbattle #dlist .dvs { justify-items: center; padding: 0.3rem; }
+}
+/* in a battle the list scrolls when it is too low, VS never squeezed */
+html.desk.dbattle #dlist { grid-template-rows: minmax(max-content, 1fr) max-content minmax(max-content, 1fr); }
+/* the field in a low window: the stages without their bars, as numbers (stage, stat's name, stat
+   after it), their title beside them; lower still, the page scrolls */
+html.desk #ddetail .dwrap.field { min-height: 46em; }
+@container pane (max-height: 350px) {
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pane-in { grid-template-rows: auto auto minmax(0.4em, 0.6fr) auto minmax(0.5em, 1fr) auto minmax(0.3em, 0.6fr) auto; }
+  html.desk #ddetail .dwrap.field.dbl .pane .pane-in { grid-template-rows: auto auto minmax(0.5em, 1fr) auto auto; }
+  html.desk #ddetail .dwrap.field .pane .stg { contain: none; align-items: center; grid-template-columns: auto auto; grid-template-rows: auto;
+    column-gap: 0.9em; width: auto; }
+  html.desk #ddetail .dwrap.field .pane .stg-title { flex-direction: column; gap: 0.4em; }
+  html.desk #ddetail .dwrap.field .pane .stg-track { height: 1.1em; margin: 0; width: auto; }
+  html.desk #ddetail .dwrap.field .pane .stg-bar { display: none; }
+  html.desk #ddetail .dwrap.field .pane .stg-track::after { display: none; }
+  html.desk #ddetail .dwrap.field .pane .stg-num { position: static; transform: none; display: block; }
+}

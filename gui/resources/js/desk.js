@@ -283,14 +283,14 @@ export function deskDraw(animate = false) {
 const dmonIcon = (url, mark, big, extra) => el("span", { class: "dicon" + (big ? " big" : "") }, monIcon(url, mark), extra);
 const genderOfMon = (mon, sp) => { const g = genderOf(mon.pid, sp?.genderRatio); return g ? el("span", { class: g === "male" ? "m" : "f" }, g === "male" ? "♂" : "♀") : null; };
 
-// identity: icon (status at its bottom left when not on the field), name, gender, shiny, types;
+// identity: icon (status at its bottom left), name, gender, shiny, types;
 // level, item, (opponent) EV yield; HP / EXP (or hatch) bars; a Day Care's steps and fee
 function whoBlock(mon, ctx) {
   const { snap, t } = ctx, catalog = snap.catalog;
   const sp = catalog.species[String(mon.speciesId)];
   const name = speciesName(snap, mon.speciesId);
   const hp = ctx.battle?.hp ?? mon.hp ?? null;
-  const status = !ctx.battle && !mon.isEgg ? statusBadge(mon.status, hp) : null;
+  const status = mon.isEgg ? null : statusBadge(ctx.battle ? ctx.battle.status : mon.status, hp); // (on the field: the battle's, more current)
   const item = mon.heldItemId > 0 && !mon.isEgg ? catalog.items?.[String(mon.heldItemId)] ?? `#${mon.heldItemId}` : null;
   const url = ctx.icons(mon.isEgg ? "egg" : mon.speciesId, true);
   const eff = natureEffect(mon.natureId);
@@ -555,7 +555,7 @@ function renderList(env) {
     const hp = a?.hp ?? m.hp;
     const sp = snap.catalog.species[String(m.speciesId)];
     const fnt = !m.isEgg && hp?.current === 0;
-    const status = !a && !m.isEgg && hp?.current !== 0 ? statusBadge(m.status, hp) : null;
+    const status = m.isEgg ? null : statusBadge(a ? a.status : m.status, hp);
     const pct = (x) => `${Math.max(0, Math.min(100, x * 100)).toFixed(1)}%`;
     const exp = own && m.exp && !m.isEgg ? (expProgress(m.exp)?.fraction ?? 1) : null;
     const b = el("button", { type: "button", class: "drow" + (own ? "" : " foe") + (key === state.sel ? " on" : "") + (a ? " field" : "") + (fnt ? " fnt" : ""),

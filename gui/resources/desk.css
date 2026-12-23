@@ -259,7 +259,7 @@ html.desk :is(#dlist, #ddetail) .anim .grow, html.desk :is(#dlist, #ddetail) .an
 }
 html.desk :is(#dlist, #ddetail) .dfield-dot {background: #e5604d;}
 html.desk :is(#dlist, #ddetail) .drow.field .dfield-dot {display: block;}
-html.desk :is(#dlist, #ddetail) .drow.fnt .ic, html.desk :is(#dlist, #ddetail) .drow.fnt .dname, html.desk :is(#dlist, #ddetail) .drow.fnt .lv {filter: grayscale(1); opacity: 0.4;}
+html.desk :is(#dlist, #ddetail) .drow.fnt .dicon, html.desk :is(#dlist, #ddetail) .drow.fnt .dname, html.desk :is(#dlist, #ddetail) .drow.fnt .lv {filter: grayscale(1); opacity: 0.4;}
 html.desk.dbattle #dlist {gap: 0.12rem;}
 html.desk.dbattle :is(#dlist, #ddetail) .drow {padding: 0.32rem 0.6rem;}
 html.desk.dbattle :is(#dlist, #ddetail) .drow .dicon {width: 2.4rem; height: 2.4rem;}
@@ -717,3 +717,6 @@ html.desk .mu-tip { display: none; pointer-events: none; }
 html.desk .mu-tip.on { display: block; }
 html.desk .mu-tip rect { fill: var(--panel); stroke: currentColor; }
 html.desk .mu-tip text { fill: currentColor; }
+/* the status on the icons, readable */
+html.desk #ddetail .icon-status .status { font-size: 0.7rem; }
+html.desk #dlist .icon-status .status { font-size: 0.62rem; }

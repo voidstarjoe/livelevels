@@ -39,7 +39,11 @@ run = ["npm install --no-fund --no-audit", "npx neu update"]
 [tasks.gui]
 description = "Start the GUI (connects to the backend on 127.0.0.1:8642)"
 dir = "gui"
-run = "npx neu run"
+# (the window's icon: on Wayland it comes from a menu entry named as the executable, here a hidden one)
+run = """
+[ "$(uname)" != Linux ] || sh packaging/register.sh neutralino-linux_x64 "$PWD/bin/neutralino-linux_x64" resources/icon.png hidden
+npx neu run
+"""
 
 [tasks.gui-web]
 description = "Serve the GUI to a normal browser on http://127.0.0.1:8650 (dev: responsive/mobile view)"

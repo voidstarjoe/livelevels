@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the desktop app's packages into dist/ (called by tools/release.sh):
 #   livelevels-<version>-linux-x64.AppImage (+ .zsync, for the tools that update AppImages)
-#   livelevels-<version>-linux-x64.tar.gz    one executable, the resources embedded
+#   livelevels-<version>-linux-x64.tar.gz    livelevels (gui/packaging/launcher.sh) + app/
 #   livelevels-<version>-windows-x64.zip     livelevels.exe + resources.neu
 # Needs `mise run gui-setup` done once; the first run downloads appimagetool (pinned below).
 set -e
@@ -13,7 +13,6 @@ CONF=$(node -p "require('./gui/neutralino.config.json').version")
 for f in gui/bin/neutralino-linux_x64 gui/bin/neutralino-win_x64.exe gui/resources/js/neutralino.js gui/node_modules/.bin/neu; do
   [ -e "$f" ] || { echo "$f is missing: run \`mise run gui-setup\` first"; exit 1; }
 done
-ID=io.github.voidstarjoe.livelevels
 TOOLS="$ROOT/.cache/appimage"
 WORK="$ROOT/.cache/desktop-build"
 DIST="$ROOT/dist"
@@ -55,24 +54,30 @@ rm -f "$WIN"
 (cd "$WORK/win" && python3 -I -m zipfile -c "$WIN" "$TOP")
 
 # Linux: one executable, the resources embedded
+# (a launcher keeps the menu entry and the icon in the user's folder: Wayland shows no icon without
+# them; the executable's name, `livelevels`, is the one the entry must have)
 neu_build --embed-resources
 BIN="$WORK/gui/dist/livelevels/livelevels-linux_x64"
-chmod 755 "$BIN"
-mkdir -p "$WORK/linux/$TOP"
-cp "$BIN" "$WORK/linux/$TOP/livelevels"
+linux_app() { # <folder> <the launcher's name>
+  mkdir -p "$1/app"
+  install -m 755 "$BIN" "$1/app/livelevels"
+  install -m 644 gui/packaging/register.sh "$1/app/register.sh"
+  install -m 644 gui/resources/icon.png "$1/app/icon.png"
+  install -m 755 gui/packaging/launcher.sh "$1/$2"
+}
+linux_app "$WORK/linux/$TOP" livelevels
 docs "$WORK/linux/$TOP"
 tar -C "$WORK/linux" --owner=0 --group=0 --numeric-owner --sort=name -czf "$DIST/livelevels-$APP-linux-x64.tar.gz" "$TOP"
 
 # the AppImage (WebKitGTK stays the system's: it can't be moved into a package reliably)
 DIR="$WORK/AppDir"
-mkdir -p "$DIR/usr/bin" "$DIR/usr/share/applications" "$DIR/usr/share/doc/livelevels" "$DIR/usr/share/icons/hicolor/512x512/apps"
-cp "$BIN" "$DIR/usr/bin/livelevels"
-ln -s usr/bin/livelevels "$DIR/AppRun"
-cp gui/packaging/$ID.desktop "$DIR/usr/share/applications/"
-cp gui/packaging/$ID.desktop "$DIR/"
-cp gui/resources/icon.png "$DIR/usr/share/icons/hicolor/512x512/apps/$ID.png"
-cp gui/resources/icon.png "$DIR/$ID.png"
-ln -s $ID.png "$DIR/.DirIcon"
+linux_app "$DIR" AppRun
+mkdir -p "$DIR/usr/share/applications" "$DIR/usr/share/doc/livelevels" "$DIR/usr/share/icons/hicolor/512x512/apps"
+cp gui/packaging/livelevels.desktop "$DIR/usr/share/applications/"
+cp gui/packaging/livelevels.desktop "$DIR/"
+cp gui/resources/icon.png "$DIR/usr/share/icons/hicolor/512x512/apps/livelevels.png"
+cp gui/resources/icon.png "$DIR/livelevels.png"
+ln -s livelevels.png "$DIR/.DirIcon"
 docs "$DIR/usr/share/doc/livelevels"
 # (extract-and-run: no FUSE needed to build; the update information: the app's releases are the "latest" ones)
 OUT="livelevels-$APP-linux-x64.AppImage"

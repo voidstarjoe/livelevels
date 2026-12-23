@@ -31,7 +31,11 @@ Updates install over the old version and keep your data.
 - **AppImage** (`livelevels-<version>-linux-x64.AppImage`): make it executable and open it.
   Tools like [Gear Lever](https://github.com/mijorus/gearlever) add it to the menu and can
   update it.
-- **tar.gz**: extract it and run `livelevels`.
+- **tar.gz**: extract it and run `livelevels`, keeping the `app` folder beside it.
+
+When it starts, the app adds itself to your applications menu. To remove it, delete
+`~/.local/share/applications/livelevels.desktop` and `~/.local/share/icons/livelevels.png`;
+to prevent it, start the app with `LIVELEVELS_NO_MENU=1`.
 
 ### Windows
 

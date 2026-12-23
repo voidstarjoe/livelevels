@@ -23,6 +23,28 @@ Android 8.0 or newer.
 
 Updates install over the old version and keep your data.
 
+### Linux
+
+64-bit, with WebKitGTK (`libwebkit2gtk-4.1`; Debian and Ubuntu:
+`sudo apt install libwebkit2gtk-4.1-0`). From the latest *livelevels app* release:
+
+- **AppImage** (`livelevels-<version>-linux-x64.AppImage`): make it executable and open it.
+  Tools like [Gear Lever](https://github.com/mijorus/gearlever) add it to the menu and can
+  update it.
+- **tar.gz**: extract it and run `livelevels`.
+
+### Windows
+
+64-bit, with WebView2 (already in Windows 11 and most Windows 10). Extract
+`livelevels-<version>-windows-x64.zip` and open `livelevels.exe`, keeping `resources.neu`
+beside it. The app is not signed: if SmartScreen stops it, choose *More info*, then *Run
+anyway*.
+
+**Not tested on Windows yet**: reports are welcome.
+
+On Linux and Windows, to update by hand replace the old files: your data is kept in your
+user folder.
+
 ### Versions
 
 The app and each backend have their own version and their own releases. They work together
@@ -35,10 +57,9 @@ when they speak the same version of the [contract](../dev/README.md#the-contract
 A backend's release title says the oldest app it works with. When the two don't match, the
 app says which one to update.
 
-### Browser or desktop
+### Browser
 
-There is no packaged desktop app yet. From a copy of this repository, with
-[mise](https://mise.jdx.dev/) installed:
+From a copy of this repository, with [mise](https://mise.jdx.dev/) installed:
 
 ```
 mise install          # the tools listed in mise.toml, inside the project only

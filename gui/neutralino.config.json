@@ -2,6 +2,10 @@
   "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
   "applicationId": "io.github.voidstarjoe.livelevels",
   "version": "0.2.0",
+  "applicationName": "livelevels",
+  "description": "Live IVs, EVs and stat analysis for Pokemon games",
+  "author": "voidstarjoe",
+  "copyright": "Copyright (C) 2026 voidstarjoe, GPL-3.0-or-later",
   "defaultMode": "window",
   "port": 0,
   "documentRoot": "/resources/",
@@ -9,6 +13,8 @@
   "enableServer": true,
   "enableNativeAPI": true,
   "tokenSecurity": "one-time",
+  "dataLocation": "system",
+  "storageLocation": "system",
   "logging": {
     "enabled": true,
     "writeToLogFile": false
@@ -22,8 +28,10 @@
   "modes": {
     "window": {
       "title": "livelevels",
-      "width": 1000,
-      "height": 760,
+      "icon": "/resources/icon.png",
+      "maximize": true,
+      "width": 1280,
+      "height": 860,
       "minWidth": 560,
       "minHeight": 400,
       "center": true,

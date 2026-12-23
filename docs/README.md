@@ -2,7 +2,7 @@
 
 ## Using the app
 
-- [Install and connect the app](app/README.md): Android, browser, QR code, address and port, offline data.
+- [Install and connect the app](app/README.md): Android, Linux, Windows, browser, QR code, address and port, offline data.
 - [Grades and analysis](app/grading.md): how every Pokémon is judged.
 - [FAQ](faq.md).
 

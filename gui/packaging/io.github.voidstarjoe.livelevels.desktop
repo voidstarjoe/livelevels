@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=livelevels
+Comment=Live IVs, EVs and stat analysis for Pokemon games
+Exec=livelevels
+Icon=io.github.voidstarjoe.livelevels
+Categories=Game;
+Terminal=false

@@ -37,18 +37,25 @@ contract's version ([table](../app/README.md#versions)).
 
 | | App | mGBA backend |
 |---|---|---|
-| Version | `version` in `gui/package.json` (Android's `versionName`; `versionCode` = major × 10000 + minor × 100 + patch) | `VERSION` in `backends/mgba/livelevels.lua` |
+| Version | `version` in `gui/package.json`, the same in `gui/neutralino.config.json` (Android's `versionName`; `versionCode` = major × 10000 + minor × 100 + patch) | `VERSION` in `backends/mgba/livelevels.lua` |
 | Tag | `v0.1.0` | `mgba-v0.3.0` |
 | Release title | `livelevels app 0.1.0` | `livelevels mGBA backend 0.3.0, for app 0.1.0 and later` |
-| File | `livelevels-0.1.0.apk` | `livelevels-mgba-0.3.0.zip` |
+| Files | `livelevels-0.1.0.apk`, `livelevels-0.1.0-linux-x64.AppImage` with its `.zsync`, `livelevels-0.1.0-linux-x64.tar.gz`, `livelevels-0.1.0-windows-x64.zip` | `livelevels-mgba-0.3.0.zip` |
 | *Latest* on GitHub | yes | no (the page keeps showing the app) |
 
 Obtainium follows the repository's releases: the backends' have no APK and are skipped
 (and the app's guide suggests a title filter `^livelevels app `). Keep the app's titles
 starting with `livelevels app `.
 
-`mise run release` (or `mise run release -- app` / `-- mgba`) runs the tests and writes the
-files into `dist/`. It refuses to run with uncommitted changes in the code.
+`mise run release` (or `mise run release -- app` / `-- desktop` / `-- mgba`) runs the tests and
+writes the files into `dist/`. It refuses to run with uncommitted changes in the code.
+
+The desktop packages are made by `tools/desktop.sh` (`-- app` includes them, `-- desktop` makes
+them alone) from Neutralinojs' prebuilt binaries (`mise run gui-setup`); the first run downloads
+appimagetool, at a pinned version. WebKitGTK and WebView2 are the system's. The AppImage says
+where to find its updates (the `.zsync` of the latest release): attach that file too. The app
+keeps its data in the user's folder (`~/.local/share/io.github.voidstarjoe.livelevels`,
+`%APPDATA%` on Windows).
 
 ### The release key
 

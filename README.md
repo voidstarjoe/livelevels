@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center">Live IVs, EVs and stat analysis for Pokémon games, on your phone while you play.</p>
+<p align="center">Live IVs, EVs and stat analysis for Pokémon games, on your phone or computer while you play.</p>
 
 ---
 
@@ -23,7 +23,7 @@ It never changes your game or your save: it only reads.
 ## How it works
 
 A **backend** reads the game where it runs and serves plain facts over your network; the
-**app** (Android, or a browser) shows them and does all the computing. They speak a
+**app** (Android, Linux, Windows, or a browser) shows them and does all the computing. They speak a
 documented [contract](docs/dev/README.md), so any source that follows it works with the
 same app.
 
@@ -33,7 +33,8 @@ same app.
 |---|---|
 | [mGBA](docs/backends/mgba/README.md) 0.10.5 | Pokémon Emerald (USA, Europe), Pokémon FRLG+ ([exact ROMs](docs/backends/mgba/README.md)) |
 
-The app runs on Android 8.0 or newer, or in a browser (for now from the source).
+The app runs on Android 8.0 or newer, Linux, Windows (not tested), or in a browser (from the
+source).
 
 ## Get started
 

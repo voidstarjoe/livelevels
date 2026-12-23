@@ -74,6 +74,6 @@ run = [
 ]
 
 [tasks.release]
-description = "Release files into dist/: the signed APK and the mGBA backend's zip (arg: app | mgba, default both; needs the release key, see docs/dev/README.md)"
+description = "Release files into dist/: the signed APK, the desktop packages and the mGBA backend's zip (arg: app | desktop | mgba, default all; the APK needs the release key, see docs/dev/README.md)"
 depends = ["test"]
 run = "sh tools/release.sh"

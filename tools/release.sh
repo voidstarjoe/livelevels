@@ -1,10 +1,13 @@
 #!/bin/sh
 # Builds the files of a GitHub Release into dist/ (see docs/dev/README.md, "Releasing"):
 #   livelevels-<app version>.apk        the Android app, signed with the release key
+#   livelevels-<app version>-{linux-x64.AppImage,linux-x64.tar.gz,windows-x64.zip}
+#                                       the desktop app (tools/desktop.sh)
 #   livelevels-mgba-<mgba version>.zip  the mGBA backend (the script and its modules)
 # The app's version is gui/package.json's, the backend's is VERSION in livelevels.lua:
 # they are released separately (tags v<app>, mgba-v<backend>), so each file is built only
-# when asked: `tools/release.sh app`, `tools/release.sh mgba`, or both with no argument.
+# when asked: `tools/release.sh app` (APK and desktop packages; `desktop`: these alone),
+# `tools/release.sh mgba`, or everything with no argument.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
@@ -29,6 +32,10 @@ if [ "$WHAT" = all ] || [ "$WHAT" = app ]; then
   # (apksigner: keytool can't read the APK signature schemes v2+)
   BT=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -1)
   "$BT/apksigner" verify --print-certs "dist/livelevels-$APP.apk" | grep -E "certificate (DN|SHA-256)"
+fi
+
+if [ "$WHAT" = all ] || [ "$WHAT" = app ] || [ "$WHAT" = desktop ]; then
+  sh tools/desktop.sh
 fi
 
 if [ "$WHAT" = all ] || [ "$WHAT" = mgba ]; then

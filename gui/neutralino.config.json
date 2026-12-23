@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
   "applicationId": "io.github.voidstarjoe.livelevels",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "applicationName": "livelevels",
   "description": "Live IVs, EVs and stat analysis for Pokemon games",
   "author": "voidstarjoe",

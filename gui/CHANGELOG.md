@@ -7,6 +7,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 
 ## Unreleased
 
+## 0.3.0 (2026-12-23)
+
 ### New
 - **Desktop layout**, in windows at least 900 px wide (browser and desktop app): a sidebar
   (Party, PC, Day Care, Games, Settings; icons only, with names, or hidden), the list of
@@ -18,13 +20,14 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   - PC: the list with search, Sort and Filter beside the Pokémon's page.
   - ↑ and ↓ move through the lists.
   - Damage taken chart: point at a dot to read its multiplier.
-- **Desktop packages**: AppImage and tar.gz for Linux, zip for Windows (not tested).
+- **Desktop packages**: AppImage and tar.gz for Linux, zip for Windows (not tested). On Linux
+  the app adds itself to the applications menu.
 
 Phones, and windows narrower than 900 px, keep the layout they had.
 
 ### Changed
-- Damage taken chart: the dots go from green (less damage) through yellow to red (more damage).
-  They were the other way round.
+- Damage taken chart, on phones too: the dots go from green (less damage) through yellow to red
+  (more damage). They were the other way round.
 
 ### Fixed
 - Battle screen in a wide but low window: your Pokémon's stat stages no longer cover its HP and

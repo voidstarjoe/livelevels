@@ -114,9 +114,26 @@ function dmgRadar(sp, catalog) {
       return [s("rect", { class: cls + " tb", x: lx - w / 2, y: ly - 9.2, width: w, height: 18.4, rx: 3.5 }),
         s("text", { x: lx, y: ly + 4.2, fill: "#fff", "font-size": 11.5, "font-weight": 700, "text-anchor": "middle", style: "text-shadow:0 1px 0 #0008" }, lab)];
     });
-    const dots = f.map((v, k) => (v === 1 ? null : s("circle", { class: "fade " + tierClass(DAMAGE_TIERS[v]), cx: pts[k][0], cy: pts[k][1], r: 3.5, fill: "currentColor" })));
+    // a dot under the pointer: bigger, with its factor beside it, written as in the moves table
+    const tipText = s("text", { y: 4.3, "font-size": 12, "font-weight": 700, "text-anchor": "middle" });
+    const tip = s("g", { class: "mu-tip" }, s("rect", { x: -17, y: -10, width: 34, height: 20, rx: 4 }), tipText);
+    const dots = f.map((v, k) => {
+      if (v === 1) return null;
+      const [x, y] = pts[k], a = k * 2 * Math.PI / n, cls = tierClass(DAMAGE_TIERS[v]);
+      const g = s("g", { class: "mu-pt " + cls }, s("circle", { class: "hit", cx: x, cy: y, r: 11 }),
+        s("circle", { class: "fade dot", cx: x, cy: y, r: 3.5, fill: "currentColor" }));
+      g.addEventListener("pointerenter", () => {
+        // (away from the types' names: toward the center from an outer dot, outward from an inner one)
+        const [tx, ty] = v === 0 ? [cx, cy - 20] : pt(cx, cy, r(v) + (v > 1 ? -1 : 1) * (20 + 9 * Math.abs(Math.sin(a))), a);
+        tipText.textContent = factorText(v);
+        tip.setAttribute("transform", `translate(${tx} ${ty})`); tip.setAttribute("class", "mu-tip on " + cls);
+        g.classList.add("hot");
+      });
+      g.addEventListener("pointerleave", () => { tip.setAttribute("class", "mu-tip"); g.classList.remove("hot"); });
+      return g;
+    });
     return svgOf(W, H, rings, s("polygon", { class: "grow", style: `transform-origin:${cx}px ${cy}px`, points: pts.map((p) => p.join(",")).join(" "),
-      fill: "#6aa9ff", "fill-opacity": 0.18, stroke: "#6aa9ff", "stroke-width": 1.5 }), dots, labels);
+      fill: "#6aa9ff", "fill-opacity": 0.18, stroke: "#6aa9ff", "stroke-width": 1.5 }), labels, dots, tip);
   };
 }
 // the charts of the element being drawn: element → { draw: (W, H) => svg, kind, cap }

@@ -17,6 +17,7 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
     Pokémon on it with its moves, stat stages and charts.
   - PC: the list with search, Sort and Filter beside the Pokémon's page.
   - ↑ and ↓ move through the lists.
+  - Damage taken chart: point at a dot to read its multiplier.
 - **Desktop packages**: AppImage and tar.gz for Linux, zip for Windows (not tested).
 
 Phones, and windows narrower than 900 px, keep the layout they had.

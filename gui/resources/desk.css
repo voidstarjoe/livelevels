@@ -709,3 +709,11 @@ html.desk #ddetail .sverdict { display: none; }
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .pcharts .pverdict { display: none; }
   html.desk #ddetail .dwrap.field:not(.dbl) .pcharts:has(.pverdict) { row-gap: 0; }
 }
+/* the damage radar's dots under the pointer */
+html.desk .mu-pt .hit { fill: transparent; }
+html.desk .mu-pt .dot { transition: r 0.12s; }
+html.desk .mu-pt.hot .dot { r: 6px; stroke: #fff; stroke-width: 1.5; }
+html.desk .mu-tip { display: none; pointer-events: none; }
+html.desk .mu-tip.on { display: block; }
+html.desk .mu-tip rect { fill: var(--panel); stroke: currentColor; }
+html.desk .mu-tip text { fill: currentColor; }

@@ -245,6 +245,8 @@ const matchupWrap = (sp, catalog, t, compact) => {
 // x0, then rings x1/4, x1/2, x1 (solid), x2, x4; a vertex not x1 gets a dot colored like the
 // moves' x column (green: good for you). Labels: the type's first three letters in its color.
 const MATCHUP_STEPS = [0, 0.25, 0.5, 1, 2, 4];
+// the dots' color: less damage taken = green, more = red, through yellow at ×1 (no dot there)
+export const DAMAGE_TIERS = { 0: "A+", 0.25: "B+", 0.5: "C+", 2: "D-", 4: "E-" };
 export function typeRadar(sp, catalog, { compact = false } = {}) {
   if (!sp || !catalog.typeChart) return null;
   // (its own box, tight around the labels: the caption under it sits at a fixed distance)
@@ -266,7 +268,7 @@ export function typeRadar(sp, catalog, { compact = false } = {}) {
     factors.map((f, i) => {
       if (f === 1) return null;
       const [x, y] = at(i, radius(f));
-      return svg("circle", { class: "mu-dot " + tierClass(FACTOR_TIERS[f]), cx: x, cy: y, r: compact ? 3.5 : 3 });
+      return svg("circle", { class: "mu-dot " + tierClass(DAMAGE_TIERS[f]), cx: x, cy: y, r: compact ? 3.5 : 3 });
     }),
     types.map((x, i) => {
       const [lx, ly] = at(i, LABEL);

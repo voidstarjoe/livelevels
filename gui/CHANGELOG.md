@@ -21,6 +21,10 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 
 Phones, and windows narrower than 900 px, keep the layout they had.
 
+### Changed
+- Damage taken chart: the dots go from green (less damage) through yellow to red (more damage).
+  They were the other way round.
+
 ### Fixed
 - Battle screen in a wide but low window: your Pokémon's stat stages no longer cover its HP and
   EXP bars.

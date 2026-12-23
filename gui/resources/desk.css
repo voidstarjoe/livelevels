@@ -53,7 +53,9 @@ html.desk #daycare-empty:not([hidden]) { flex: 1; }
 html.desk:has(#daycare-empty:not([hidden])) #screen-daycare { grid-column: 1 / -1; width: auto; background: none; border: 0; }
 html.desk .box-row { background: none; border: 1px solid transparent; border-radius: 0.5rem; }
 html.desk .box-row:hover { background: #22262e; }
-html.desk .box-row.on { background: var(--panel); border-color: var(--accent); }
+/* (what is picked, in every list: as the sidebar's current item) */
+html.desk .box-row.on { background: #263248; }
+html.desk .box-row.on .name strong { color: var(--accent); }
 @container main (max-width: 80rem) {
   html.desk :is(#screen-box, #screen-daycare):not([hidden]) { width: 21rem; }
   html.desk .box-row .types { display: none; }
@@ -105,13 +107,15 @@ html.desk #ddetail .growth .muted { display: block; }
 html.desk .games { gap: 0; }
 html.desk .game-row { background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
 html.desk .game-row:hover { background: #1c1f26; }
-html.desk .game-row.current { box-shadow: inset 3px 0 var(--accent); background: #1c1f26; }
+html.desk .game-row.current { background: #263248; border-radius: 0.5rem; }
+html.desk .game-row.current .game-name { color: var(--accent); }
 html.desk .game-row.confirm { border-color: var(--border); box-shadow: inset 3px 0 var(--bad); }
 /* the party list and the detail (Party, PC, Day Care, the field) */
 html.desk #dlist {width: 16.5rem; overflow-y: auto; border-right: 1px solid var(--border); padding: 0.6rem 0.5rem; display: flex; flex-direction: column; gap: 0.3rem; background: var(--panel2);}
 html.desk :is(#dlist, #ddetail) .drow {display: grid; grid-template-columns: 2.8rem 1fr auto; grid-template-areas: "ic name lv" "ic bars bars"; gap: 0.15rem 0.6rem; align-items: center; padding: 0.5rem 0.6rem; border-radius: 0.5rem; border: 1px solid transparent; text-align: left;}
 html.desk :is(#dlist, #ddetail) .drow:hover {background: #22262e;}
-html.desk :is(#dlist, #ddetail) .drow.on {background: var(--panel); border-color: var(--accent);}
+html.desk :is(#dlist, #ddetail) .drow.on {background: #263248;}
+html.desk :is(#dlist, #ddetail) .drow.on .dname {color: var(--accent);}
 html.desk :is(#dlist, #ddetail) .drow .ic {grid-area: ic; position: relative;}
 html.desk :is(#dlist, #ddetail) .drow .dname {grid-area: name; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 html.desk :is(#dlist, #ddetail) .drow .lv {grid-area: lv; font-size: 0.85rem;}
@@ -267,7 +271,8 @@ html.desk :is(#dlist, #ddetail) .dvs b {grid-column: 2; grid-row: 1; color: #e56
 html.desk :is(#dlist, #ddetail) .dvs::after {grid-column: 3; grid-row: 1;}
 html.desk :is(#dlist, #ddetail) .dvs small {grid-column: 1 / -1; text-align: center; color: var(--muted); font-size: 0.72rem;}
 html.desk :is(#dlist, #ddetail) .dvs:hover {background: #22262e;}
-html.desk :is(#dlist, #ddetail) .dvs.on {background: var(--panel); border-color: var(--accent);}
+html.desk :is(#dlist, #ddetail) .dvs.on {background: #263248;}
+html.desk :is(#dlist, #ddetail) .dvs.on small {color: var(--accent);}
 @container main (max-width: 66rem) {
 html.desk :is(#dlist, #ddetail) .drow.foe {grid-template-areas: "ic" "lv" "bars" "yield";}
 html.desk :is(#dlist, #ddetail) .dvs {grid-template-columns: 1fr;}
@@ -675,4 +680,32 @@ html.desk #ddetail .dwrap.field { min-height: 46em; }
   html.desk #ddetail .dwrap.field .pane .stg-bar { display: none; }
   html.desk #ddetail .dwrap.field .pane .stg-track::after { display: none; }
   html.desk #ddetail .dwrap.field .pane .stg-num { position: static; transform: none; display: block; }
+}
+
+/* the field's verdict: on one line; a narrow pane with the room for it: as in the Party view */
+html.desk #ddetail .pane .pverdict .v-role { display: none; }
+@container pane (min-width: 560px) and (max-width: 896px) and (min-height: 440px) {
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pverdict { display: grid; grid-template-columns: auto; justify-items: end; gap: 0.1em; font-size: 1em; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pverdict .v-grade { font-size: 3em; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pverdict .v-why { grid-column: auto; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pverdict .v-role { display: block; }
+}
+/* narrow pane: a higher stage chart, in the middle of the room under the moves;
+   your EV histogram in line with both (drawn by histRoom) */
+@container pane (max-width: 896px) and (min-height: 350.02px) {
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pane-in {
+    grid-template-rows: auto auto minmax(0.7em, 0.07fr) auto minmax(0.7em, 0.195fr) minmax(5.2em, 0.54fr) minmax(0.7em, 0.195fr) auto; }
+}
+html.desk #ddetail .pane .draw.lined { align-content: start; }
+/* the list's VS glows as the phone's battle button; picked, it looks as the sidebar's current item */
+html.desk #dlist .dvs b { color: #ff5a48; animation: lit-glow 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { html.desk #dlist .dvs b { animation: none; filter: drop-shadow(0 0 4px rgb(255 90 72 / 0.7)); } }
+/* a wide pane: the verdict as in the Party view, at the right of the name, the HP bar stopping before it */
+html.desk #ddetail .sverdict { display: none; }
+@container pane (min-width: 1240px) {
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane .sverdict { grid-area: who; justify-self: end; align-self: center; width: 17em;
+    display: grid; justify-items: end; text-align: right; gap: 0.1em; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane-in:has(> .sverdict) > .who { margin-right: 18.5em; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pcharts .pverdict { display: none; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .pcharts:has(.pverdict) { row-gap: 0; }
 }

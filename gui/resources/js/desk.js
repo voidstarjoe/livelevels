@@ -3,7 +3,7 @@
 // lists, see main.js) and the detail of the Pokemon picked in it. The detail shows every
 // chart at once (no taps to cycle), sized to the room; picking VS shows the field: one pane
 // per Pokemon on the field with what changes turn by turn. Its CSS is desk.css.
-import { el, monIcon, hpBlock, expBlock, hatchBlock, statusBadge, tierClass, originList, growthRow } from "./view.js";
+import { el, monIcon, hpBlock, expBlock, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow } from "./view.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, applyStage,
   hpBar, hitChance, isShiny, genderOf, isSpecialType, typeFactor, ppState, expProgress } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
@@ -114,7 +114,7 @@ function dmgRadar(sp, catalog) {
       return [s("rect", { class: cls + " tb", x: lx - w / 2, y: ly - 9.2, width: w, height: 18.4, rx: 3.5 }),
         s("text", { x: lx, y: ly + 4.2, fill: "#fff", "font-size": 11.5, "font-weight": 700, "text-anchor": "middle", style: "text-shadow:0 1px 0 #0008" }, lab)];
     });
-    const dots = f.map((v, k) => (v === 1 ? null : s("circle", { class: "fade", cx: pts[k][0], cy: pts[k][1], r: 3.5, fill: v > 1 ? "#e5604d" : "#4cc38a" })));
+    const dots = f.map((v, k) => (v === 1 ? null : s("circle", { class: "fade " + tierClass(DAMAGE_TIERS[v]), cx: pts[k][0], cy: pts[k][1], r: 3.5, fill: "currentColor" })));
     return svgOf(W, H, rings, s("polygon", { class: "grow", style: `transform-origin:${cx}px ${cy}px`, points: pts.map((p) => p.join(",")).join(" "),
       fill: "#6aa9ff", "fill-opacity": 0.18, stroke: "#6aa9ff", "stroke-width": 1.5 }), dots, labels);
   };
@@ -194,6 +194,19 @@ function padTitles(wrap, gap = TITLE_GAP) {
 }
 // the field's panes: each chart into its room, cut to its drawing; one height per pane (captions in line)
 let PLAIN = false;
+// a narrow field pane's EV histogram, in line with what is beside it: its base on the stages' zero
+// line, the highest column's number at the top of the moves table; null = no room for it
+const HIST_TOP = 5.5, HIST_BASE = 40; // (evHist: the top of the highest number, the base from the bottom)
+function histRoom(pane, d) {
+  const track = pane.querySelector(".stg-track"), head = pane.querySelector(".dmoves th:nth-child(2)");
+  if (!PLAIN || !d.classList.contains("cyc") || !track || !head) return null;
+  if (getComputedStyle(track, "::after").display === "none") return null; // (low pane: stages as numbers)
+  const tr = track.getBoundingClientRect(), hr = head.getBoundingClientRect(), hs = getComputedStyle(head);
+  const zero = tr.top + tr.height / 2;
+  const mid = (hr.top + parseFloat(hs.paddingTop) + hr.bottom - parseFloat(hs.paddingBottom)) / 2;
+  const top = mid - parseFloat(hs.fontSize) * 0.365; // (half a capital letter)
+  return zero - top < 90 ? null : { y: top - HIST_TOP - d.getBoundingClientRect().top, H: Math.round(zero - top + HIST_TOP + HIST_BASE) };
+}
 function drawPanes(animate, only = null) {
   for (const p of only ? [only] : $("dwrap").querySelectorAll(".pane")) {
     const out = [];
@@ -204,6 +217,16 @@ function drawPanes(animate, only = null) {
       const c = charts.get(d);
       if (!c) continue;
       const W = Math.floor(r.width), H = Math.floor(r.height) - 30;
+      const room = c.kind === "ev" ? histRoom(p, d) : null;
+      d.classList.toggle("lined", !!room);
+      if (room) {
+        const svgEl = c.draw(W, room.H);
+        svgEl.style.marginTop = `${room.y}px`;
+        if (animate) svgEl.classList.add("anim");
+        svgEl.setAttribute("height", room.H - 18); svgEl.setAttribute("viewBox", `0 0 ${W} ${room.H - 18}`); // (the caption close, as under the radars)
+        d.append(svgEl, el("div", { class: "pcap" }, c.cap));
+        continue;
+      }
       const svgEl = c.draw(W, c.kind === "ev" ? Math.min(H, Math.round(W * 0.8)) : H);
       d.append(svgEl);
       out.push({ d, svgEl, bb: svgEl.getBBox(), c });
@@ -373,7 +396,7 @@ const verdictBlock = (result, ctx, cls = "verdict") => {
     el("span", { class: "v-label" }, t("desk.verdict")),
     el("span", { class: "v-grade " + tierClass(v.tier) }, v.tier),
     el("span", { class: "v-why" }, t("desk.ivs"), " ", el("span", { class: tierClass(v.ivTier) }, v.ivTier), ", ", t("desk.nature"), " ", verdictWord(t, v.natureVerdict)),
-    cls === "verdict" ? el("span", { class: "v-role muted" }, t("desk.as", { as, role: t("role." + result.role) })) : null);
+    el("span", { class: "v-role muted" }, t("desk.as", { as, role: t("role." + result.role) })));
 };
 const ability = (mon, ctx, full = true) => {
   const a = abilityOf(ctx.snap.catalog, mon);
@@ -486,6 +509,7 @@ function fieldView(env) {
     const p = el("div", { class: "pane" + (ca ? "" : " no-ca") + (typeOf(m, snap) ? ` type-${typeSlug(typeOf(m, snap))}` : ""), "data-key": key },
       el("div", { class: "pane-in" },
         whoBlock(m, ctx),
+        result && !dbl ? verdictBlock(result, ctx, "sverdict") : null, // (wide pane: beside the name, instead of over the charts)
         stagesBlock(a, ctx),
         el("div", { class: "pcharts" },
           result ? verdictBlock(result, ctx, "pverdict") : null,
@@ -533,7 +557,9 @@ function renderList(env) {
   if (!env.inBattle) { list.replaceChildren(...env.party.map((m) => row(m, true))); return; }
   const vsTitle = env.vsTitle;
   list.replaceChildren(el("div", { class: "team" }, env.party.map((m) => row(m, true))),
-    el("button", { type: "button", class: "dvs" + (state.sel === "vs" ? " on" : ""), "data-key": "vs" }, el("b", {}, "VS"), el("small", {}, vsTitle)),
+    // (redrawn at every snapshot: the delay keeps the 2 s glow going from where it was)
+    el("button", { type: "button", class: "dvs" + (state.sel === "vs" ? " on" : ""), "data-key": "vs" },
+      el("b", { style: `animation-delay:-${Math.round(performance.now() % 2000)}ms` }, "VS"), el("small", {}, vsTitle)),
     el("div", { class: "team foe-team" }, env.foes.map((m) => row(m, false))));
 }
 

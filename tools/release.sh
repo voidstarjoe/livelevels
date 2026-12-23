@@ -21,6 +21,13 @@ if ! git diff --quiet HEAD -- gui backends mobile tools; then
   git diff --stat HEAD -- gui backends mobile tools
   exit 1
 fi
+# (the APK takes the whole folder, drafts out of git too)
+EXTRA=$(git ls-files --others --exclude-standard gui/resources)
+if [ -n "$EXTRA" ]; then
+  echo "Files out of git in gui/resources would go into the APK: move them away first."
+  echo "$EXTRA"
+  exit 1
+fi
 mkdir -p dist
 
 if [ "$WHAT" = all ] || [ "$WHAT" = app ]; then

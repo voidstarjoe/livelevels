@@ -403,7 +403,7 @@ function movesTable(mon, ctx, compact = false) {
 }
 // The Details: OT, where it was met, its ball and game, its friendship (own Pokemon: the
 // player's or received; an opponent's say nothing, the game makes them up: Growth only)
-function originList(mon, ctx) {
+export function originList(mon, ctx) {
   const { snap, t } = ctx;
   const o = mon.origin;
   if (!o || !ctx.own) return el("dl", { class: "facts origin" }, growthRow(mon, ctx));
@@ -447,7 +447,7 @@ function friendshipRow(mon, { snap, t }) {
 }
 // the species' growth rate; under it its total EXP at Lv.100 (a kept catalog may not
 // have it) and what the rate means
-function growthRow(mon, { snap, t }) {
+export function growthRow(mon, { snap, t }) {
   const g = snap.catalog.species[String(mon.speciesId)]?.growthRate;
   if (GROWTH[g] == null) return null;
   const max = snap.catalog.expMax?.[g];

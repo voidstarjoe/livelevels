@@ -20,6 +20,7 @@ import { openStore } from "./lib/store.js";
 import { createData, gameKey } from "./lib/data.js";
 import { barAnimation } from "./lib/bars.js";
 import { waitingEgg } from "./lib/eggs.js";
+import { deskParty, deskEntry, deskStep, deskSetup } from "./desk.js";
 
 const $ = (id) => document.getElementById(id);
 let i18n, settings, connection, lastSnap = null, connState = "connecting";
@@ -109,6 +110,69 @@ let wasInBattle = false;
 // the Android app (Capacitor): the PC's address comes from the settings
 // (typed, or the pairing QR code), see the connect panel below
 const appMode = inApp();
+// Desktop layout (desk.js, desk.css): a window at least 900 px wide, never the phone app. Below that
+// the phone's layout, unchanged. html.desk switches the CSS; the mobile screens still render (hidden).
+const deskMQ = appMode ? null : globalThis.matchMedia?.("(min-width: 900px)") ?? null;
+const isDesk = () => !!deskMQ?.matches;
+const applyDesk = () => document.documentElement.classList?.toggle("desk", isDesk());
+let deskEnvNow = null, deskTitle = null;
+// the PC's and the Day Care's pick on the desktop: its Pokemon (pid; "w" = the egg waiting)
+const deskSel = { box: null, daycare: null };
+const entryKey = (e) => `${e.mon.pid}${e.mon.waiting ? "w" : ""}`;
+// after every render: the desktop's list and detail for the screen shown (nothing to show: hidden)
+function updateDesk() {
+  if (!isDesk()) return;
+  const env = deskEnvNow, ok = !!env && $("status").hidden;
+  const partyView = ok && (screen === "party" || screen === "battle");
+  $("dlist").hidden = !partyView;
+  if (partyView) { deskParty(env); return; }
+  if (!ok || (screen !== "box" && screen !== "daycare")) { $("ddetail").hidden = true; return; }
+  const kind = screen;
+  const list = kind === "box" ? boxView.list : daycareView.list;
+  const i = Math.max(0, list.findIndex((e) => entryKey(e) === deskSel[kind]));
+  const e = list[i] ?? null;
+  deskSel[kind] = e ? entryKey(e) : null;
+  [...$(kind === "box" ? "box" : "daycare").querySelectorAll(".box-row")].forEach((r, k) => r.classList.toggle("on", !!e && k === i));
+  const snap = kind === "box" ? boxView.snap : env.snap;
+  if (!e || !snap) { deskEntry(null, null, kind); return; }
+  const game = snap.game?.romId;
+  const dc = kind !== "daycare" ? null : { steps: e.mon.steps ?? 0,
+    cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
+  deskEntry({ ctx: { snap, t: i18n.t, own: true, box: true, icons: (id, c) => (game ? icons.get(game, id, c) : null),
+    mark: (m) => heldMark(game, m), daycare: dc, baseStats: settings.baseStats, barKey: kind === "daycare" && e.mon.pid != null ? `d${e.mon.pid}` : null } }, e, kind);
+}
+// the PC / Day Care pick moved by ↑ ↓ (the row brought into view)
+function deskMoveEntry(d) {
+  const kind = screen, list = kind === "box" ? boxView.list : daycareView.list;
+  if (!list.length) return;
+  const i = Math.max(0, list.findIndex((e) => entryKey(e) === deskSel[kind]));
+  deskSel[kind] = entryKey(list[Math.max(0, Math.min(list.length - 1, i + d))]);
+  updateDesk();
+  $(kind === "box" ? "box" : "daycare").querySelector?.(".box-row.on")?.scrollIntoView?.({ block: "nearest" });
+}
+// the sidebar: collapsed (icons), expanded (icons + names), hidden (☰ brings it back); remembered
+async function setRail(v) {
+  settings = { ...settings, rail: v };
+  document.documentElement?.setAttribute?.("data-rail", v);
+  await saveSettings(settings);
+}
+function setupRail() {
+  document.documentElement?.setAttribute?.("data-rail", settings.rail ?? "collapsed");
+  $("rail-menu").addEventListener("click", () => setRail((settings.rail ?? "collapsed") === "collapsed" ? "expanded" : "collapsed"));
+  for (const b of $("rail").querySelectorAll?.("button") ?? []) b.addEventListener("click", () => {
+    const r = b.dataset.rail;
+    if (r === "hide") { setRail("hidden"); return; }
+    if (r === "games") gameToDelete = null;
+    // (in a battle the party view is the list with VS: the same for Party and Battle)
+    showScreen(r === "party" && wasInBattle && screen === "battle" ? "battle" : r);
+    render();
+    if (globalThis.innerWidth <= 1100 && settings.rail === "expanded") setRail("collapsed"); // (it was over the page)
+  });
+  // a narrow window: the expanded sidebar lies over the page; a click elsewhere folds it
+  document.addEventListener?.("pointerdown", (e) => {
+    if (isDesk() && globalThis.innerWidth <= 1100 && settings.rail === "expanded" && !e.target?.closest?.("#rail, #rail-menu")) setRail("collapsed");
+  });
+}
 const plugin = (name) => globalThis.Capacitor?.Plugins?.[name];
 // the backend: the PC set in Settings, else (browser / desktop) the page's own host
 const defaultHost = () => (appMode ? "" : new URL(backendBase(settings.port, globalThis.location, inNeutralino(), "")).hostname);
@@ -216,6 +280,8 @@ function showScreen(name) {
   for (const b of $("page-dots").children) b.setAttribute?.("aria-current", String(b.dataset?.page === name));
   const navOf = (n) => (n === "party" || n === "battle" ? "main" : n === "daycare" ? "box" : n);
   for (const b of $("nav").children) b.setAttribute?.("aria-current", b.dataset?.screen === navOf(name) ? "page" : "false");
+  const railOf = (n) => (n === "battle" ? "party" : n);
+  for (const b of $("rail")?.querySelectorAll?.("[data-rail]") ?? []) b.setAttribute("aria-current", b.dataset.rail === railOf(name) ? "page" : "false");
   updateMainButton();
   updateEggDot();
   // a message in place of the screen (nothing to show, an empty party…): it depends on the screen
@@ -233,6 +299,12 @@ function updateEggDot() {
     else if (screen === "daycare") { if (seen !== pid) data.markEggSeen(key, pid).catch(() => {}); }
     else show = seen !== pid;
   }
+  // (the desktop: on the sidebar's Day Care button)
+  const r = [...($("rail")?.querySelectorAll?.("[data-rail]") ?? [])].find((x) => x.dataset?.rail === "daycare");
+  if (r) {
+    r.classList.toggle("notify", show);
+    if (i18n) r.title = i18n.t("view.daycare") + (show ? ` (${i18n.t("nav.eggReady")})` : "");
+  }
   const b = [...$("nav").children].find((x) => x.dataset?.screen === "box");
   if (!b) return;
   b.classList.toggle("notify", show);
@@ -241,6 +313,7 @@ function updateEggDot() {
 // the top bar's title: the screen shown; on the Party screen in battle, whose
 // row you look at (the opponent's: a trainer's or a wild Pokemon)
 function titleKey() {
+  if (isDesk() && (screen === "party" || screen === "battle")) return deskTitle ?? "view.party";
   if (screen !== "party" || !lastSnap?.battle || currentRow() !== "foe") return "view." + screen;
   return lastSnap.battle.kind === "trainer" ? "view.opponent" : "view.wild";
 }
@@ -998,14 +1071,19 @@ function updateModal() {
 function pushBackEntry(state) {
   if (!appMode) globalThis.history?.pushState?.(state, "");
 }
+let sheetAnchor = null; // desktop: the button the sheet opens under (a popover)
 function openSheet() {
   setSheetPull(0, 1);
   $("sheet").hidden = false;
+  const p = $("sheet-panel"), r = isDesk() ? sheetAnchor?.getBoundingClientRect?.() : null;
+  p.style.top = r ? `${r.bottom + 6}px` : "";
+  p.style.left = r ? `${Math.max(8, Math.min(r.left, globalThis.innerWidth - p.offsetWidth - 8))}px` : "";
   updateModal();
   pushBackEntry({ livelevelsSheet: true });
 }
 function closeSheet(animated = true) {
   const sh = $("sheet");
+  if (isDesk()) animated = false; // (a popover: gone at once)
   if (sh.hidden || sheetClosing) return;
   const done = () => { sheetClosing = false; sh.hidden = true; sh.classList?.remove("dragging"); setSheetPull(0, 1); updateModal(); };
   if (globalThis.history?.state?.livelevelsSheet) globalThis.history.back();
@@ -1115,6 +1193,12 @@ function setPull(dy, fade) {
   $("overlay").style.setProperty("--fade", String(fade));
 }
 function openBoxCard(i, kind = "box") {
+  if (isDesk()) { // the desktop: the row picks the detail beside the list
+    const e = (kind === "daycare" ? daycareView.list : boxView.list)[i];
+    if (e) deskSel[kind === "daycare" ? "daycare" : "box"] = entryKey(e);
+    updateDesk();
+    return;
+  }
   cardKind = kind;
   boxView.index = i;
   const ov = $("overlay");
@@ -1245,7 +1329,9 @@ function externalLink(a) {
 const mismatchKey = (snap) => (snap.v > CONTRACT_VERSION ? "incompatible.newer" : "incompatible.older");
 
 function render() {
+  deskEnvNow = null;
   renderPage();
+  updateDesk();
   updateEggDot();
   animateBars();
   resumeTurns();
@@ -1437,6 +1523,12 @@ function renderPage() {
 
     renderBox(snap);
     renderDaycare(snap);
+    // the desktop's party view (updateDesk draws it after this render)
+    const tr = snap.battle?.trainer;
+    deskEnvNow = { snap, t, settings, party, foes, active, activeOf, fieldOrder, inBattle, trainer, icons: iconFor,
+      mark: (m) => heldMark(game, m), ctxFor, spinner: () => spinner(t("loading")),
+      vsTitle: !inBattle ? "" : snap.battle.kind !== "trainer" ? t("view.wild") : tr ? [tr.className, tr.name].filter(Boolean).join(" ") : t("view.opponent"),
+      setTitle: (k) => { deskTitle = k ?? "view.battle"; showTitle(); } };
   }
 }
 
@@ -1819,8 +1911,8 @@ async function main() {
   };
   $("box-search").addEventListener("input", onSearch);
   $("box-search-clear").addEventListener("click", () => { $("box-search").value = ""; onSearch(); $("box-search").focus?.(); });
-  $("box-sort").addEventListener("click", openSortSheet);
-  $("box-filter").addEventListener("click", openFilterSheet);
+  $("box-sort").addEventListener("click", () => { sheetAnchor = $("box-sort"); openSortSheet(); });
+  $("box-filter").addEventListener("click", () => { sheetAnchor = $("box-filter"); openFilterSheet(); });
   $("box-clear").addEventListener("click", clearFilters);
   $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeSheet(); }); // the backdrop
   $("sheet-panel").addEventListener("pointerdown", onSheetDown);
@@ -1854,7 +1946,12 @@ async function main() {
   globalThis.addEventListener?.("keydown", (e) => {
     if (e.key === "Escape" && !$("scanner").hidden) { closeScanner(); return; }
     if (e.key === "Escape" && !$("sheet").hidden) { closeSheet(); return; }
-    if (e.key === "Escape" && screen === "daycare") { showPage("box"); return; }
+    if (isDesk() && (e.key === "ArrowDown" || e.key === "ArrowUp") && $("sheet").hidden && !e.target?.closest?.("input, select, textarea")) {
+      const d = e.key === "ArrowDown" ? 1 : -1;
+      if (screen === "party" || screen === "battle") { deskStep(d); updateDesk(); e.preventDefault(); return; }
+      if (screen === "box" || screen === "daycare") { deskMoveEntry(d); e.preventDefault(); return; }
+    }
+    if (e.key === "Escape" && screen === "daycare" && !isDesk()) { showPage("box"); return; }
     if ($("overlay").hidden) return;
     if (e.key === "Escape" && screen === "games" && viewKey) { showScreen("party"); render(); return; }
     if (e.key === "Escape") closeBoxCard();
@@ -1863,6 +1960,10 @@ async function main() {
       if (k >= 0 && k < cardList().length) { boxView.index = k; fillOverlay(false); showSlide($("overlay-track"), k, true); }
     }
   });
+  applyDesk();
+  setupRail();
+  deskSetup({ onPick: updateDesk });
+  deskMQ?.addEventListener?.("change", () => { applyDesk(); closeBoxCard(false); closeSheet(false); render(); });
   showScreen("party");
   $("settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();

@@ -238,5 +238,20 @@
   "an.hp.stab": ", uno dei suoi tipi",
   "an.hp.coverage": ", un tipo che non ha",
   "an.evs.rest": "{a} e {b} (il resto in {rest})",
-  "daycare.place.route117": "Route 117"
+  "daycare.place.route117": "Route 117",
+  "desk.potential": "Potenziale",
+  "desk.training": "Allenamento",
+  "desk.battle": "Lotta",
+  "desk.stats": "Stats",
+  "desk.verdict": "Giudizio",
+  "desk.ivs": "IVs",
+  "desk.nature": "nature",
+  "desk.as": "come {as}, {role}",
+  "desk.stages": "Stadi",
+  "desk.suggested": "EVs consigliati",
+  "desk.ivsUnknown": "IVs sconosciuti",
+  "desk.sidebar": "Barra laterale",
+  "desk.hideSidebar": "Nascondi la barra",
+  "desk.nextChart": "Clic: grafico successivo",
+  "desk.move": "Mossa"
 }

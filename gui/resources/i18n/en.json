@@ -264,5 +264,20 @@
   "an.hp.stab": ", one of its own types",
   "an.hp.coverage": ", a type it lacks",
   "an.evs.rest": "{a} & {b} (rest in {rest})",
-  "daycare.place.route117": "Route 117"
+  "daycare.place.route117": "Route 117",
+  "desk.potential": "Potential",
+  "desk.training": "Training",
+  "desk.battle": "Battle",
+  "desk.stats": "Stats",
+  "desk.verdict": "Verdict",
+  "desk.ivs": "IVs",
+  "desk.nature": "nature",
+  "desk.as": "as {as}, {role}",
+  "desk.stages": "Stages",
+  "desk.suggested": "Suggested EVs",
+  "desk.ivsUnknown": "IVs unknown",
+  "desk.sidebar": "Sidebar",
+  "desk.hideSidebar": "Hide sidebar",
+  "desk.nextChart": "Click: next chart",
+  "desk.move": "Move"
 }

@@ -5,9 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>livelevels</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/desk.css">
 </head>
 <body>
   <header id="topbar">
+    <!-- desktop: the sidebar collapsed (icons) / expanded (icons + names); from hidden: back -->
+    <button type="button" id="rail-menu" data-i18n-label="desk.sidebar" aria-label="Sidebar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
     <!-- the short logo "ll" (the app font's bold "l" twice, as paths: its ink centered on the
          title's capitals, see .brand in styles.css), then the page's title -->
     <div class="brand">
@@ -29,7 +34,23 @@
     </div>
   </header>
 
+  <!-- desktop: the sidebar (in place of the bottom nav): Party, PC, Day Care, Games; Settings and
+       "Hide sidebar" at the bottom -->
+  <nav id="rail">
+    <button type="button" data-rail="party" data-i18n-title="nav.party"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 18 0h-5.2a3.8 3.8 0 0 0-7.6 0z" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="label" data-i18n="nav.party">Party</span></button>
+    <button type="button" data-rail="box" data-i18n-title="view.box"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 20h6M12 16v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="label" data-i18n="view.box">PC</span></button>
+    <button type="button" data-rail="daycare" data-i18n-title="view.daycare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M6 9.5V20h12V9.5M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="label" data-i18n="view.daycare">Day Care</span></button>
+    <button type="button" data-rail="games" data-i18n-title="view.games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label" data-i18n="view.games">Games</span></button>
+    <div class="sep"></div>
+    <button type="button" data-rail="settings" data-i18n-title="view.settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M19.42 10.37 L22.12 10.72 L22.12 13.28 L19.42 13.63 L18.40 16.10 L20.06 18.25 L18.25 20.06 L16.10 18.40 L13.63 19.42 L13.28 22.12 L10.72 22.12 L10.37 19.42 L7.90 18.40 L5.75 20.06 L3.94 18.25 L5.60 16.10 L4.58 13.63 L1.88 13.28 L1.88 10.72 L4.58 10.37 L5.60 7.90 L3.94 5.75 L5.75 3.94 L7.90 5.60 L10.37 4.58 L10.72 1.88 L13.28 1.88 L13.63 4.58 L16.10 5.60 L18.25 3.94 L20.06 5.75 L18.40 7.90Z M12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/></svg><span class="label" data-i18n="view.settings">Settings</span></button>
+    <button type="button" class="rail-hide" data-rail="hide" data-i18n-title="desk.hideSidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6M19 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label" data-i18n="desk.hideSidebar">Hide sidebar</span></button>
+  </nav>
+
   <main>
+    <!-- desktop: the party list (in a battle: your team, VS, the opponent's) and the detail of the
+         Pokemon picked (the PC's and the Day Care's lists are their screens, beside it) -->
+    <div id="dlist" role="listbox" hidden></div>
+    <div id="ddetail" hidden><div id="dwrap" class="dwrap"></div></div>
     <!-- the backend answers but has nothing to show (no game, unsupported, error,
          the Quest Log recap): in place of Party / Battle / PC, centered -->
     <section id="status" class="connect" hidden>

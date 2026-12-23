@@ -7,6 +7,19 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 
 ## Unreleased
 
+### New
+- **Desktop layout**, in windows at least 900 px wide (browser and desktop app): a sidebar
+  (Party, PC, Day Care, Games, Settings; icons only, with names, or hidden), the list of
+  Pokémon and, beside it, the full page of the one you pick.
+  - A Pokémon's page shows everything at once, nothing to tap or turn: IVs, EVs and damage
+    taken charts, analysis, stats, moves, details. In narrower windows its sections stack.
+  - In battle the list holds your team, VS and the opponent's team. VS shows the field: every
+    Pokémon on it with its moves, stat stages and charts.
+  - PC: the list with search, Sort and Filter beside the Pokémon's page.
+  - ↑ and ↓ move through the lists.
+
+Phones, and windows narrower than 900 px, keep the layout they had.
+
 ## 0.2.0 (2026-12-19)
 
 ### New

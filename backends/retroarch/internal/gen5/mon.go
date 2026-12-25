@@ -84,6 +84,10 @@ func (m Mon) Form() int           { return m.u8(0x40) >> 3 }
 func (m Mon) inParty() bool       { return len(m) >= PartyMonSize }
 func (m Mon) hiddenAbility() bool { return m.u8(0x42)&1 != 0 }
 
+func (m Mon) EVs() contract.Stats {
+	return contract.Stats{HP: m.u8(0x18), Atk: m.u8(0x19), Def: m.u8(0x1A), Spe: m.u8(0x1B), SpA: m.u8(0x1C), SpD: m.u8(0x1D)}
+}
+
 func (m Mon) IVs() contract.Stats {
 	w := m.u32(0x38)
 	iv := func(i int) int { return int(w >> (5 * i) & 31) }
@@ -135,7 +139,7 @@ func (m Mon) DTO(slot int, d *Data) contract.Mon {
 		SpeciesID: species, Form: m.Form(), Icon: icon, Level: level, Exp: exp,
 		NatureID: m.u8(0x41), AbilityID: m.u8(0x15), AbilitySlot: int(m.PID() >> 16 & 1),
 		IVs:        m.IVs(),
-		EVs:        contract.Stats{HP: m.u8(0x18), Atk: m.u8(0x19), Def: m.u8(0x1A), Spe: m.u8(0x1B), SpA: m.u8(0x1C), SpD: m.u8(0x1D)},
+		EVs:        m.EVs(),
 		Pokerus:    contract.Pokerus{Strain: m.u8(0x82) >> 4, DaysLeft: m.u8(0x82) & 15},
 		IsEgg:      m.u32(0x38)>>30&1 != 0,
 		Friendship: m.u8(0x14), HeldItemID: m.u16(0x0A), Moves: []contract.Move{},
@@ -144,6 +148,10 @@ func (m Mon) DTO(slot int, d *Data) contract.Mon {
 	}
 	if m.hiddenAbility() {
 		out.AbilitySlot = 2
+	} else if sp, ok := d.species[species]; ok && len(sp.Abilities) > 1 { // (trainers' Pokemon: not by the PID)
+		if other := 1 - out.AbilitySlot; sp.Abilities[out.AbilitySlot] != out.AbilityID && sp.Abilities[other] == out.AbilityID {
+			out.AbilitySlot = other
+		}
 	}
 	if m.u16(0x7E) != 0 { // it was received as an egg
 		out.Origin.MetLevel = 0

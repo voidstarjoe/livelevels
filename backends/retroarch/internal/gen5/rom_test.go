@@ -1,6 +1,7 @@
 package gen5
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -223,5 +224,82 @@ func TestDumps(t *testing.T) {
 			b, _ := json.MarshalIndent(live.Battle, "", " ")
 			t.Logf("%s", b)
 		}
+	}
+}
+
+// In a battle the game reorders the parties it copied (the Pokemon and the pointers to them), and
+// decrypts them in place: every Pokemon keeps its slot, its HP and its data. (trainer2.bin: three
+// Pokemon against a trainer's two.)
+func TestReorderedBattle(t *testing.T) {
+	d := romData(t)
+	b, err := os.ReadFile(filepath.Join(os.Getenv("LIVELEVELS_RAM"), "trainer2.bin"))
+	if err != nil {
+		t.Skip("no trainer2.bin in LIVELEVELS_RAM")
+	}
+	pr := ProfileFor("IRAO")
+	at := func(a uint32) []byte { return b[a-0x02000000:] }
+	l := NewLive(pr, d)
+	before, err := l.Update(dump(b))
+	if err != nil || before.Battle == nil || before.Battle.Trainer == nil || before.Battle.Trainer.Name != "Cheren" {
+		t.Fatalf("%+v %v", before, err)
+	}
+	for side, last := range []int{2, 1} { // the first and the last swap places
+		list := le.Uint32(at(pr.BattleParties + uint32(4*side))[:4]) + 8
+		x, y := at(list)[:PartyMonSize], at(list + uint32(last*PartyMonSize))[:PartyMonSize]
+		tmp := bytes.Clone(x)
+		copy(x, y)
+		copy(y, tmp)
+		table := at(pr.Battle + uint32(side*0x1C))
+		p, q := at(le.Uint32(table)), at(le.Uint32(table[4*last:]))
+		v, w := le.Uint32(p), le.Uint32(q)
+		le.PutUint32(p, w)
+		le.PutUint32(q, v)
+	}
+	same := func(what string) {
+		t.Helper()
+		after, err := l.Update(dump(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		x, _ := json.Marshal(before)
+		y, _ := json.Marshal(after)
+		if !bytes.Equal(x, y) {
+			t.Errorf("%s:\n%s\n%s", what, x, y)
+		}
+	}
+	same("reordered")
+	at(le.Uint32(at(pr.BattleParties + 4)[:4]) + 8)[0x20] ^= 1
+	same("an opponent's Pokemon caught halfway")
+
+	// EVs gained during the battle: they are in its copy of the party only
+	raw := at(le.Uint32(at(pr.BattleParties)[:4]) + 8)[:PartyMonSize] // (the third, reordered)
+	mon, ok := Decode(raw)
+	if !ok {
+		t.Fatal("copy of the party")
+	}
+	mon[0x1B] += 2 // Spe
+	copy(raw, encode(mon))
+	ev, err := l.Update(dump(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	was, now := before.Party[2].(contract.Mon), ev.Party[2].(contract.Mon)
+	was.EVs.Spe += 2
+	if now.EVs != was.EVs || ev.Party[0].(contract.Mon).EVs != before.Party[0].(contract.Mon).EVs {
+		t.Errorf("EVs: %+v, not %+v", now.EVs, was.EVs)
+	}
+
+	// a level up during the battle: Lillipup, the third
+	m := at(le.Uint32(at(pr.Battle)[8:]))
+	_, exp := d.Exp(506, int(le.Uint32(m[battleExp:])))
+	le.PutUint32(m[battleExp:], uint32(*exp.NextLevel))
+	m[battleLevel]++
+	le.PutUint16(m[battleStats:], 19)
+	up, err := l.Update(dump(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x := up.Party[2].(contract.Mon); x.Level != 10 || x.Exp.Total != *exp.NextLevel || *x.Exp.LevelStart != *exp.NextLevel || x.Stats.Atk != 19 {
+		t.Errorf("level up: %+v %+v", x, x.PartyData)
 	}
 }

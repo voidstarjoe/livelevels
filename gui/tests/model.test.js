@@ -123,3 +123,15 @@ test("games where each move has its own category (Gen 4+), and abilities told by
   assert.equal(abilityOf(catalog, { speciesId: 1, abilitySlot: 2, abilityId: 7 }).name, "C");
   assert.equal(abilityOf(catalog, { speciesId: 1, abilitySlot: 1 }).name, "B");
 });
+
+test("forms: the name shown and the icon", async () => {
+  const { formName, iconName } = await import("../resources/js/lib/model.js");
+  const catalog = { species: { 585: { forms: ["Spring Form", "Summer Form"] }, 657: { form: "Heat Rotom" }, 201: { forms: ["", ""] }, 1: {} } };
+  assert.equal(formName(catalog, { speciesId: 585, form: 1 }), "Summer Form");
+  assert.equal(formName(catalog, { speciesId: 585, form: 0 }), "Spring Form");
+  assert.equal(formName(catalog, { speciesId: 657, form: 1 }), "Heat Rotom", "a form with its own entry");
+  for (const m of [{ speciesId: 201, form: 1 }, { speciesId: 1, form: 0 }, { speciesId: 1 }, { speciesId: 99 }]) assert.equal(formName(catalog, m), null);
+  assert.equal(iconName({ speciesId: 585, icon: "585-1" }), "585-1");
+  assert.equal(iconName({ speciesId: 16 }), 16, "a backend without forms");
+  assert.equal(iconName({ speciesId: 585, icon: "585-1", isEgg: true }), "egg");
+});

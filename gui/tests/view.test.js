@@ -620,6 +620,12 @@ test("card back: moves (type, category by type, power, accuracy, PP colored like
   assert.deepEqual(hpRow.children.slice(0, 4).map((c) => c.textContent),
     [snap.catalog.types[hp.typeId], "HIDDEN POWER", isSpecialType(hp.typeId, snap.game.rules) ? "SpA" : "Atk", String(hp.power)]);
   // hatched: the place it hatched
+  // the day it was met, on its own line in the place's cell (only where the game stores it)
+  const dates = (o) => monCard({ ...mon, origin: { ...mon.origin, ...o } }, "#1", { snap, t, own: true, icons: () => null, onFlip() {} })
+    .findAll((e) => e.className.includes("met-date"));
+  assert.equal(dates({}).length, 0);
+  assert.equal(dates({ metDate: null }).length, 0);
+  assert.equal(dates({ metDate: "2026-12-04" })[0].textContent, "4 Dec 2026");
   const hatched = monCard({ ...mon, origin: { ...mon.origin, metLevel: 0 } }, "#1", { snap, t, own: true, icons: () => null, onFlip() {} });
   assert.ok(hatched.textContent.includes("ROUTE 1, hatched"));
   // the flip button: the shared state's toggle; a card drawn while flipped shows its back
@@ -760,4 +766,18 @@ test("Battle screen tile (doubles): its back = the moves behind the stage chart;
   assert.deepEqual([flips, opened], [1, 0]);
   assert.equal(battleTile(mon, { snap, t, own: true, battle: field, icons: () => null }).findAll((e) => e.className === "bt-turn").length, 0,
     "no turn handler: no back");
+});
+
+test("card header: the form's name after the species', its icon; nothing for a species with one form", () => {
+  const mon = snap.party[0], asked = [];
+  const card = (m, forms) => {
+    const id = String(m.speciesId), sp = { ...snap.catalog.species[id], ...(forms ? { forms } : {}) };
+    return monCard(m, "#1", { snap: { ...snap, catalog: { ...snap.catalog, species: { ...snap.catalog.species, [id]: sp } } }, t, own: true,
+      icons: (n) => { asked.push(n); return null; } });
+  };
+  const forms = (c) => c.findAll((e) => e.className === "form").map((e) => e.textContent);
+  assert.deepEqual(forms(card({ ...mon, form: 1, icon: "16-1" }, ["A Form", "B Form"])), ["B Form"]);
+  assert.ok(asked.includes("16-1"));
+  assert.deepEqual(forms(card(mon)), []);
+  assert.equal(card(mon).findAll((e) => e.className === "with-form").length, 0);
 });

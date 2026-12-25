@@ -193,7 +193,26 @@ func TestWhite(t *testing.T) {
 	b, _ = get(t, ts, "/catalog")
 	save("catalog.json", b)
 	b, _ = get(t, ts, "/box/0")
-	save("box0.json", b)
+	if os.Getenv("LIVELEVELS_OUT") != "" { // (the names tools/preview wants)
+		boxes, icons := []json.RawMessage{}, map[string]json.RawMessage{}
+		for i := 0; i < 24; i++ {
+			x, _ := get(t, ts, fmt.Sprintf("/box/%d", i))
+			boxes = append(boxes, x)
+		}
+		names := []string{"egg", "585-1", "585-2", "585-3", "521-f"}
+		for i := 0; i < 668; i++ {
+			names = append(names, fmt.Sprint(i))
+		}
+		for _, n := range names {
+			if x, status := get(t, ts, "/icon/"+n); status == 200 {
+				icons[n] = x
+			}
+		}
+		x, _ := json.Marshal(boxes)
+		save("boxes.json", x)
+		x, _ = json.Marshal(icons)
+		save("icons.json", x)
+	}
 	if !strings.Contains(string(b), `"speciesId":504`) {
 		t.Errorf("box 1: %s", b)
 	}

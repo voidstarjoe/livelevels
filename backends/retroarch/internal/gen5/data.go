@@ -199,6 +199,11 @@ func (d *Data) loadSpecies(names, formNames []string, learnsets, evolutions, egg
 			s.Forms = append(s.Forms, formNames[sp])
 			s.Forms = append(s.Forms, formNames[extra:extra+forms-1]...)
 			extra += forms - 1
+			for f, n := range s.Forms { // (Unown's have no name of their own, Arceus' only the species')
+				if n == "One form" || n == names[sp] {
+					s.Forms[f] = ""
+				}
+			}
 		}
 		// forms with data of their own are entries of the catalog too
 		for f := 1; f < forms && own != 0; f++ {

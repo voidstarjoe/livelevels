@@ -93,6 +93,8 @@ html.desk #ddetail .an-best { color: var(--ideal); } html.desk #ddetail .an-good
 html.desk #ddetail .an-warn { color: #e0c34a; } html.desk #ddetail .an-bad { color: var(--bad); }
 html.desk #ddetail .dshiny { color: #f8d030; margin-left: 0.2em; }
 html.desk #ddetail .nick { font-size: 0.6em; font-weight: 400; }
+html.desk #ddetail .with-form > .sp { display: flex; align-items: center; gap: 0.5em; }
+html.desk #ddetail .with-form > .form { font-size: 0.6em; margin-left: 0.9em; }
 html.desk #ddetail .icon-status, html.desk #dlist .icon-status { position: absolute; left: -4px; bottom: -5px; line-height: 0; }
 html.desk #ddetail .dinvalid { display: grid; place-items: center; align-content: center; gap: 1rem; height: 100%; }
 html.desk #ddetail .details dd .muted { color: var(--muted); }
@@ -612,6 +614,7 @@ html.desk #ddetail .dwrap .head:not(:has(.stg)):not(:has(.verdict)) .who { grid-
 }
 /* your Pokemon's Details: always two rows of three cells, in line with the columns above (tablet: more room for Met) */
 html.desk #ddetail .details.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.3em 3em; }
+html.desk #ddetail .details.grid .ghost { visibility: hidden; } /* (only its width: the date lines up with the place) */
 html.desk #ddetail .details.grid > div { display: flex; gap: 0.6em; min-width: 0; }
 html.desk #ddetail .details.grid dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container detail (min-width: 66.01rem) { html.desk.dbattle #ddetail .details.grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); } }

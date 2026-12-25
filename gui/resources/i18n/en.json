@@ -228,6 +228,7 @@
   "move.varies": "var",
   "origin.ot": "OT",
   "origin.met": "Met",
+  "date.months": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec",
   "origin.ball": "Ball",
   "origin.game": "Game",
   "origin.growth": "Growth",

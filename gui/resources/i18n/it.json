@@ -202,6 +202,7 @@
   "move.varies": "var",
   "origin.ot": "OT",
   "origin.met": "Incontro",
+  "date.months": "gen feb mar apr mag giu lug ago set ott nov dic",
   "origin.ball": "Ball",
   "origin.game": "Gioco",
   "origin.growth": "Crescita",

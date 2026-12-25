@@ -399,7 +399,7 @@ table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
   text-shadow: 1px 1px 0 rgb(0 0 0 / 0.45);
 }
 /* card back, Growth: the EXP total and the meaning on their own lines, aligned with the rate */
-.growth > span { display: block; }
+.growth > span, .met-date { display: block; }
 /* under the card's icon: as tall as a badge even when empty */
 .head-status { display: flex; justify-content: center; min-height: calc(0.62rem * 1.35 + 2px); }
 .status-psn { background: #a040a0; } .status-par { background: #c8a818; } .status-slp { background: #8c8c8c; }
@@ -536,6 +536,20 @@ table.moves.compact .type { min-width: 0; }
 .shiny { display: inline-flex; align-items: center; margin-left: 0.3rem; color: #f8d030; font-size: 1.35rem; line-height: 1; position: relative; top: -0.08em;
   animation: shiny-blink 1s steps(2, jump-none) infinite; }
 @keyframes shiny-blink { from { opacity: 1; } to { opacity: 0.15; } }
+/* the form's name after the species' (and its marks): small and grey, on the same line; when
+   the room is not enough only the form is cut ("Summer F…") */
+.with-form { display: flex; align-items: center; min-width: 0; max-width: 100%; white-space: nowrap; }
+.with-form > * { flex: none; }
+.with-form > .form { flex: 0 1 auto; min-width: 2.2rem; margin-left: 0.5rem; overflow: hidden; text-overflow: ellipsis;
+  font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+/* (its line goes on up to the level, over the nature's column: four places on two rows) */
+.card-head:has(.with-form) { grid-template-rows: auto auto auto auto 1fr; }
+.card-head:has(.with-form) > .icon-col { grid-row: 1 / span 5; }
+.card-head:has(.with-form) > :is(.names, .lvl-col) { display: contents; }
+.card-head:has(.with-form) .name { grid-area: 1 / 2 / 2 / -1; padding: 0.5rem 4rem 0 0; min-width: 0; }
+.card-head:has(.with-form) .level { grid-area: 1 / 3; padding-top: 0.5rem; }
+.card-head:has(.with-form) .names > .types { grid-area: 2 / 2; }
+.card-head:has(.with-form) .lvl-col > .nature { grid-area: 2 / 3; }
 .nick { margin-left: 0.45rem; font-size: 0.8rem; color: var(--muted); }
 .level { font-weight: 600; white-space: nowrap; }
 .nature { margin-top: 0.25rem; font-size: 0.8rem; color: var(--muted); }

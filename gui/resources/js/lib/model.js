@@ -12,6 +12,16 @@ export function speciesName(snap, id) {
   return snap.catalog?.species?.[String(id)]?.name ?? `#${id}`;
 }
 
+// The name of a Pokemon's icon (`GET /icon/<name>`): the backend tells it where forms and
+// females can look different (Gen 5), else the species' own.
+export const iconName = (mon) => (mon.isEgg ? "egg" : mon.icon ?? mon.speciesId);
+
+// The name of its form ("Summer Form"), null for a species with only one (or without names).
+export function formName(catalog, mon) {
+  const sp = catalog?.species?.[String(mon.speciesId)];
+  return sp?.form || sp?.forms?.[mon.form ?? 0] || null;
+}
+
 // One line per Pokemon: what the first, spartan page shows.
 export function monSummary(snap, mon) {
   if (mon.invalid) return { slot: mon.slot, invalid: true };

@@ -5,7 +5,7 @@ import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, 
   expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts, shortCount } from "./lib/format.js";
-import { abilityOf, speciesName } from "./lib/model.js";
+import { abilityOf, speciesName, iconName, formName } from "./lib/model.js";
 import { hatchProgress } from "./lib/eggs.js";
 
 export function el(tag, attrs = {}, ...children) {
@@ -286,11 +286,14 @@ function cardHeader(mon, ctx) {
   const { snap, t } = ctx;
   const sp = snap.catalog.species[String(mon.speciesId)];
   const name = speciesName(snap, mon.speciesId);
-  const url = ctx.icons?.(mon.isEgg ? "egg" : mon.speciesId) ?? null;
+  const url = ctx.icons?.(iconName(mon)) ?? null;
   const hp = ctx.battle?.hp ?? mon.hp ?? null; // on the field: the battle's live HP
   const tags = [mon.isEgg && t("tag.egg"), mon.pokerus?.daysLeft > 0 && t("tag.pokerus"),
     mon.pokerus?.strain > 0 && mon.pokerus?.daysLeft === 0 && t("tag.pokerusCured")].filter(Boolean);
   const eff = natureEffect(mon.natureId);
+  const form = formName(snap.catalog, mon);
+  const who = [el("strong", {}, name), genderMark(genderOf(mon.pid, sp?.genderRatio)),
+    isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null];
   return el("header", { class: "card-head" },
     el("div", { class: "icon-col" },
       fieldDot(monIcon(url, markOf(mon, ctx.icons)), ctx),
@@ -299,9 +302,8 @@ function cardHeader(mon, ctx) {
       // always kept, so a status appearing doesn't push the card's content down
       mon.isEgg ? null : el("span", { class: "head-status" }, statusBadge(ctx.battle ? ctx.battle.status : mon.status, hp))),
     el("div", { class: "names" },
-      el("div", { class: "name" }, el("strong", {}, name),
-        genderMark(genderOf(mon.pid, sp?.genderRatio)),
-        isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null,
+      // (with a form: one line, where the form's name gives way)
+      el("div", { class: "name" }, form ? el("span", { class: "with-form" }, who, el("span", { class: "form", title: form }, form)) : who,
         // (an egg's nickname is the game's placeholder, in Japanese)
         !mon.isEgg && mon.nickname && mon.nickname !== name ? el("span", { class: "nick" }, mon.nickname) : null,
         tags.map((x) => el("span", { class: "tag" }, x))),
@@ -369,7 +371,7 @@ function movesTable(mon, ctx, compact = false) {
   }).filter(Boolean);
   const vs = catalog.typeChart ? targets : [];
   // (a column per Pokemon of the other side on the field, headed by its icon; singles too)
-  const vsHead = () => vs.map((v) => el("th", { class: "num vs" }, el("img", { class: "vs-icon", alt: "", src: ctx.icons?.(v.mon.speciesId, true) ?? "" })));
+  const vsHead = () => vs.map((v) => el("th", { class: "num vs" }, el("img", { class: "vs-icon", alt: "", src: ctx.icons?.(iconName(v.mon), true) ?? "" })));
   const labels = () => [el("th", {}, t("move.cat")), el("th", { class: "num" }, t("move.pow")),
     el("th", { class: "num" }, t("move.acc")), el("th", { class: "num" }, t("move.pp")), vsHead()];
   const rows = moves.map((m) => {
@@ -404,6 +406,12 @@ function movesTable(mon, ctx, compact = false) {
   const head = compact ? null : el("tr", {}, el("th", {}), el("th", {}), labels());
   return el("table", { class: "moves" + (compact ? " compact" : "") }, el("tbody", {}, head, rows));
 }
+// the day it was met (Gen 4+: "2026-12-24"), on its own line under the place
+function metDate(o, t) {
+  const [y, m, d] = (o.metDate ?? "").split("-").map(Number);
+  const month = t("date.months").split(" ")[m - 1];
+  return month && d ? el("span", { class: "met-date muted" }, `${d} ${month} ${y}`) : null;
+}
 // The Details: OT, where it was met, its ball and game, its friendship (own Pokemon: the
 // player's or received; an opponent's say nothing, the game makes them up: Growth only)
 export function originList(mon, ctx) {
@@ -418,7 +426,7 @@ export function originList(mon, ctx) {
   return el("dl", { class: "facts origin" },
     el("dt", {}, t("origin.ot")), el("dd", {}, el("span", { class: o.otFemale ? "ot-f" : "ot-m" }, o.otName),
       el("span", { class: "muted" }, `  ID ${tid}`)),
-    el("dt", {}, t("origin.met")), el("dd", {}, met),
+    el("dt", {}, t("origin.met")), el("dd", {}, met, metDate(o, t)),
     el("dt", {}, t("origin.ball")), el("dd", {}, snap.catalog.items?.[String(o.ball)] ?? `#${o.ball}`),
     o.game != null ? [el("dt", {}, t("origin.game")), el("dd", {}, GAMES[o.game] ?? `#${o.game}`)] : null,
     friendshipRow(mon, ctx),
@@ -691,7 +699,7 @@ export function battleTile(mon, ctx, onOpen) {
   const catalog = snap.catalog;
   const sp = catalog.species[String(mon.speciesId)];
   const name = speciesName(snap, mon.speciesId);
-  const url = ctx.icons?.(mon.isEgg ? "egg" : mon.speciesId) ?? null;
+  const url = ctx.icons?.(iconName(mon)) ?? null;
   const hp = ctx.battle?.hp ?? mon.hp ?? null;
   const firstType = sp ? catalog.types[sp.types[0]] : null;
   const flip = !!ctx.onFlip;
@@ -750,7 +758,7 @@ export function spinner(label) {
 export function boxRow(e, { snap, icons }, onOpen) {
   const { mon } = e;
   const sp = snap.catalog.species[String(mon.speciesId)];
-  const url = icons?.(mon.isEgg ? "egg" : mon.speciesId) ?? null;
+  const url = icons?.(iconName(mon)) ?? null;
   const b = el("button", { type: "button", class: "box-row" },
     monIcon(url, markOf(mon, icons)),
     el("span", { class: "br-main" },

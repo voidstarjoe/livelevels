@@ -24,7 +24,7 @@
       if (q.has("items") && box?.mons?.[0]) box.mons[0].heldItemId = 200;
       return json(box);
     }
-    const m = u.match(/\/icon\/(\w+)$/);
+    const m = u.match(/\/icon\/([\w-]+)$/);
     if (m) {
       icons ??= await (await realFetch("/icons.json")).json();
       return icons[m[1]] ? json(icons[m[1]]) : { ok: false, status: 404 };

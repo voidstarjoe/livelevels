@@ -7,7 +7,7 @@
 // starting while you are on Party opens Battle; a battle ending while you are
 // on Battle goes back to Party. Anywhere else the screen stays.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
-import { isCompatible, battleSummary, fieldOrder, speciesName, CONTRACT_VERSION } from "./lib/model.js";
+import { isCompatible, battleSummary, fieldOrder, speciesName, iconName, CONTRACT_VERSION } from "./lib/model.js";
 import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon, chartClasses } from "./view.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
@@ -1435,7 +1435,7 @@ function renderPage() {
     const drawerItems = (list, side) => list.map((m) => {
       const a = activeOf(side, m.slot), hp = a?.hp ?? m.hp;
       const y = side === "opponent" && !m.invalid && !m.isEgg ? snap.catalog.species[String(m.speciesId)]?.evYield : null;
-      return { url: icons.get(game, m.invalid ? 0 : m.isEgg ? "egg" : m.speciesId, true), mark: heldMark(game, m),
+      return { url: icons.get(game, m.invalid ? 0 : iconName(m), true), mark: heldMark(game, m),
         invalid: !!m.invalid, label: m.invalid ? t("mon.invalid") : m.nickname || speciesName(snap, m.speciesId),
         level: m.invalid || m.isEgg ? null : m.level, yields: y ? STAT_KEYS.filter((k) => y[k] > 0).map((k) => `+${y[k]} ${STAT_LABELS[k]}`) : null,
         fainted: !m.isEgg && hp?.current === 0, onField: !!a };

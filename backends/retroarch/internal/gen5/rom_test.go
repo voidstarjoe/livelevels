@@ -68,6 +68,7 @@ func TestCatalog(t *testing.T) {
 		[]any{"Rotom", "Heat Rotom", 479, "Fire"})
 	eq("Deerling's forms", c.Species[585].Forms, []string{"Spring Form", "Summer Form", "Autumn Form", "Winter Form"})
 	eq("Meloetta's forms", c.Species[648].Forms, []string{"Aria Forme", "Pirouette Forme"})
+	eq("forms without a name", []string{c.Species[201].Forms[3], c.Species[493].Forms[5], c.Species[479].Forms[0]}, []string{"", "", ""})
 	eq("Ember", c.Moves[52], contract.MoveInfo{Name: "Ember", Type: 10, Category: "special", Power: 40, Accuracy: 100, PP: 25})
 	eq("Tail Whip", c.Moves[39].Category, "status")
 	eq("Fire Punch", c.Moves[7].Category, "physical")

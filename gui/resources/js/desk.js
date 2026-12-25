@@ -8,7 +8,7 @@ import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, 
   hpBar, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts } from "./lib/format.js";
-import { abilityOf, speciesName } from "./lib/model.js";
+import { abilityOf, speciesName, iconName, formName } from "./lib/model.js";
 import { hatchProgress } from "./lib/eggs.js";
 
 const $ = (id) => document.getElementById(id);
@@ -292,13 +292,15 @@ function whoBlock(mon, ctx) {
   const hp = ctx.battle?.hp ?? mon.hp ?? null;
   const status = mon.isEgg ? null : statusBadge(ctx.battle ? ctx.battle.status : mon.status, hp); // (on the field: the battle's, more current)
   const item = mon.heldItemId > 0 && !mon.isEgg ? catalog.items?.[String(mon.heldItemId)] ?? `#${mon.heldItemId}` : null;
-  const url = ctx.icons(mon.isEgg ? "egg" : mon.speciesId, true);
+  const url = ctx.icons(iconName(mon), true);
   const eff = natureEffect(mon.natureId);
+  const form = formName(catalog, mon);
+  const names = [name, " ", genderOfMon(mon, sp),
+    isShiny(mon.pid, mon.otId) ? el("span", { class: "dshiny", title: "Shiny" }, "★") : null];
   return el("div", { class: "who" },
     dmonIcon(url, ctx.mark(mon), true, status ? el("span", { class: "icon-status" }, status) : null),
     el("div", { class: "id" },
-      el("div", { class: "nm" }, name, " ", genderOfMon(mon, sp),
-        isShiny(mon.pid, mon.otId) ? el("span", { class: "dshiny", title: "Shiny" }, "★") : null,
+      el("div", { class: "nm" }, form ? el("span", { class: "with-form" }, el("span", { class: "sp" }, names), el("span", { class: "form", title: form }, form)) : names,
         !mon.isEgg && mon.nickname && mon.nickname !== name ? el("span", { class: "nick muted" }, mon.nickname) : null),
       sp ? el("div", { class: "badges tline" }, sp.types.map((id) => badge(catalog.types[id]))) : null,
       el("div", { class: "lvline" }, mon.level != null ? el("b", {}, `Lv.${mon.level}`) : null,
@@ -344,7 +346,7 @@ function movesTable(mon, ctx, compact = false) {
     compact ? null : el("col", { class: "c-num" }), el("col", { class: "c-pp" }), vs.map(() => el("col", { class: "c-x" })));
   const head = el("tr", {}, el("th"), el("th", { style: "text-align:left" }, t("desk.move")), compact ? null : el("th", { class: "cat" }, t("move.cat")),
     el("th", {}, t("move.pow")), compact ? null : el("th", {}, t("move.acc")), el("th", {}, t("move.pp")),
-    vs.map((v) => el("th", { class: "xh" }, el("span", { class: "dicon xs" }, monIcon(ctx.icons(v.mon.speciesId, true))))));
+    vs.map((v) => el("th", { class: "xh" }, el("span", { class: "dicon xs" }, monIcon(ctx.icons(iconName(v.mon), true))))));
   const rows = moves.map((m) => {
     const info = catalog.moves?.[String(m.id)];
     let type = info?.type, power = info?.power;
@@ -432,9 +434,17 @@ function detailsLine(mon, ctx) {
   for (const n of dl.querySelectorAll("dd.growth .muted")) n.remove(); // (the long notes: not on one line)
   if (ctx.own) { // always two rows of three: each label with its value in a cell
     dl.classList.add("grid");
+    const date = dl.querySelector(".met-date");
+    date?.remove();
     for (const dt of [...dl.querySelectorAll("dt")]) {
       const dd = dt.nextElementSibling, cell = el("div", { title: dd.textContent });
       dt.before(cell); cell.append(dt, dd);
+    }
+    // the day it was met: a cell of its own under Met's, lined up with the place (the label
+    // is there again, not visible)
+    if (date) {
+      const cell = el("div", {}, el("dt", { class: "ghost", "aria-hidden": "true" }, ctx.t("origin.met")), el("dd", {}, date));
+      if (dl.children[4]) dl.children[4].before(cell); else dl.append(cell);
     }
   }
   return dl;
@@ -560,7 +570,7 @@ function renderList(env) {
     const exp = own && m.exp && !m.isEgg ? (expProgress(m.exp)?.fraction ?? 1) : null;
     const b = el("button", { type: "button", class: "drow" + (own ? "" : " foe") + (key === state.sel ? " on" : "") + (a ? " field" : "") + (fnt ? " fnt" : ""),
       "data-key": key, title: m.invalid ? t("mon.invalid") : speciesName(snap, m.speciesId) },
-      el("span", { class: "ic" }, el("span", { class: "dicon" }, monIcon(env.icons(m.invalid ? 0 : m.isEgg ? "egg" : m.speciesId, true), env.mark(m))),
+      el("span", { class: "ic" }, el("span", { class: "dicon" }, monIcon(env.icons(m.invalid ? 0 : iconName(m), true), env.mark(m))),
         el("span", { class: "dfield-dot" }), status ? el("span", { class: "icon-status" }, status) : null),
       el("span", { class: "dname" }, m.invalid ? t("mon.invalid") : m.isEgg ? t("tag.egg") : speciesName(snap, m.speciesId)),
       el("span", { class: "lv muted" }, m.level != null && !m.isEgg ? `Lv.${m.level}` : ""),

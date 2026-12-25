@@ -9,7 +9,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 
 ### New
 - Works with **Pokémon White** (US), through the new RetroArch backend: physical or special
-  decided by each move, hidden abilities, forms with their own stats.
+  decided by each move, hidden abilities, forms with their name, icon and stats, females that
+  look different, and in the Details the day a Pokémon was met.
 
 ## 0.3.0 (2026-12-23)
 

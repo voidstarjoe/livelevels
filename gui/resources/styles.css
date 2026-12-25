@@ -144,7 +144,7 @@ h2 { margin: 0 0 0.5rem; font-size: 1rem; color: var(--accent); }
 main { flex: 1; padding: 0.5rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column;
   gap: 0.6rem; overflow-x: clip; } /* (a page sliding in must not widen the page: the phone hid the nav meanwhile) */
 #screen-party { flex: 1; align-content: center; }
-@media (max-width: 759px) {
+@media (max-width: 899.98px) {
   /* battle: the two rows are full-height pages with a vertical snap; each row
      is a carousel of slides; the card never scrolls (the radar shrinks, then
      the Analysis text scrolls inside the card) */
@@ -232,7 +232,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* cards in a carousel: phones show one card at a time, swipe left/right
    (scroll snapping); the cards stay subgrids of the track (aligned sections) */
 .carousel { display: grid; gap: 0.6rem; }
-@media (max-width: 759px) {
+@media (max-width: 899.98px) {
   .carousel {
     grid-auto-flow: column; grid-auto-columns: 100%; grid-template-rows: repeat(5, auto);
     overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
@@ -758,7 +758,7 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
   table.stats { font-size: 0.85rem; }
   table.stats th, table.stats td { padding: 0.25rem 0.5rem; }
 }
-@media (min-width: 760px) {
+@media (min-width: 900px) {
   /* no bottom bar on desktop: for now the nav sits in the middle of the top
      bar (the desktop layout is designed later) */
   #nav { top: 0; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); padding: 0.35rem;
@@ -979,7 +979,7 @@ main:has(> #status:not([hidden])) > .screen { display: none; }
 .page-dots button[aria-current="true"]::before { background: var(--text); opacity: 1; }
 main:has(> #connect:not([hidden])) > .page-dots, main:has(> #nodata:not([hidden])) > .page-dots,
 main:has(> #status:not([hidden])) > .page-dots { display: none; }
-@media (min-width: 760px) { .page-dots { bottom: 1rem; } } /* no bottom bar there */
+@media (min-width: 900px) { .page-dots { bottom: 1rem; } } /* no bottom bar there */
 #screen-box, #screen-daycare { touch-action: pan-y; } /* sideways drags come to us (PC | Day Care) */
 #screen-daycare:not([hidden]) { flex: 1; display: flex; flex-direction: column; }
 .screen.page-from-right { animation: page-from-right 0.2s ease-out; }
@@ -1130,7 +1130,7 @@ html.drawer-right .tab-close .drawer-chev { rotate: -45deg; translate: -0.1rem 0
 #party > .drawer, .bhalf > .drawer { left: -0.5rem; right: -0.5rem; }
 @media (min-width: 600px) { #party > .drawer, .bhalf > .drawer { left: -1rem; right: -1rem; } }
 /* desktop: every card is visible, no drawer */
-@media (min-width: 760px) { .drawer { display: none; } }
+@media (min-width: 900px) { .drawer { display: none; } }
 
 /* phone app: connect to the PC (first start / PC not reachable) */
 /* nothing connected: the connect panel, in the middle of the screen (Party /

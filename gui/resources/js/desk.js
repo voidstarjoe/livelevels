@@ -173,13 +173,13 @@ function drawCols(animate, limit = Infinity) {
     o.d.style.height = h + "px";
   }
   wrap.classList.add("fit");
-  if (!details || PLAIN) { if (PLAIN) { fitStacked(out, CAP, draw); padTitles(wrap); } return out; } // (stacked: the room left stays at the bottom)
-  const left = wrap.getBoundingClientRect().bottom - parseFloat(getComputedStyle(wrap).paddingBottom) - details.getBoundingClientRect().bottom;
+  if (PLAIN) { fitStacked(out, CAP, draw); padTitles(wrap); return out; } // (stacked: the room left stays at the bottom)
+  const left = wrap.getBoundingClientRect().bottom - parseFloat(getComputedStyle(wrap).paddingBottom) - (details ?? wrap.querySelector(".cols")).getBoundingClientRect().bottom;
   const half = Math.max(0, Math.floor(left / 2));
   for (const d of draws) d.style.marginTop = half + "px";
   const lower = Math.min(14, half);
   for (const b of wrap.querySelectorAll(".col-body")) b.style.transform = `translateY(${lower}px)`;
-  details.style.marginTop = half + "px";
+  if (details) details.style.marginTop = half + "px";
   return out;
 }
 // tablet (sections stacked): the EV histogram as tall as the data beside it (lower gains nothing: the
@@ -266,15 +266,22 @@ export function deskDraw(animate = false) {
   animate = animate && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   PLAIN = det.clientWidth <= 66 * 14;
   if ($("dwrap").classList.contains("field")) { drawPanes(animate); return; }
-  const out = drawCols(animate);
-  // tablet (stacked): the EVs lower first (fitStacked); still too tall, the two radars lower too
-  let radar = out?.find((o) => o.c.kind !== "ev"), limit = radar ? parseFloat(radar.d.style.height) : 0;
-  for (let i = 0; PLAIN && radar && i < 6; i++) {
-    const over = det.scrollHeight - det.clientHeight;
-    if (over <= 0 || limit <= 160) break;
-    limit = Math.max(160, limit - Math.ceil(over / 2) - 2);
-    drawCols(animate, limit);
-  }
+  const wrap = $("dwrap");
+  // tablet (stacked): the EVs lower first (fitStacked); still too tall, the two radars lower too.
+  // True if it fits.
+  const fit = () => {
+    const out = drawCols(animate);
+    let radar = out?.find((o) => o.c.kind !== "ev"), limit = radar ? parseFloat(radar.d.style.height) : 0;
+    for (let i = 0; PLAIN && radar && i < 6; i++) {
+      const over = det.scrollHeight - det.clientHeight;
+      if (over <= 0 || limit <= 160) break;
+      limit = Math.max(160, limit - Math.ceil(over / 2) - 2);
+      drawCols(animate, limit);
+    }
+    return det.scrollHeight <= det.clientHeight;
+  };
+  wrap.classList.toggle("even", PLAIN); // (stacked: every section as tall as the tallest, where they fit)
+  if (!fit() && PLAIN) { wrap.classList.remove("even"); fit(); }
   const over = det.scrollHeight - det.clientHeight;
   if (PLAIN && over > 0 && over <= 3 * (TITLE_GAP - TITLE_GAP_TIGHT)) padTitles($("dwrap"), TITLE_GAP_TIGHT);
 }
@@ -412,7 +419,7 @@ function analysisParts(mon, result, ctx) {
   const others = by(t("an.l.others"));
   return { nature, rest: [
     el("dt", {}, t("an.l.ivs")), el("dd", {}, ivParts.flatMap((p, i) => [i ? el("br") : null, colored(p)])),
-    ctx.own ? [el("dt", {}, t("fact.hiddenPower")), el("dd", {}, colored(by(t("an.l.hidpow")).text))] : null,
+    el("dt", {}, t("fact.hiddenPower")), el("dd", {}, colored(by(t("an.l.hidpow")).text)),
     others ? [el("dt", {}, t("an.l.others")), el("dd", {}, others.text)] : null],
   evs: by(t("an.l.evs"))?.text ?? null };
 }
@@ -430,7 +437,7 @@ const ability = (mon, ctx, full = true) => {
   return a ? [el("dt", {}, ctx.t("fact.ability")), el("dd", {}, el("b", {}, a.name), full ? [" ", el("span", { class: "muted" }, a.description)] : null)] : null;
 };
 const col = (title, chart, ...body) => el("div", { class: "col" }, el("h2", {}, title), chart, el("div", { class: "col-body" }, body));
-// the Details line: OT, Met, Ball, Game, Friendship (yours); an opponent's: Growth only
+// the Details line: OT, Met, Ball, Game, Friendship (yours)
 function detailsLine(mon, ctx) {
   const dl = originList(mon, ctx);
   dl.className = "details";
@@ -465,7 +472,8 @@ function setType(mon, snap) {
   const tp = typeOf(mon, snap);
   wrapEl().className = "dwrap" + (tp ? ` type-${typeSlug(tp)}` : "");
 }
-// one of your Pokemon (party, PC, Day Care): Potential | Training | Battle, Details under them
+// one of your Pokemon (party, PC, Day Care): Potential | Training | Battle, Details under them;
+// a wild one: the same without Details (it has no OT, ball, friendship yet)
 function ownDetail(mon, ctx) {
   const { snap, t } = ctx, rules = snap.game?.rules;
   const sp = snap.catalog.species[String(mon.speciesId)];
@@ -485,21 +493,17 @@ function ownDetail(mon, ctx) {
         el("dl", { class: "an" }, parts.evs ? [el("dt", {}, t("desk.suggested")), el("dd", {}, parts.evs)] : null, growth)),
       col(t("desk.battle"), drawEl("dmg", dmgRadar(sp, snap.catalog), t("matchups.title")),
         movesTable(mon, ctx), el("dl", { class: "an" }, ability(mon, ctx)))),
-    detailsLine(mon, ctx));
+    ctx.own ? detailsLine(mon, ctx) : "");
 }
-// an opponent's Pokemon: Stats (IVs: a wild one's, or the frame) | Battle; Details = Growth
-function foeDetail(mon, ctx) {
-  const { snap, t } = ctx, rules = snap.game?.rules;
-  const sp = snap.catalog.species[String(mon.speciesId)];
+// a trainer's Pokemon: Stats (IVs unknown: the frame) | Battle; Details = Growth
+function trainerDetail(mon, ctx) {
+  const { snap, t } = ctx, sp = snap.catalog.species[String(mon.speciesId)];
   setType(mon, snap);
-  const known = !ctx.trainer && !!mon.ivs;
-  const result = known ? analyze(mon, snap.catalog, rules) : null;
-  const parts = known ? analysisParts(mon, result, ctx) : { nature: [el("dt", {}, t("an.l.nature")), el("dd", {}, el("b", {}, NATURES[mon.natureId]))], rest: [] };
   wrapEl().replaceChildren(
-    el("div", { class: "head two" }, whoBlock(mon, ctx), ctx.battle ? stagesBlock(ctx.battle, ctx) : null, result ? verdictBlock(result, ctx) : null),
+    el("div", { class: "head two" }, whoBlock(mon, ctx), ctx.battle ? stagesBlock(ctx.battle, ctx) : null),
     el("div", { class: "cols two" },
-      col(t("desk.stats"), drawEl("iv", known ? ivRadar(mon.ivs, rules?.ivMax ?? 31, ivGrade(result, mon), false) : ivUnknown(), known ? `${sum(mon.ivs)} / ${6 * (rules?.ivMax ?? 31)} IVs` : t("desk.ivsUnknown")),
-        statsTable(mon, ctx), el("dl", { class: "an" }, parts.nature, parts.rest)),
+      col(t("desk.stats"), drawEl("iv", ivUnknown(), t("desk.ivsUnknown")),
+        statsTable(mon, ctx), el("dl", { class: "an" }, el("dt", {}, t("an.l.nature")), el("dd", {}, el("b", {}, NATURES[mon.natureId])))),
       col(t("desk.battle"), drawEl("dmg", dmgRadar(sp, snap.catalog), t("matchups.title")),
         movesTable(mon, ctx), el("dl", { class: "an" }, ability(mon, ctx)))),
     el("dl", { class: "details" }, growthRow(mon, ctx)?.map((n) => { if (n.tagName === "DD") for (const m of n.querySelectorAll(".muted")) m.remove(); return n; })));
@@ -634,7 +638,7 @@ export function deskParty(env) {
     const m = (own ? env.party : env.foes).find((x) => x.slot === slot);
     env.setTitle(own ? "view.party" : env.trainer ? "view.opponent" : "view.wild");
     const ctx = deskCtx(env, m, own);
-    if (own || m.invalid) ownDetail(m, ctx); else foeDetail(m, ctx);
+    if (own || m.invalid || !env.trainer) ownDetail(m, ctx); else trainerDetail(m, ctx);
   }
   $("ddetail").scrollTop = top;
   deskDraw(animate);

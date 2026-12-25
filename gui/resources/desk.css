@@ -597,6 +597,8 @@ html.desk #box > .box-row { flex: none; }
   /* (the room left over: an equal share to every section, its content centered in it) */
   html.desk #ddetail .dwrap.fit .cols { align-content: stretch; }
   html.desk #ddetail .dwrap.fit .cols > .col:nth-child(n) { grid-template-rows: auto minmax(max-content, 1fr); }
+  /* (all as tall as the tallest: desk.js, where that fits) */
+  html.desk #ddetail .dwrap.fit.even .cols { grid-auto-rows: 1fr; }
 }
 /* identity: name / types / level, one even gap between the three lines */
 html.desk #ddetail .id { gap: 0.35em; }

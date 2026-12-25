@@ -20,6 +20,9 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - Desktop: in the stat stages, the value of a raised stat is green and of a lowered one red, as
   on the phone.
 - Phone: the red dot of a Pokémon on the field is at its icon's top left, as on the desktop.
+- Desktop: a wild Pokémon's page is laid out as your own ones': Potential, Training (with the
+  suggested EVs and its growth) and Battle.
+- Desktop: the sections one under the other (narrower windows) are all equally tall.
 - On a computer (desktop app or browser, any window size) Settings no longer offers the lighter
   animations: they are for slower phones.
 - Settings: the connection's state after *Status:*, e.g. *Not connected* or *Using* the
@@ -31,6 +34,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   message no longer show together with the connection panel.
 - Desktop: Settings, *Default battle chart (you)* lists the charts that exist there: IVs, EVs,
   Damage Taken.
+- Windows between 760 and 900 px wide: the phone layout, whole (the bottom bar, one card at a time),
+  instead of a mix with the desktop one.
 
 ## 0.3.0 (2026-12-23)
 

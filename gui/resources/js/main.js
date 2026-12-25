@@ -77,6 +77,15 @@ function toggleBattleFlip(key) {
 // ones chosen in Settings ("Default battle chart (you)", "(wild)").
 const CHART_STATES = { party: [0, 1, 2], pc: [0, 1, 2], battle: [0, 1, 2, 3], wild: [0, 2], bwild: [0, 2] };
 const chartState = { party: 0, pc: 0, battle: 0, wild: 0, bwild: 0 };
+// Settings → its options: on the phone's Battle screen the damage taken comes with a strip of the
+// EVs or the IVs under the stage chart; the desktop has no strip, so one option (the setting kept
+// from the phone's layout, 3, reads as it too)
+function fillBattleChart() {
+  const keys = isDesk() ? ["chartIvs", "chartEvs", "chartMu"] : ["chartIvs", "chartEvs", "chartMuEvs", "chartMuIvs"];
+  $("battle-chart").replaceChildren(...keys.map((k, i) =>
+    el("option", { value: String(i), "data-i18n": "settings." + k }, i18n.t("settings." + k))));
+  $("battle-chart").value = String(Math.min(settings.battleChart, keys.length - 1));
+}
 function showBattleChartFirst() {
   chartState.battle = CHART_STATES.battle.includes(settings.battleChart) ? settings.battleChart : 0;
   chartState.bwild = CHART_STATES.bwild.includes(settings.wildChart) ? settings.wildChart : 0;
@@ -115,6 +124,9 @@ const appMode = inApp();
 const deskMQ = appMode ? null : globalThis.matchMedia?.("(min-width: 900px)") ?? null;
 const isDesk = () => !!deskMQ?.matches;
 const applyDesk = () => document.documentElement.classList?.toggle("desk", isDesk());
+// A computer (whatever the window's size): the desktop app, or a browser whose main pointer isn't
+// a finger. No choice of lighter animations there (html.pc hides .phone-only): always "best".
+const onPC = !appMode && (inNeutralino() || !globalThis.matchMedia?.("(pointer: coarse)")?.matches);
 let deskEnvNow = null, deskTitle = null;
 // the PC's and the Day Care's pick on the desktop: its Pokemon (pid; "w" = the egg waiting)
 const deskSel = { box: null, daycare: null };
@@ -767,6 +779,7 @@ function renderBox(snap) {
     data.boxesNow(gameKey(snap), hashes.length).map((b) => b?.hash ?? null),
     offlineAt != null, !raw?.boxes, data.boxesLoaded(gameKey(snap), hashes.length)]);
   boxView.snap = snap;
+  $("box").hidden = false; // (hidden while a message took its place: back, even with nothing new)
   if (key === boxView.key) return;
   boxView.key = key;
   const boxes = gameKey(snap) && snap.boxes ? data.boxesNow(gameKey(snap), hashes.length) : [];
@@ -800,7 +813,6 @@ function renderBox(snap) {
     : shown.length ? shown.map((e, i) => boxRow(e, { snap, icons: rowIcon }, () => openBoxCard(i)))
       : empty ? [message(t("box.emptyTitle"), t("box.empty"))]
       : [message(t("box.noMatch"), null, anyFilter ? clear() : null)]));
-  $("box").hidden = false;
   if (!$("overlay").hidden) renderOverlay();
 }
 function refreshBox() { boxView.key = null; if (boxView.snap) renderBox(boxView.snap); }
@@ -1849,7 +1861,8 @@ async function main() {
   });
   document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
   // animations: best (default) or normal (lighter: html.anim-normal in styles.css); at once, like the drawer's side
-  const applyAnimations = () => document.documentElement.classList?.toggle("anim-normal", settings.animations === "normal");
+  const applyAnimations = () => document.documentElement.classList?.toggle("anim-normal", settings.animations === "normal" && !onPC);
+  document.documentElement.classList?.toggle("pc", onPC);
   $("animations").value = settings.animations;
   applyAnimations();
   $("animations").addEventListener("change", async () => {
@@ -1864,7 +1877,7 @@ async function main() {
     render();
     await saveSettings(settings);
   });
-  $("battle-chart").value = String(settings.battleChart);
+  fillBattleChart();
   $("wild-chart").value = String(settings.wildChart);
   showBattleChartFirst();
   for (const [id, key] of [["battle-chart", "battleChart"], ["wild-chart", "wildChart"]]) {
@@ -1963,7 +1976,7 @@ async function main() {
   applyDesk();
   setupRail();
   deskSetup({ onPick: updateDesk });
-  deskMQ?.addEventListener?.("change", () => { applyDesk(); closeBoxCard(false); closeSheet(false); render(); });
+  deskMQ?.addEventListener?.("change", () => { applyDesk(); fillBattleChart(); closeBoxCard(false); closeSheet(false); render(); });
   showScreen("party");
   $("settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();

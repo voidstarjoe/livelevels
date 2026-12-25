@@ -35,3 +35,6 @@ on KDE, Wayland) RetroArch stops while its window is hidden, and so do the data.
 ```
 LIVELEVELS_NDS=<white.nds> LIVELEVELS_RAM=<folder of 4 MB main memory dumps, *.bin> go test ./...
 ```
+
+With `LIVELEVELS_OUT=<folder>` too, they write what the app would get (snapshots, catalog, boxes,
+icons), to look at it with `tools/preview`.

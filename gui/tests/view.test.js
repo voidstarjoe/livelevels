@@ -263,7 +263,7 @@ test("stage chart on the field replaces the Stage/Battle rows", () => {
   const labels = card.findAll((e) => e.tag === "tr").map((r) => r.children[0].textContent);
   assert.ok(!labels.includes("Stage") && !labels.includes("Battle"), "no Stage/Battle rows");
   const rows = card.findAll((e) => e.className.startsWith("stage-row") && !e.className.includes("status-row"));
-  const text = (r, cls) => r.findAll((e) => e.className === cls)[0].textContent;
+  const text = (r, cls) => r.findAll((e) => e.className.split(" ")[0] === cls)[0].textContent;
   assert.deepEqual(rows.map((r) => text(r, "stage-label")), ["Atk", "Def", "Spe", "SpA", "SpD", "Acc", "Eva"],
     "Acc/Eva always shown");
   assert.equal(rows[0].className, "stage-row up");

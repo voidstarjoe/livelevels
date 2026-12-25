@@ -21,15 +21,21 @@ Everything goes through [mise](https://mise.jdx.dev/) and the project's `mise.to
 
 | Task | |
 |---|---|
-| `mise run test` | all offline tests: backend (Lua), the script as mGBA loads it, the app (Node) |
+| `mise run test` | all offline tests: the mGBA backend (Lua) and its script as mGBA loads it, the RetroArch backend (Go), the app (Node) |
 | `mise run fixture` | rebuild the backend's test data from a save and its ROM (`LIVELEVELS_SAV`, `LIVELEVELS_ROM`; kept out of git) |
+| `mise run retroarch` | run the RetroArch backend |
 | `mise run gui-web` / `gui-lan` | serve the app to a browser on this computer / on the network |
 | `mise run gui-setup`, `gui` | the desktop shell |
 | `mise run app-setup`, `app` | Android SDK, then build the APK and copy it to a phone (adb) |
 | `mise run explain` | the latest snapshot as text, with the app's own logic |
 
-The mGBA backend's own notes (adding a
-game, mGBA 0.10.5's quirks) are in [`backends/mgba/README.md`](../../backends/mgba/README.md).
+Each backend has its own notes: [mGBA](../../backends/mgba/README.md) (adding a game, mGBA
+0.10.5's quirks) and [RetroArch](../../backends/retroarch/README.md) (its limits, the game's
+memory, tests with your own files).
+
+**Keep this page true**: a change to the contract, the layout or the tools updates its text in
+the same commit. It describes how things are, not how they came to be: what changed and when
+is in the release notes (`CHANGELOG.md`) and in git.
 
 ## Releasing
 
@@ -82,7 +88,7 @@ keyPassword=<the key password>
 
 A backend is anything that reads a running Pokémon game and serves it to the app following
 the [contract](#the-contract-v2): an emulator script (like the [mGBA one](../../backends/mgba/)),
-a plugin for another emulator, a tool reading a save file, or a game rebuilt to serve the
+a program reading an emulator's memory from outside (like the [RetroArch one](../../backends/retroarch/)), a tool reading a save file, or a game rebuilt to serve the
 contract itself. The app doesn't know or care which.
 
 ### What it must do
@@ -120,8 +126,8 @@ and the app then tells the user which side to update ([Versioning](#versioning))
 
 ## The contract (v2)
 
-The contract between a **backend** (something that reads a running Pokémon game, today the
-mGBA Lua script) and the **GUI**. The GUI knows only this contract: nothing about emulators,
+The contract between a **backend** (something that reads a running Pokémon game) and the
+**GUI**. The GUI knows only this contract: nothing about emulators,
 RAM addresses or ROMs.
 
 Principles:
@@ -140,17 +146,6 @@ Principles:
   rarely: the snapshot lists one hash per box and the GUI fetches only the boxes whose hash
   differs from the copy it keeps (`game.family` + `save.id` + box). The GUI can then also show the kept data
   while the backend is not running.
-
-v2 (2026-12-12) moved `catalog` and `box` out of the snapshot (`GET /catalog`, `GET /box/<n>`)
-and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `game.family`,
-`save.playerName`, `save.trainerId`, status `"replay"`; (2026-12-15) `catalog.items`,
-`GET /icon/item` (a GUI that kept an older catalog without `items` fetches it again);
-(2026-12-16) `daycare`; Mon `moves`, `origin`, battle `active[].moves`, `catalog.moves`,
-`catalog.typeChart`, `catalog.locations`, `save.playerFemale` (a GUI that kept an older catalog without `moves` fetches it again);
-(2026-12-17) `catalog.expMax` (likewise fetched again when missing); (2026-12-18) `catalog.dataVersion`
-(a kept catalog with a lower one, or none, is fetched again); (2026-12-25, for Gen 5) Mon `form`, `icon`,
-`abilityId`, `origin.metDate`, `abilitySlot` 2; `rules.hatchLevel`; catalog moves' `category`, species' `form`,
-`baseSpecies`, `forms`; the icons of forms.
 
 ### Transport
 
@@ -188,7 +183,7 @@ itself, so the GUI survives emulator restarts.
 ### Pairing
 
 A phone app finds the backend through a link, shown as a QR code by `GET /pair`
-(mGBA backend: type `pair()` in the scripting console to open it):
+(mGBA backend: type `pair()` in the scripting console to open it; the RetroArch one has no page yet):
 
 ```
 livelevels://connect?host=<IPv4>&port=<port>
@@ -235,7 +230,7 @@ more (e.g. a pairing token) can be added later. Example QR:
 | `save` | object or null | the save being played: `id`, `playerName`, `playerFemale` (bool: the player's character is a girl; the game writes the name in red), `trainerId` (the ID number the game shows, for display only). null before a game is started. `id` is opaque to the GUI: chosen by the backend, unique within `game.family` (FRLG+: the player's trainer ID, 8 hex digits: TID + SID; games with 16-bit IDs and no SID would add the player's name). `game.family` + `save.id` identify a game for the GUI (its kept data: boxes, last snapshot) |
 | `daycare` | Daycare[] or null | the Day Cares holding Pokémon (see [Day Care](#day-care)); empty when nobody is there, null if not readable or the game has none |
 | `eggSteps` | int or null | the eggs' step counter (0–255, shared by every egg): each egg in the party loses one egg cycle (its `friendship`) when it reaches 255 (one step later it starts again from 0); an egg whose cycles are at 0 hatches at that moment. null if not readable |
-| `boxes` | object or null | PC boxes: `current` (0-based: the box last opened in the PC), `hashes` (one string per box, so its length is the number of boxes: 14 in Gen 3; a hash changes when the box's Pokémon or name change). null if the PC data is not readable yet |
+| `boxes` | object or null | PC boxes: `current` (0-based: the box last opened in the PC), `hashes` (one string per box, so its length is the number of boxes: 14 in Gen 3, 24 in Gen 5; a hash changes when the box's Pokémon or name change). null if the PC data is not readable yet |
 
 When `status.state` is not `"ok"`, the other state fields may be empty or missing.
 
@@ -399,8 +394,6 @@ held-item mark of the party menu (its mail variant is not served).
 
 ### Open points
 
-- Moves (IDs, PP) and held item names are not in v2; they can be added later without a new
-  version.
 - History (encounters, battles, EV gains…): to record even while no GUI is connected, the
   backend would append events to a log and serve them incrementally (e.g. `GET /log?after=<id>`);
   not designed yet.

@@ -33,3 +33,8 @@ test("the card's back (a scroll box): a sideways swipe on it still moves the car
   assert.doesNotMatch(rule(".card > .card-back"), /overscroll-behavior/, "contain would keep the swipe from the carousel");
   assert.match(rule(".overlay .card-back"), /touch-action: pan-x/);
 });
+
+test("desktop: the PC and the Day Care are hidden behind a message (no host connected, no game...), their column's style doesn't bring them back", () => {
+  const desk = readFileSync(new URL("../resources/desk.css", import.meta.url), "utf8");
+  assert.match(desk, /html\.desk main:has\(> :is\(#connect, #nodata, #status\):not\(\[hidden\]\)\) > :is\(#screen-box, #screen-daycare\) \{ display: none; \}/);
+});

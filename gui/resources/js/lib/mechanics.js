@@ -112,6 +112,18 @@ export function applyStage(stat, stage) {
   return Math.floor((stat * num) / den);
 }
 
+// A stat of a Pokemon on the field as the turn uses it (key atk..spd): its stage applied, and Spe cut
+// to a quarter by paralysis (Gen 3-6), unless its ability is Quick Feet (Gen 4+). The game keeps
+// that cut out of the stored stat and of the stages. (A burn halves the damage of physical moves,
+// not the Atk.) dir: "up" / "down" against the stat without stages, "" when equal.
+const QUICK_FEET = 95;
+export const slowedByParalysis = (status, abilityId) => status === "par" && abilityId !== QUICK_FEET;
+export function battleStat(b, key, abilityId = null) {
+  const base = b.stats[key], staged = applyStage(base, b.stages?.[key] ?? 0);
+  const value = key === "spe" && slowedByParalysis(b.status, abilityId) ? Math.floor(staged / 4) : staged;
+  return { value, dir: value > base ? "up" : value < base ? "down" : "" };
+}
+
 // Gen 3 gAccuracyStageRatios, stage -6..+6 (accuracy and evasion)
 const ACC_RATIO = [[33, 100], [36, 100], [43, 100], [50, 100], [60, 100], [75, 100],
   [1, 1], [133, 100], [166, 100], [2, 1], [233, 100], [133, 50], [3, 1]];

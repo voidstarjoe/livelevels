@@ -12,6 +12,26 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   decided by each move, hidden abilities, forms with their name, icon and stats, females that
   look different, and in the Details the day a Pokémon was met.
 
+### Changed
+- A paralyzed Pokémon on the field shows the Speed it really has (a quarter), in red.
+- Desktop: the mouse over a status badge (PAR, BRN…) says what the status does.
+- A fainted Pokémon is grey in the Battle screen on the desktop too; its full card in the Party
+  screen now keeps its colors, to be read easily.
+- Desktop: in the stat stages, the value of a raised stat is green and of a lowered one red, as
+  on the phone.
+- Phone: the red dot of a Pokémon on the field is at its icon's top left, as on the desktop.
+- On a computer (desktop app or browser, any window size) Settings no longer offers the lighter
+  animations: they are for slower phones.
+- Settings: the connection's state after *Status:*, e.g. *Not connected* or *Using* the
+  backend's name and version.
+- Phone: the analysis writes → instead of ->, as on the desktop.
+
+### Fixed
+- Desktop: with no host connected (or no game running), the PC's search bar and the Day Care's
+  message no longer show together with the connection panel.
+- Desktop: Settings, *Default battle chart (you)* lists the charts that exist there: IVs, EVs,
+  Damage Taken.
+
 ## 0.3.0 (2026-12-23)
 
 ### New

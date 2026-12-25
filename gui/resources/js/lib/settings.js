@@ -7,9 +7,11 @@ const KEY = "settings";
 // host: the PC running the backend (phone app only: elsewhere the page knows it).
 // keepAwake: phone app, keep the screen on while connected (in the foreground only).
 // animations: "best" (smooth, heavier) or "normal" (lighter, for slower phones; styles.css)
+// (only on phones: a computer always has "best", main.js onPC).
 // baseStats: a "Base" row in the cards' stats table. battleChart: the chart your Pokemon's cards
 // show first on the Battle screen (singles), a state of the tap's cycle (main.js): 0 the IVs, 1 the
-// EVs, 2 damage taken + the EVs, 3 damage taken + the IVs. wildChart: the same for a wild
+// EVs, 2 damage taken + the EVs, 3 damage taken + the IVs
+// (the desktop has no strip with them: 2 and 3 are the same there). wildChart: the same for a wild
 // Pokemon's card there: 0 the IVs, 2 damage taken
 export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left", host: "", keepAwake: true, animations: "best",
   baseStats: false, battleChart: 0, wildChart: 0 };

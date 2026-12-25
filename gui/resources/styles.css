@@ -134,7 +134,7 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 #screen-settings .icon-btn { flex: none; width: 2.4rem; padding: 0; display: grid; place-items: center; }
 #screen-settings .icon-btn svg { width: 1.3rem; height: 1.3rem; }
 #screen-settings form button[type=submit] { justify-self: end; min-width: 6rem; }
-#info { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.info-line { margin: 0; font-size: 0.9rem; color: var(--muted); }
 #info.fail { color: var(--warn); } /* "Cannot reach …", colored as in the connect panel */
 #screen-settings .about p { margin: 0; }
 #screen-settings .about a { color: var(--accent); }
@@ -251,7 +251,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   border: 1px solid var(--border); border-top: 3px solid var(--type, var(--border)); border-radius: 8px; padding: 0.6rem; min-width: 0;
   display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
 .card > h3:only-child { grid-row: 1 / -1; }
-.card.fainted { filter: grayscale(1); opacity: 0.55; }
+.bcard.fainted { filter: grayscale(1); opacity: 0.55; }
 /* not enough room for the radar: hidden; the IV row shows the tiers under the
    values and the verdict under the total */
 .iv-tier { display: none; font-size: 0.85em; }
@@ -616,10 +616,10 @@ table.moves.compact .type { min-width: 0; }
 .stage-num.left.inside { right: auto; left: calc(50% - var(--n) * 50% / 6 + 3px); }
 .up .stage-num { color: var(--ok); } .down .stage-num { color: var(--bad); }
 .stage-num.inside { color: var(--bg); }
-.stage-row.neutral > .stage-label, .stage-row.neutral > .stage-value { opacity: 0.55; }
+.stage-row.neutral > .stage-label, .stage-row.neutral > .stage-value:not(.up, .down) { opacity: 0.55; }
 .stage-value { font-weight: 600; }
-.stage-row.up .stage-value { color: var(--ok); }
-.stage-row.down .stage-value { color: var(--bad); }
+.stage-value.up { color: var(--ok); }
+.stage-value.down { color: var(--bad); }
 .status-row { min-height: 1.1rem; margin-top: 0.15rem; }
 .status-slot { display: flex; justify-content: center; }
 
@@ -963,6 +963,7 @@ table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 main:has(> #loading:not([hidden])) > .screen, main:has(> #connect:not([hidden])) > .screen { flex: 0 0 auto; }
 /* nothing connected: the connect panel instead of the screen (Party / Battle / PC:
    its toolbar and list), which takes no room, so the panel sits at the same place on each */
+main:has(> #loading:not([hidden])) #daycare-empty, /* (not known yet whether somebody is there) */
 main:has(> #connect:not([hidden])) > .screen, main:has(> #nodata:not([hidden])) > .screen,
 main:has(> #status:not([hidden])) > .screen { display: none; }
 /* PC | Day Care: two dots just above the nav (the page shown lighter) */
@@ -1111,7 +1112,7 @@ html.anim-normal :is(#party, .rows > .row):has(> .drawer.open) > .carousel, html
 .field-dot { position: relative; display: block; }
 .bt-head > .field-dot { grid-area: icon; align-self: start; }
 :is(.drawer-mon.on-field, .field-dot)::after {
-  content: ""; position: absolute; top: 3px; right: 3px; width: 0.55rem; height: 0.55rem; border-radius: 50%;
+  content: ""; position: absolute; top: 3px; left: 3px; width: 0.55rem; height: 0.55rem; border-radius: 50%;
   background: #ff5a48; box-shadow: 0 0 0 2px var(--panel);
 }
 /* on the right edge: everything mirrored */
@@ -1223,3 +1224,5 @@ input.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
     #battle .bcard .viz.battle .stages { padding-top: 0.5rem; }
   }
 }
+/* Settings that make sense only on a phone (main.js onPC) */
+html.pc .phone-only { display: none !important; }

@@ -89,7 +89,7 @@ test("a snapshot draws the page (after fetching the ROM's catalog once)", async 
   assert.equal(dom.connect.hidden, true, "the connect panel must disappear");
   assert.equal(dom.party.hidden, false);
   assert.ok(dom.party.textContent.includes("PIDGEY") && dom.party.textContent.includes("Verdict"));
-  assert.ok(dom.info.textContent.startsWith("Currently using "), "backend name/version: in Settings");
+  assert.ok(dom.info.textContent.startsWith("Using "), "backend name/version: in Settings");
   assert.equal(dom.game.textContent, snap.game.name, "ROM name under the connection chip");
   assert.equal(dom.rows.hidden, true, "no battle in the example");
   assert.equal(dom["screen-party"].className, "screen fill", "out of battle: the card fills the screen");
@@ -152,10 +152,12 @@ test("a battle snapshot draws the battle cards", () => {
   an(dom.rows.children[1].children[0].children).children[0].listeners.click[0](); // back to open
   assert.deepEqual(foeSlides.map((s) => s.className), ["slide active"]);
   assert.ok(foeSlides[0].findAll((e) => e.className.startsWith("stage-row")).length > 0, "foe stage chart");
-  // a fainted opponent is greyed out
+  // a fainted opponent: its full card keeps its colors (FNT says it), its icon in the bar is grey
   const ko = { ...battle, seq: 44, opponent: { lastBattle: false, party: [snap.party[1], { ...snap.party[0], slot: 1, hp: { current: 0, max: 35 } }] } };
   source.handlers.snapshot({ data: JSON.stringify(ko) });
-  assert.ok(dom.rows.children[0].children[0].children[1].children[0].className.includes("fainted"));
+  const koCard = dom.rows.children[0].children[0].children[1].children[0];
+  assert.ok(!koCard.className.includes("fainted") && koCard.textContent.includes("FNT"));
+  assert.equal(dom.rows.children[0].findAll((e) => e.className.includes("drawer-mon") && e.className.includes("fainted")).length, 1);
   assert.equal(dom.rows.children[1], own, "rows kept across snapshots");
 });
 
@@ -422,6 +424,7 @@ test("Settings: base stats and the default chart in battle apply and are saved a
   assert.equal(hasBase(), false);
   // the Battle screen's chart (tests/battlenav.test.js): the Party screen's cards keep the IV radar
   assert.equal(dom["battle-chart"].value, "0", "default: the IVs");
+  assert.deepEqual(dom["battle-chart"].children.map((o) => o.textContent), ["IVs", "EVs", "Damage Taken + EVs", "Damage Taken + IVs"], "the phone's layout");
   dom["battle-chart"].value = "2";
   dom["battle-chart"].listeners.change[0]();
   await new Promise((r) => setTimeout(r, 0));

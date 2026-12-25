@@ -46,6 +46,8 @@ html.desk main > :is(#status, #loading, #connect, #nodata, #screen-games, #scree
 /* the PC's and the Day Care's lists (their screens) as the list column */
 html.desk :is(#screen-box, #screen-daycare):not([hidden]) { grid-column: 1; width: 27rem; display: flex; flex-direction: column; gap: 0.5rem;
   padding: 0.6rem 0.5rem 0; background: var(--panel2); border-right: 1px solid var(--border); overflow: hidden; touch-action: auto; }
+/* (a message in their place, e.g. no host connected: hidden, as every screen in styles.css) */
+html.desk main:has(> :is(#connect, #nodata, #status):not([hidden])) > :is(#screen-box, #screen-daycare) { display: none; }
 html.desk #box, html.desk #daycare { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 0.6rem; }
 html.desk #daycare { display: grid; align-content: start; gap: 1rem; }
 html.desk :is(#screen-box, #screen-daycare).bare { grid-column: 1 / -1; width: auto; background: none; border: 0; }
@@ -296,6 +298,9 @@ html.desk :is(#dlist, #ddetail) .stg-num.down {color: #e5604d;}
 html.desk :is(#dlist, #ddetail) .stg-lab {font-size: 0.78em; color: var(--muted);}
 html.desk :is(#dlist, #ddetail) .stg-val {font-size: 0.85em; font-weight: 700;}
 html.desk :is(#dlist, #ddetail) .stg-col.zero .stg-val {font-weight: 400; color: var(--muted);}
+html.desk :is(#dlist, #ddetail) .stg-col .stg-val.up {font-weight: 700; color: var(--ok);}
+html.desk :is(#dlist, #ddetail) .stg-col .stg-val.down {font-weight: 700; color: #e5604d;}
+html.desk #ddetail .pane.fainted {filter: grayscale(1); opacity: 0.55;}
 @container detail (max-width: 66rem) {
 html.desk :is(#dlist, #ddetail) .head .stg {grid-column: 2; grid-row: 1 / 3;}
 html.desk.dbattle :is(#dlist, #ddetail) .head .verdict {grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2em 0.7em; justify-content: start; text-align: left;}

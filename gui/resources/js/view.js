@@ -1,7 +1,7 @@
 // DOM rendering of the data: one card per Pokemon (header with icon, types,
 // names and nature; IV radar chart; stats table, EXP bar, Hidden Power,
 // ability, analysis, EV yield). Mobile first: see styles.css.
-import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, applyStage,
+import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, battleStat,
   expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts, shortCount } from "./lib/format.js";
@@ -159,15 +159,15 @@ export function statusBadge(status, hp) {
 
 // Stat stages of a Pokemon on the field: per stat a bar from the zero axis (one line through
 // every row) toward its stage, -6 left to +6 right (red = down, green = up), the stage written at
-// the bar's end (inside it at ±5 and ±6), and the stat after the stage multiplier; rows at 0
-// dimmed. Acc/Eva: the bar is this Pokemon's stage, the value a hit chance against the
+// the bar's end (inside it at ±5 and ±6), and the stat as the turn uses it (battleStat: the stage,
+// paralysis; green / red when above / below the plain stat); rows at 0 dimmed. Acc/Eva: the bar is this Pokemon's stage, the value a hit chance against the
 // rival on the field (100%-accuracy move, at most 100%): Acc = this Pokemon hitting the
 // rival, Eva = the rival hitting this Pokemon (rival stages 0 if unknown, e.g.
 // doubles). Last row: the status badge, centered on the zero line. Every chart
 // has the same rows, so two charts centered in the same grid row line up.
-export function stageChart(b, t, rival = null, statusEl = null) {
-  const row = (label, stage, value, good = stage > 0) => {
-    const dir = stage === 0 ? " neutral" : good ? " up" : " down";
+export function stageChart(b, t, rival = null, statusEl = null, abilityId = null) {
+  const row = (label, stage, value, valueDir = stage > 0 ? "up" : stage < 0 ? "down" : "") => {
+    const dir = stage === 0 ? " neutral" : stage > 0 ? " up" : " down";
     const side = stage > 0 ? " right" : " left", n = Math.abs(stage);
     const bar = stage === 0 ? [] : [
       el("span", { class: "stage-fill" + side, style: `--n: ${n}` }),
@@ -175,13 +175,13 @@ export function stageChart(b, t, rival = null, statusEl = null) {
     return el("div", { class: "stage-row" + dir },
       el("span", { class: "stage-label" }, label),
       el("span", { class: "stage-track" }, bar),
-      el("span", { class: "stage-value" }, value ?? ""));
+      el("span", { class: "stage-value" + (valueDir ? ` ${valueDir}` : "") }, value ?? ""));
   };
   const acc = b.stages.acc ?? 0, eva = b.stages.eva ?? 0;
   const rAcc = rival?.stages.acc ?? 0, rEva = rival?.stages.eva ?? 0;
   return el("div", { class: "stages" },
     el("div", { class: "stage-list" },
-      STAT_KEYS.slice(1).map((k) => row(STAT_LABELS[k], b.stages[k] ?? 0, applyStage(b.stats[k], b.stages[k] ?? 0))),
+      STAT_KEYS.slice(1).map((k) => { const s = battleStat(b, k, abilityId); return row(STAT_LABELS[k], b.stages[k] ?? 0, s.value, s.dir); }),
       row(t("acc"), acc, `${hitChance(acc, rEva)}%`),
       row(t("eva"), eva, `${hitChance(rAcc, eva)}%`)),
     el("div", { class: "stage-row status-row" }, el("span"), el("span", { class: "status-slot" }, statusEl), el("span")));
@@ -203,7 +203,7 @@ export function monIcon(url, mark = null) {
   if (url) img.className = "icon-img";
   return el("span", { class: "icon has-mark" }, url ? img : null, el("img", { class: "held-mark", src: mark, alt: "" }));
 }
-// In a battle, a Pokemon on the field: a small red dot at its icon's top right (as in the party bars)
+// In a battle, a Pokemon on the field: a small red dot at its icon's top left (as in the party bars)
 const fieldDot = (icon, ctx) => (ctx.onField ? el("span", { class: "field-dot" }, icon) : icon);
 const markOf = (mon, icons) => (mon.heldItemId > 0 && !mon.isEgg ? icons?.("item") ?? null : null);
 
@@ -527,7 +527,7 @@ export function monCard(mon, label, ctx) {
   const radar = foeOfTrainer ? matchupWrap(sp, catalog, t, !!ctx.battle) : chartWrap(mon, ctx,
     ivRadar(mon.ivs, { ivMax, verdict: result?.verdict.tier ?? null, compact: !!ctx.battle, unknown }), unknown);
   const stages = ctx.battle
-    ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null;
+    ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null;
   // (a trainer's Pokemon on the field: the damage radar above the stage chart, not beside it)
   const viz = radar || stages
     ? el("div", { class: "viz" + (radar && stages ? " battle" + (foeOfTrainer ? " stacked" : "") : stages ? " stages-only" : "") }, radar, stages) : empty();
@@ -606,14 +606,13 @@ export function monCard(mon, label, ctx) {
   // first type as a class: the card's tint (styles.css)
   const firstType = sp ? catalog.types[sp.types[0]] : null;
   const typeClass = firstType ? ` type-${typeSlug(firstType)}` : "";
-  // fainted (0 HP; on the field the battle's HP): drawn in grey, with FNT
-  const hpNow = ctx.battle?.hp ?? mon.hp;
-  const fainted = !mon.isEgg && hpNow?.current === 0 ? " fainted" : "";
+  // (a fainted Pokemon's full card keeps its colors, to be read easily: only the FNT badge says it;
+  // the Battle screen's cards and the icons elsewhere go grey)
   const noRadar = radar && ctx.radarHidden ? " no-radar" : "";
   // the front's sections (children 2-5) turn away when the card is flipped (one shared state, main.js)
   const back = ctx.onFlip ? [cardBack(mon, ctx), flipButton(ctx)] : [];
   const flipped = ctx.onFlip && ctx.flipped ? " flipped" : "";
-  return el("article", { class: "card" + typeClass + fainted + noRadar + flipped + chartClass(mon, ctx),
+  return el("article", { class: "card" + typeClass + noRadar + flipped + chartClass(mon, ctx),
     "data-flip": ctx.onFlip ? ctx.flipGroup ?? null : null, ...chartAttrs(mon, ctx) }, cardHeader(mon, ctx), viz, table, facts, analysis, back);
 }
 
@@ -661,7 +660,7 @@ export function battleCard(mon, ctx, onOpen) {
     ivRadar(mon.ivs, { ivMax: snap.game?.rules?.ivMax ?? 31, verdict, compact: true, unknown: foeOfTrainer }), foeOfTrainer);
   const fallback = verdict ? el("div", { class: "iv-fallback" }, el("span", { class: "muted" }, "IV"),
     el("span", { class: tierClass(verdict) }, verdict)) : null;
-  const stages = withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null, mon, ctx);
+  const stages = withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null, mon, ctx);
   const viz = el("div", { class: "viz" + (stages ? " battle" : "") }, radar, fallback, stages);
   // the back (ctx.onFlip: the Battle screen's own state): the moves only, behind the charts
   const flip = !!ctx.onFlip;
@@ -703,7 +702,7 @@ export function battleTile(mon, ctx, onOpen) {
   const hp = ctx.battle?.hp ?? mon.hp ?? null;
   const firstType = sp ? catalog.types[sp.types[0]] : null;
   const flip = !!ctx.onFlip;
-  const stages = withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp)) : null, mon, ctx);
+  const stages = withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null, mon, ctx);
   const exp = hp && ctx.own && mon.exp ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null;
   // the stage chart (your own: with the EXP bar above it) and, behind them, the moves (the
   // tile's back): one area that turns; the header (name, level, HP) stays

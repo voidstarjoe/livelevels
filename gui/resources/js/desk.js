@@ -4,7 +4,7 @@
 // chart at once (no taps to cycle), sized to the room; picking VS shows the field: one pane
 // per Pokemon on the field with what changes turn by turn. Its CSS is desk.css.
 import { el, monIcon, hpBlock, expBlock, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow } from "./view.js";
-import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, applyStage,
+import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, battleStat, slowedByParalysis,
   hpBar, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts } from "./lib/format.js";
@@ -15,7 +15,7 @@ const $ = (id) => document.getElementById(id);
 const sum = (o) => STAT_KEYS.reduce((a, k) => a + (o?.[k] ?? 0), 0);
 const typeSlug = (name) => String(name ?? "").toLowerCase().replace(/[^a-z]/g, "") || "unknown";
 const badge = (name, short = false) => el("span", { class: `dbadge type-${typeSlug(name)}` }, short ? String(name).slice(0, 3) : name);
-const colored = (text) => markedParts(text.replace(/ -> /g, " → ")).map((p) => (p.kind ? el("span", { class: "an-" + p.kind }, p.text) : p.text));
+const colored = (text) => markedParts(text).map((p) => (p.kind ? el("span", { class: "an-" + p.kind }, p.text) : p.text));
 const VERDICT_KIND = { ideal: "best", good: "good", neutral: null, poor: "warn", harmful: "bad" };
 const verdictWord = (t, v) => el("span", { class: VERDICT_KIND[v] ? "an-" + VERDICT_KIND[v] : null }, t("verdict." + v));
 const STAGE_KEYS = ["atk", "def", "spe", "spa", "spd", "acc", "eva"];
@@ -283,6 +283,12 @@ export function deskDraw(animate = false) {
 const dmonIcon = (url, mark, big, extra) => el("span", { class: "dicon" + (big ? " big" : "") }, monIcon(url, mark), extra);
 const genderOfMon = (mon, sp) => { const g = genderOf(mon.pid, sp?.genderRatio); return g ? el("span", { class: g === "male" ? "m" : "f" }, g === "male" ? "♂" : "♀") : null; };
 
+// the status badge; hovered, it says what the status does
+function statusTip(status, hp, t, abilityId) {
+  const b = statusBadge(status, hp);
+  if (b && status && hp?.current !== 0) b.title = t(`effect.${status === "par" && !slowedByParalysis(status, abilityId) ? "parQuickFeet" : status}`);
+  return b;
+}
 // identity: icon (status at its bottom left), name, gender, shiny, types;
 // level, item, (opponent) EV yield; HP / EXP (or hatch) bars; a Day Care's steps and fee
 function whoBlock(mon, ctx) {
@@ -290,7 +296,7 @@ function whoBlock(mon, ctx) {
   const sp = catalog.species[String(mon.speciesId)];
   const name = speciesName(snap, mon.speciesId);
   const hp = ctx.battle?.hp ?? mon.hp ?? null;
-  const status = mon.isEgg ? null : statusBadge(ctx.battle ? ctx.battle.status : mon.status, hp); // (on the field: the battle's, more current)
+  const status = mon.isEgg ? null : statusTip(ctx.battle ? ctx.battle.status : mon.status, hp, t, abilityOf(catalog, mon)?.id); // (on the field: the battle's, more current)
   const item = mon.heldItemId > 0 && !mon.isEgg ? catalog.items?.[String(mon.heldItemId)] ?? `#${mon.heldItemId}` : null;
   const url = ctx.icons(iconName(mon), true);
   const eff = natureEffect(mon.natureId);
@@ -316,19 +322,21 @@ function whoBlock(mon, ctx) {
       ctx.daycare.cost != null ? el("span", {}, el("span", { class: "muted" }, t("daycare.cost")), " ", `${ctx.daycare.cost.toLocaleString("en-US")}₽`) : null) : null);
 }
 // the stage chart: a column per stat, a bar from the zero line up or down, the stage at its end;
-// under it the stat with the stage applied (Acc / Eva: the hit chance of a 100% move vs the rival)
-function stagesBlock(b, ctx) {
+// under it the stat as the turn uses it (battleStat: the stage, paralysis; Acc / Eva: the hit chance of a 100% move vs the rival)
+function stagesBlock(b, ctx, abilityId) {
   const { t } = ctx, rv = ctx.rival;
   const cols = STAGE_KEYS.map((k) => {
     const v = b.stages?.[k] ?? 0, h = Math.abs(v) / 6 * 50;
+    const stat = b.stats?.[k] != null ? battleStat(b, k, abilityId) : null; // (null: acc, eva)
+    const dir = stat ? stat.dir : v > 0 ? "up" : v < 0 ? "down" : "";
     const val = k === "acc" ? `${hitChance(v, rv?.stages?.eva ?? 0)}%` : k === "eva" ? `${hitChance(rv?.stages?.acc ?? 0, v)}%`
-      : b.stats?.[k] != null ? applyStage(b.stats[k], v) : "";
+      : stat?.value ?? "";
     const bar = v ? [el("i", { class: `stg-bar ${v > 0 ? "up" : "down"}`, style: `height:${h}%` }),
       el("b", { class: `stg-num ${v > 0 ? "up" : "down"}`, style: `${v > 0 ? "bottom" : "top"}:calc(50% + ${h}% + 1px)` }, `${v > 0 ? "+" : ""}${v}`)] : null;
     return el("div", { class: "stg-col" + (v ? "" : " zero") }, el("div", { class: "stg-track" }, bar),
-      el("span", { class: "stg-lab" }, k === "acc" ? t("acc") : k === "eva" ? t("eva") : STAT_LABELS[k]), el("span", { class: "stg-val" }, String(val)));
+      el("span", { class: "stg-lab" }, k === "acc" ? t("acc") : k === "eva" ? t("eva") : STAT_LABELS[k]), el("span", { class: "stg-val" + (dir ? ` ${dir}` : "") }, String(val)));
   });
-  return el("div", { class: "stg" }, el("span", { class: "stg-title" }, t("desk.stages"), " ", statusBadge(b.status, b.hp)),
+  return el("div", { class: "stg" }, el("span", { class: "stg-title" }, t("desk.stages"), " ", statusTip(b.status, b.hp, t, abilityId)),
     el("div", { class: "stg-grid" }, cols));
 }
 // the moves: type (3 letters), name, Cat, Pow, Acc, PP; on the field a × column per Pokemon of the
@@ -533,11 +541,11 @@ function fieldView(env) {
     cyc.classList.add("cyc");
     if (cycle.length > 1) { cyc.classList.add("can"); cyc.title = t("desk.nextChart"); cyc.dataset.cycle = cycle.join(" "); cyc.dataset.key = key;
       makers.set(cyc, { lazy, caps }); }
-    const p = el("div", { class: "pane" + (ca ? "" : " no-ca") + (typeOf(m, snap) ? ` type-${typeSlug(typeOf(m, snap))}` : ""), "data-key": key },
+    const p = el("div", { class: "pane" + (a.hp?.current === 0 ? " fainted" : "") + (ca ? "" : " no-ca") + (typeOf(m, snap) ? ` type-${typeSlug(typeOf(m, snap))}` : ""), "data-key": key },
       el("div", { class: "pane-in" },
         whoBlock(m, ctx),
         result && !dbl ? verdictBlock(result, ctx, "sverdict") : null, // (wide pane: beside the name, instead of over the charts)
-        stagesBlock(a, ctx),
+        stagesBlock(a, ctx, abilityOf(snap.catalog, m)?.id),
         el("div", { class: "pcharts" },
           result ? verdictBlock(result, ctx, "pverdict") : null,
           ca ? (() => { const d = drawEl(ca, lazy(ca), caps[ca]); d.classList.add("ca"); return d; })() : null,
@@ -565,7 +573,7 @@ function renderList(env) {
     const hp = a?.hp ?? m.hp;
     const sp = snap.catalog.species[String(m.speciesId)];
     const fnt = !m.isEgg && hp?.current === 0;
-    const status = m.isEgg ? null : statusBadge(a ? a.status : m.status, hp);
+    const status = m.isEgg ? null : statusTip(a ? a.status : m.status, hp, t, abilityOf(snap.catalog, m)?.id);
     const pct = (x) => `${Math.max(0, Math.min(100, x * 100)).toFixed(1)}%`;
     const exp = own && m.exp && !m.isEgg ? (expProgress(m.exp)?.fraction ?? 1) : null;
     const b = el("button", { type: "button", class: "drow" + (own ? "" : " foe") + (key === state.sel ? " on" : "") + (a ? " field" : "") + (fnt ? " fnt" : ""),

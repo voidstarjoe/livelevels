@@ -105,3 +105,21 @@ test("field order as seen in the game: yours left to right, the opponent's mirro
   assert.deepEqual(fieldOrder(active, "player").map((a) => a.position), [0, 2]);
   assert.deepEqual(fieldOrder(active, "opponent").map((a) => a.position), [3, 1]);
 });
+
+test("games where each move has its own category (Gen 4+), and abilities told by the backend", async () => {
+  const { isSpecialMove, isHiddenPowerSpecial } = await import("../resources/js/lib/mechanics.js");
+  const { abilityOf } = await import("../resources/js/lib/model.js");
+  const byMove = { physicalSpecial: "by-move" }, byType = { physicalSpecial: "by-type" };
+  assert.equal(isSpecialMove({ type: 10, category: "physical" }, byMove), false); // Fire Punch
+  assert.equal(isSpecialMove({ type: 0, category: "special" }, byMove), true);
+  assert.equal(isSpecialMove({ type: 10, category: "status" }, byMove), null);
+  assert.equal(isSpecialMove({ type: 10 }, byType), true);
+  assert.equal(isSpecialMove({ type: 0 }, byType), false);
+  assert.equal(isSpecialMove(undefined, byMove), null);
+  assert.equal(isHiddenPowerSpecial(1, byMove), true);
+  assert.equal(isHiddenPowerSpecial(1, byType), false);
+  assert.equal(isHiddenPowerSpecial(10, byType), true);
+  const catalog = { species: { 1: { abilities: [5, 6, 7] } }, abilities: { 5: { name: "A" }, 6: { name: "B" }, 7: { name: "C" } } };
+  assert.equal(abilityOf(catalog, { speciesId: 1, abilitySlot: 2, abilityId: 7 }).name, "C");
+  assert.equal(abilityOf(catalog, { speciesId: 1, abilitySlot: 1 }).name, "B");
+});

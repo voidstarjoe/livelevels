@@ -58,6 +58,17 @@ export function isSpecialType(typeId, rules) {
   return typeId >= 10 && typeId <= 17;
 }
 
+// Is a damaging move special? By its type (above) or, in the games where each move has its
+// own category (Gen 4+), by catalog.moves[id].category; null: neither (a status move, unknown).
+export function isSpecialMove(move, rules) {
+  if (move?.category) return move.category === "status" ? null : move.category === "special";
+  return move?.type == null ? null : isSpecialType(move.type, rules);
+}
+// Hidden Power: always special where moves have their own category, by its type before
+export function isHiddenPowerSpecial(typeId, rules) {
+  return isSpecialType(typeId, rules) ?? true;
+}
+
 // Hidden Power type ID and power from the IVs (Gen 3 formula). The 16
 // possible types are all types except Normal (0) and "???" (9).
 // A move's type against a defender's types (1 or 2): the product of the type

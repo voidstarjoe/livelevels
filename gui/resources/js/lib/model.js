@@ -39,11 +39,11 @@ export function battleSummary(snap) {
   return { kind: b.kind, double: b.double, pending: b.pending, active };
 }
 
-// The ability a Pokemon has: its species lists two IDs; abilitySlot picks one,
-// falling back to the first when the second is empty. { id, name, description } or null.
+// The ability a Pokemon has: the backend tells it (abilityId, Gen 5), or its species lists two
+// IDs and abilitySlot picks one, falling back to the first when the second is empty. { id, name, description } or null.
 export function abilityOf(catalog, mon) {
   const ids = catalog.species?.[String(mon.speciesId)]?.abilities ?? [0, 0];
-  const id = mon.abilitySlot === 1 && ids[1] !== 0 ? ids[1] : ids[0];
+  const id = mon.abilityId ? mon.abilityId : mon.abilitySlot === 1 && ids[1] !== 0 ? ids[1] : ids[0];
   const a = catalog.abilities?.[String(id)];
   return a ? { id, ...a } : null;
 }

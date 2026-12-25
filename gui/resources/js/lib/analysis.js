@@ -7,7 +7,7 @@
 // - the verdict: where its weighted Lv.100 stats sit between the worst and the best
 //   specimen of its species (IVs 0..31, worst..best nature, the same EV plan), so the
 //   IVs and the nature count in the same unit, stat points.
-import { STAT_KEYS, NATURES, natureEffect, hiddenPower, isSpecialType, calcStats, TIERS } from "./mechanics.js";
+import { STAT_KEYS, NATURES, natureEffect, hiddenPower, isSpecialType, isSpecialMove, isHiddenPowerSpecial, calcStats, TIERS } from "./mechanics.js";
 
 const LEVEL = 100;
 const NEUTRAL = 0; // Hardy
@@ -38,7 +38,7 @@ function bestMoves(species, catalog, rules) {
   for (const id of ids) {
     const m = catalog.moves[String(id)];
     if (!m || m.power <= 1) continue; // (1: computed by the move, e.g. Hidden Power)
-    const special = isSpecialType(m.type, rules);
+    const special = isSpecialMove(m, rules);
     if (special == null) continue;
     const k = special ? "special" : "physical";
     best[k] = Math.max(best[k], m.power);
@@ -181,7 +181,7 @@ export function analyze(mon, catalog, rules) {
   // Hidden Power uses the same attack stat as every other move of its category: what
   // matters is whether the category fits; then its type: one of its own (STAB) or not
   const hp = hiddenPower(mon.ivs);
-  const special = isSpecialType(hp.typeId, rules) === true;
+  const special = isHiddenPowerSpecial(hp.typeId, rules);
   const usesStat = special ? "spa" : "atk";
   let usefulness;
   if (j.role === "defensive") usefulness = "defensive";

@@ -5,6 +5,7 @@
 | Folder | What |
 |---|---|
 | `backends/mgba/` | the mGBA backend: `livelevels.lua` (entry point), `livelevels/` (modules: game detection, one data-only profile per ROM, the Gen 3 decoding, the DTOs, the HTTP/SSE server), `tests/`, `tools/` |
+| `backends/retroarch/` | the RetroArch backend, in Go: `internal/retroarch` (the network commands), `internal/nds` (ROM files), `internal/gen5` (the Pokémon structures, the ROM's tables, the live state), `internal/contract` (the messages), `internal/server` (HTTP/SSE) |
 | `gui/` | the app's pages (`resources/`: HTML, CSS, JS modules, i18n), the Neutralinojs desktop shell, `tests/` |
 | `mobile/` | the Android app (Capacitor), wrapping `gui/resources` |
 | `docs/` | the [documentation](../README.md); `docs/dev/` the [contract](#the-contract-v2) between backend and app, with examples |
@@ -147,7 +148,9 @@ and added `game.romId`, `save` and `boxes`. Added later in v2 (2026-12-14): `gam
 (2026-12-16) `daycare`; Mon `moves`, `origin`, battle `active[].moves`, `catalog.moves`,
 `catalog.typeChart`, `catalog.locations`, `save.playerFemale` (a GUI that kept an older catalog without `moves` fetches it again);
 (2026-12-17) `catalog.expMax` (likewise fetched again when missing); (2026-12-18) `catalog.dataVersion`
-(a kept catalog with a lower one, or none, is fetched again).
+(a kept catalog with a lower one, or none, is fetched again); (2026-12-25, for Gen 5) Mon `form`, `icon`,
+`abilityId`, `origin.metDate`, `abilitySlot` 2; `rules.hatchLevel`; catalog moves' `category`, species' `form`,
+`baseSpecies`, `forms`; the icons of forms.
 
 ### Transport
 
@@ -165,7 +168,7 @@ on the host the page came from.
 | `GET /catalog` | The ROM's whole [catalog](#catalog) as `application/json`. 503 while no supported game is loaded. |
 | `GET /box/<n>` | PC box `n` (0-based, below the number of box hashes in the snapshot) as `application/json` (see [Box](#box)). 404 for no such box or while the PC data is not readable, 503 while no supported game is loaded. |
 | `GET /pair` | The phone pairing page (`text/html`, for a person, not the GUI): one QR code per LAN address of the PC (see [Pairing](#pairing)). |
-| `GET /icon/<speciesId>`, `GET /icon/egg` | The species' menu icon as `application/json` (see [Icon](#icon)). 404 for an unknown species, 503 while no supported game is loaded. |
+| `GET /icon/<speciesId>`, `GET /icon/egg` | The species' menu icon (or a Mon's `icon`: a form's, a female's) as `application/json` (see [Icon](#icon)). 404 for an unknown species, 503 while no supported game is loaded. |
 | `GET /icon/item` | The mark the game draws over the icon of a Pokémon holding an item (8×8, same format). 404 if the profile doesn't know it. |
 
 All responses carry `Access-Control-Allow-Origin: *` and `Cache-Control: no-cache`.
@@ -245,7 +248,7 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | `profile` | backend profile that recognized the ROM, e.g. `frlgplus`, `firered-us-1.0`, `emerald-us` |
 | `family` | the game the saves belong to, e.g. `frlgplus`: the same across versions of a ROM (a new release changes `romId`, maybe `profile`, not `family`). With `save.id` it identifies a game |
 | `name` | display name |
-| `generation` | 3 |
+| `generation` | 3, 5 |
 | `language` | language of the ROM texts (`en`, …) |
 | `rules.ivMax` | 31 |
 | `rules.evCapStat` | max EVs per stat (252 in FRLG+, 255 in vanilla Gen 3) |
@@ -254,6 +257,7 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | `rules.physicalSpecial` | `"by-type"` (Gen 1–3: the move's type decides) or `"by-move"` (Gen 4+) |
 | `rules.natureBoost` | `[110, 90]`: raised/lowered stat multiplier, in percent |
 | `rules.hatchAbilities` | bool: a party Pokémon with Flame Body or Magma Armor makes eggs lose 2 cycles at a time instead of 1 (FRLG+, Emerald; not vanilla FRLG/RS) |
+| `rules.hatchLevel` | level of a hatched Pokémon (missing: 5, Gen 3's) |
 | `rules.timeEvolutions` | what the game's "day"/"night" friendship evolutions (Espeon, Umbreon) need: `"clock"` (the time of day), `"location"` (FRLG+: outdoors = day, indoors or caves = night), `"none"` (they never happen: vanilla FRLG has no clock), or null if unknown |
 | `settings.ivCalc` | FRLG+ Key System "IV Calculation": `"actual"`, `"perfect"`, `"zero"`, or null if unknown |
 | `settings.evCalc` | FRLG+ Key System "EV Calculation": `"actual"`, `"zero"`, or null if unknown |
@@ -263,14 +267,17 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | Field | Type | Meaning |
 |---|---|---|
 | `slot` | int | position in party/box (1-based) |
-| `pid` | int | personality value (identifies the Pokémon; nature = `pid % 25`) |
+| `pid` | int | personality value (identifies the Pokémon; Gen 3: nature = `pid % 25`) |
 | `otId` | int | original trainer ID as stored by the game (Gen 3: u32, visible TID in the low 16 bits, secret SID in the high 16 bits). With `pid` it decides shininess |
 | `nickname` | string | |
-| `speciesId` | int | key into `catalog.species` |
+| `speciesId` | int | key into `catalog.species`; a form with stats of its own has its own entry (see `baseSpecies` there) |
+| `form` | int | Gen 5: the form's number, 0 = the first (index into the species' `forms`) |
+| `icon` | string | Gen 5: the name of its icon, for `GET /icon/<icon>`; missing: `speciesId` |
 | `level` | int | |
 | `exp` | object | `total`, `levelStart` (EXP needed for the current level), `nextLevel` (for level+1; null at max level) |
 | `natureId` | int | 0–24 |
-| `abilitySlot` | int | 0 or 1: which entry of the species' `abilities` it has (if the second is 0, the first applies) |
+| `abilitySlot` | int | 0 or 1: which entry of the species' `abilities` it has (if the second is 0, the first applies); Gen 5: 2 = the hidden one |
+| `abilityId` | int | Gen 5: the ability it has, a key into `catalog.abilities`; when present it wins over `abilitySlot` |
 | `ivs`, `evs` | stats | |
 | `stats` | stats | stats stored by the game (they change only at level up, PC withdrawal, vitamins…) |
 | `hp` | object | `current`, `max` |
@@ -281,7 +288,7 @@ When `status.state` is not `"ok"`, the other state fields may be empty or missin
 | `friendship` | int | 0–255; an egg: the egg cycles left before it hatches (the game keeps them in the same byte), see `eggSteps` |
 | `heldItemId` | int | 0 = none; the name is `catalog.items[id]` |
 | `moves` | array | the known moves in the game's order (empty slots left out): `{ "id", "pp", "ppMax" }`; `id` is a key into `catalog.moves`, `ppMax` counts the PP Ups used (base + 20% of the base each, up to 3) |
-| `origin` | object | `otName` (original trainer's name), `otFemale` (bool: the game writes the name in red), `metLocation` (key into `catalog.locations`), `metLevel` (0 = hatched from an egg), `game` (game of origin: 1 Sapphire, 2 Ruby, 3 Emerald, 4 FireRed, 5 LeafGreen, 15 Colosseum/XD), `ball` (the Poké Ball's item ID, a key into `catalog.items`) |
+| `origin` | object | `otName` (original trainer's name), `otFemale` (bool: the game writes the name in red), `metLocation` (key into `catalog.locations`), `metLevel` (0 = hatched from an egg), `metDate` (`YYYY-MM-DD` or null; Gen 5), `game` (game of origin: 1 Sapphire, 2 Ruby, 3 Emerald, 4 FireRed, 5 LeafGreen, 7 HeartGold, 8 SoulSilver, 10 Diamond, 11 Pearl, 12 Platinum, 15 Colosseum/XD, 20 White, 21 Black), `ball` (the Poké Ball's item ID, a key into `catalog.items`) |
 
 Box Pokémon have no `stats`, `hp` or `status` (the game does not store them there). Their `level` is
 not stored either: the backend derives it from `exp.total` and the species' growth rate.
@@ -311,12 +318,12 @@ use, the item names, the moves, the type chart and the location names. `v` and `
 
 | Field | Meaning |
 |---|---|
-| `species[id]` | `name`, `baseStats` (stats), `types` (type IDs, 1 or 2), `growthRate` (0–5), `genderRatio` (0 = always male, 254 = always female, 255 = genderless; otherwise female when `pid & 0xFF` < ratio), `nationalDex` (National Pokédex number, null if none), `evYield` (stats, 0–3 each), `abilities` (2 ability IDs, 0 = none), `evolutions` (`{method, param, target}`; method numbers as in the game), `eggCycles` (cycles of 256 steps to hatch its egg), `eggGroups` (2 IDs, the same twice when it has one), `learnset` (`[level, move]` pairs in the game's order), `eggMoves` (move IDs), `machines` (indexes into `machines`: the TMs and HMs it can learn) |
+| `species[id]` | `name`, `baseStats` (stats), `types` (type IDs, 1 or 2), `growthRate` (0–5), `genderRatio` (0 = always male, 254 = always female, 255 = genderless; otherwise female when `pid & 0xFF` < ratio), `nationalDex` (National Pokédex number, null if none), `evYield` (stats, 0–3 each), `abilities` (2 ability IDs, 0 = none), `evolutions` (`{method, param, target}`; method numbers as in the game), `eggCycles` (cycles of 256 steps to hatch its egg), `eggGroups` (2 IDs, the same twice when it has one), `learnset` (`[level, move]` pairs in the game's order), `eggMoves` (move IDs), `machines` (indexes into `machines`: the TMs and HMs it can learn). Gen 5: 3 `abilities` (the third hidden), `forms` (the forms' names, when it has more than one); forms with data of their own are more entries (IDs from 650), with `form` (its name) and `baseSpecies` |
 | `abilities[id]` | `name`, `description` |
 | `machines` | the move of each TM and HM, in order (index 0 = TM01; Gen 3: 50 TMs then 8 HMs) |
-| `types` | type names by ID (ID 9 is the unused `???` type in Gen 3) |
+| `types` | type names by ID (the same numbers for every game: Gen 3's, where 9 is the unused `???` type; a backend for a game that numbers them otherwise converts them) |
 | `items[id]` | item name (as in the game); unused IDs are left out |
-| `moves[id]` | `name`, `type` (type ID), `power` (0 = no damage; 1 = computed by the move, e.g. Hidden Power), `accuracy` (percent; 0 = never misses), `pp` (base PP) |
+| `moves[id]` | `name`, `type` (type ID), `category` (`"physical"`, `"special"`, `"status"`; only where `rules.physicalSpecial` is `"by-move"`), `power` (0 = no damage; 1 = computed by the move, e.g. Hidden Power), `accuracy` (percent; 0 = never misses), `pp` (base PP) |
 | `typeChart` | `[attacker, defender, factor]` triplets (type IDs; factor 0, 0.5 or 2); pairs not listed are ×1 |
 | `locations[id]` | name of a map section (a Pokémon's `origin.metLocation`) |
 | `expMax` | total EXP at Lv.100 for each growth rate, indexed by a species' `growthRate` (0 Medium Fast, 1 Erratic, 2 Fluctuating, 3 Medium Slow, 4 Fast, 5 Slow) |

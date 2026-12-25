@@ -2,7 +2,7 @@
 // names and nature; IV radar chart; stats table, EXP bar, Hidden Power,
 // ability, analysis, EV yield). Mobile first: see styles.css.
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, applyStage,
-  expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf, isSpecialType, typeFactor, ppState } from "./lib/mechanics.js";
+  expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts, shortCount } from "./lib/format.js";
 import { abilityOf, speciesName } from "./lib/model.js";
@@ -346,7 +346,8 @@ const HIDDEN_POWER = 237, RETURN = 216, FRUSTRATION = 218;
 // growth rates by a species' growthRate (the game's order); their i18n key
 const GROWTH = ["Medium Fast", "Erratic", "Fluctuating", "Medium Slow", "Fast", "Slow"];
 const GROWTH_KEY = ["mediumFast", "erratic", "fluctuating", "mediumSlow", "fast", "slow"];
-const GAMES = { 1: "Sapphire", 2: "Ruby", 3: "Emerald", 4: "FireRed", 5: "LeafGreen", 15: "Colosseum/XD" };
+const GAMES = { 1: "Sapphire", 2: "Ruby", 3: "Emerald", 4: "FireRed", 5: "LeafGreen", 15: "Colosseum/XD",
+  7: "HeartGold", 8: "SoulSilver", 10: "Diamond", 11: "Pearl", 12: "Platinum", 20: "White", 21: "Black" };
 // met locations that aren't map sections (Gen 3)
 const MET_SPECIAL = { 253: "met.giftEgg", 254: "met.trade", 255: "met.fateful" };
 // the damage factor of a move on the field (STAB x type chart): 0, .25, .375, .5, .75,
@@ -379,7 +380,7 @@ function movesTable(mon, ctx, compact = false) {
     if ((m.id === RETURN || m.id === FRUSTRATION) && mon.friendship != null && !mon.isEgg) {
       power = Math.floor(10 * (m.id === RETURN ? mon.friendship : 255 - mon.friendship) / 25);
     }
-    const special = type == null || !power ? null : isSpecialType(type, rules);
+    const special = type == null || !power ? null : m.id === HIDDEN_POWER ? isHiddenPowerSpecial(type, rules) : isSpecialMove(info, rules);
     // (nothing where there is no value: status moves, moves that never miss)
     const cat = special == null ? "" : special ? "SpA" : "Atk";
     const pow = power == null ? "?" : power === 0 ? "" : power === 1 ? t("move.varies") : String(power);

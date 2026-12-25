@@ -7,6 +7,8 @@ java = "temurin-21"
 # 20.0: the last version with the classic sdkmanager; from 21.0 it hands over to
 # Google's new "Android CLI", which installs itself in ~/.android and sends usage data
 android-sdk = "20.0"
+# RetroArch backend (backends/retroarch): one executable per system
+go = "1.27"
 
 [env]
 # keep npm's cache inside the project instead of ~/.npm
@@ -15,6 +17,10 @@ npm_config_cache = "{{config_root}}/.cache/npm"
 GRADLE_USER_HOME = "{{config_root}}/.cache/gradle"
 # Capacitor CLI: no usage statistics
 CAP_TELEMETRY_DISABLED = "1"
+# Go: its caches inside the project, never another Go version downloaded by itself
+GOPATH = "{{config_root}}/.cache/go"
+GOCACHE = "{{config_root}}/.cache/go-build"
+GOTOOLCHAIN = "local"
 
 # The mGBA backend lives in backends/mgba (tests and tools run from there).
 [tasks.fixture]
@@ -23,13 +29,19 @@ dir = "backends/mgba"
 run = 'python3 -I tools/sav2ram.py "$LIVELEVELS_SAV" tests/fixtures/ram.lua "$LIVELEVELS_ROM"'
 
 [tasks.test]
-description = "All offline tests: mGBA backend (Lua) + script in mGBA mode, GUI (incl. the frozen analysis reference)"
+description = "All offline tests: mGBA backend (Lua) + script in mGBA mode, GUI (incl. the frozen analysis reference), RetroArch backend (Go; more of them with LIVELEVELS_NDS and LIVELEVELS_RAM, see its rom_test.go)"
 run = [
   "cd backends/mgba && lua tests/test_backend.lua tests/fixtures/ram.lua",
   "cd backends/mgba && lua tests/test_script.lua tests/fixtures/ram.lua",
   "cd backends/mgba && lua tests/test_structs.lua tests/fixtures/ram.lua",
   "cd gui && node --test",
+  "cd backends/retroarch && go vet ./... && go test ./...",
 ]
+
+[tasks.retroarch]
+description = "Run the RetroArch backend (options after --, e.g. -- -port 8643)"
+dir = "backends/retroarch"
+run = "go run ."
 
 [tasks.gui-setup]
 description = "Install the GUI tooling and download the Neutralino binaries (network)"

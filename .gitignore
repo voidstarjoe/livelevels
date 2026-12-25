@@ -40,3 +40,9 @@ gui/.storage/
 gui/.tmp/
 gui/neutralinojs.log
 .misc/
+
+# RetroArch backend: the program built by `go build`, DS games
+backends/retroarch/retroarch
+backends/retroarch/retroarch.exe
+*.nds
+*.dsv

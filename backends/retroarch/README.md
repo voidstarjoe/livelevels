@@ -1,0 +1,37 @@
+# RetroArch backend (in development)
+
+Reads a game running in RetroArch through its network commands and serves it to the app
+([the contract](../../docs/dev/README.md)). One program, nothing else to install. It only
+ever sends reading commands.
+
+Works on **Pokemon White (US)**, code `IRAO`, on the **melonDS DS** core 1.4.0 or later.
+
+```
+mise run retroarch                  # go run .
+go run . -h                         # -port, -local, -retroarch, -rom
+```
+
+RetroArch: Settings > Network > Network Commands on. With VSync on, on some systems (seen
+on KDE, Wayland) RetroArch stops while its window is hidden, and so do the data.
+
+## Things to know
+
+- Commands are answered once per frame, those sent together in the same frame. A reply is one
+  UDP datagram: 21,800 bytes pass, 22,000 don't.
+- `GET_STATUS` gives the CRC32 of the file's first 64 MB: the ROM file, found through
+  RetroArch's history, must match it.
+- The game keeps the save's image whole in memory: party, boxes, player are at the offsets
+  of the save file.
+- In a battle, two copies of the live data exist. The second gets the result of the whole
+  turn at once, before the screen shows it: only the first is used.
+- The party's structures keep the HP and PP from before the battle until it ends.
+- The battle's setup (wild or trainer, single or double...) is read as documented by the
+  code, but only single wild battles were seen so far.
+
+## Tests
+
+`go test ./...`; with the user's own files, more of them:
+
+```
+LIVELEVELS_NDS=<white.nds> LIVELEVELS_RAM=<folder of 4 MB main memory dumps, *.bin> go test ./...
+```

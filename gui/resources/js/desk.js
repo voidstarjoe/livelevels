@@ -5,7 +5,7 @@
 // per Pokemon on the field with what changes turn by turn. Its CSS is desk.css.
 import { el, monIcon, hpBlock, expBlock, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow } from "./view.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, applyStage,
-  hpBar, hitChance, isShiny, genderOf, isSpecialType, typeFactor, ppState, expProgress } from "./lib/mechanics.js";
+  hpBar, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts } from "./lib/format.js";
 import { abilityOf, speciesName } from "./lib/model.js";
@@ -352,7 +352,7 @@ function movesTable(mon, ctx, compact = false) {
     if ((m.id === RETURN || m.id === FRUSTRATION) && mon.friendship != null && !mon.isEgg) {
       power = Math.floor(10 * (m.id === RETURN ? mon.friendship : 255 - mon.friendship) / 25);
     }
-    const special = type == null || !power ? null : isSpecialType(type, rules);
+    const special = type == null || !power ? null : m.id === HIDDEN_POWER ? isHiddenPowerSpecial(type, rules) : isSpecialMove(info, rules);
     const cat = special == null ? "" : special ? "SpA" : "Atk";
     const pow = power == null ? "?" : power === 0 ? "" : power === 1 ? t("move.varies") : String(power);
     const acc = info == null ? "?" : info.accuracy === 0 ? "" : String(info.accuracy);

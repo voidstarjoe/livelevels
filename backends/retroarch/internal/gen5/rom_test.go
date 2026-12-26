@@ -114,6 +114,9 @@ func TestIcons(t *testing.T) {
 		}
 		return i.Pixels
 	}
+	if i := d.Icon("item"); i == nil || i.Width != 8 || i.Height != 8 || i.Pixels[:24] != "001111000152251001522510" {
+		t.Errorf("held item's mark: %+v", i)
+	}
 	seen := map[string]string{}
 	for _, n := range []string{"0", "1", "498", "521", "521-f", "egg", "585", "585-1", "585-2", "585-3", "201", "201-27", "657", "667", "648", "487", "656"} {
 		px := drawn(n)

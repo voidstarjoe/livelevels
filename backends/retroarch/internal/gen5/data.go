@@ -38,6 +38,7 @@ type Data struct {
 	personal [][]byte
 	icons    [][]byte
 	iconPal  []byte
+	mark     *contract.Icon // over the icon of a Pokemon that holds an item
 	classes  []string
 	trainers []string
 	trdata   [][]byte
@@ -103,6 +104,8 @@ func Load(rom *nds.ROM) (d *Data, err error) {
 	}
 	// icon palettes: a byte per icon (low half male, high half female); from "?" to Blastoise
 	at := find(arm9, "icon palettes", []byte{0, 0x11, 0x11, 0x11, 0, 0, 0, 0, 0x22, 0x22, 0x11, 0x11, 0})
+	menu := narc("a/0/8/3") // the menus' common graphics; 65: a capsule (item), three empty tiles, a letter (mail)
+	d.mark = drawing(menu[65][0x30:], menu[66][0x28:], 8)
 	d.iconPal = bytes.Clone(arm9[at : at+(len(d.icons)-iconFirst)/2])
 
 	cat := contract.Catalog{V: contract.Version, DataVersion: CatalogData, RomID: d.RomID, Species: d.species,
@@ -302,13 +305,34 @@ func (d *Data) Trainer(id int) *contract.Trainer {
 	return &contract.Trainer{ID: id, ClassID: c, ClassName: d.classes[c], Name: d.trainers[id]}
 }
 
-// Icon draws a menu icon (its first frame): a catalog ID, "egg", or a name from FormIDs.
+// drawing decodes a square drawing: 8x8 tiles of 4-bit pixels, row by row, and its 16 colors.
+func drawing(tiles, colors []byte, size int) *contract.Icon {
+	out := &contract.Icon{Width: size, Height: size}
+	for c := 0; c < 16; c++ {
+		v := le.Uint16(colors[2*c:])
+		ch := func(s int) int { return int(v>>s&31) * 255 / 31 }
+		out.Palette = append(out.Palette, fmt.Sprintf("#%02x%02x%02x", ch(0), ch(5), ch(10)))
+	}
+	px := make([]byte, size*size)
+	for i := range px {
+		x, y := i%size, i/size
+		b := tiles[(y/8*(size/8)+x/8)*32+y%8*4+x%8/2]
+		px[i] = "0123456789abcdef"[b>>(4*(x&1))&15]
+	}
+	out.Pixels = string(px)
+	return out
+}
+
+// Icon draws a menu icon (its first frame): a catalog ID, "egg", a name from FormIDs, or "item"
+// (the mark of a held item).
 func (d *Data) Icon(name string) *contract.Icon {
 	n, female := 0, false
 	base, variant, _ := strings.Cut(name, "-")
 	id, err := strconv.Atoi(base)
 	form := func(sp, f int) int { return iconForms + int(le.Uint16(d.personal[sp][0x1E:])) + f - 1 }
 	switch {
+	case name == "item":
+		return d.mark
 	case name == "egg":
 		n = iconEgg
 	case err != nil || id < 0:
@@ -341,18 +365,5 @@ func (d *Data) Icon(name string) *contract.Icon {
 	if file >= len(d.icons) || len(d.icons[file]) < 0x230 || pal > 2 {
 		return nil
 	}
-	out := &contract.Icon{Width: 32, Height: 32}
-	for c := 0; c < 16; c++ {
-		v := le.Uint16(d.icons[0][0x28+32*int(pal)+2*c:])
-		ch := func(s int) int { return int(v>>s&31) * 255 / 31 }
-		out.Palette = append(out.Palette, fmt.Sprintf("#%02x%02x%02x", ch(0), ch(5), ch(10)))
-	}
-	px := make([]byte, 1024)
-	for i := range px { // 8x8 tiles of 4-bit pixels, 4 per row
-		x, y := i%32, i/32
-		b := d.icons[file][0x30+(y/8*4+x/8)*32+y%8*4+x%8/2]
-		px[i] = "0123456789abcdef"[b>>(4*(x&1))&15]
-	}
-	out.Pixels = string(px)
-	return out
+	return drawing(d.icons[file][0x30:], d.icons[0][0x28+32*int(pal):], 32)
 }

@@ -105,6 +105,7 @@ type Active struct {
 	Stats    BattleStats `json:"stats"`
 	Stages   Stages      `json:"stages"`
 	Moves    []Move      `json:"moves"`
+	Status   *string     `json:"status"`
 }
 
 type Battle struct {
@@ -113,6 +114,21 @@ type Battle struct {
 	Pending bool     `json:"pending"`
 	Active  []Active `json:"active"`
 	Trainer *Trainer `json:"trainer"`
+	Second  *Second  `json:"second"`
+	Ally    *Ally    `json:"ally"`
+}
+
+// Second: another opponent beside the first; their Pokemon follow the first one's in the list.
+type Second struct {
+	Trainer   *Trainer `json:"trainer"`
+	FirstSlot int      `json:"firstSlot"`
+}
+
+// Ally: who fights beside the player, with Pokemon of their own.
+type Ally struct {
+	Trainer *Trainer `json:"trainer"`
+	Party   []any    `json:"party"`
+	Active  []Active `json:"active"`
 }
 
 type Trainer struct {

@@ -24,11 +24,12 @@ on KDE, Wayland) RetroArch stops while its window is hidden, and so do the data.
   of the save file.
 - In a battle, two copies of the live data exist. The second gets the result of the whole
   turn at once, before the screen shows it: only the first is used.
-- The party's structures keep the HP, PP, EXP, EVs and level from before the battle until it
+- The party's structures keep the HP, status, PP, EXP, EVs and level from before the battle until it
   ends. The battle has its own copy of the parties (EVs are read there, the rest in the live
   data); it gets reordered, each Pokemon keeps its number.
-- The battle's setup says wild or trainer, who the trainer is, and single, double, triple or
-  rotation: single battles are checked on the game, the other styles are not yet.
+- The battle's setup says wild or trainer, who the trainers are, and single, double, triple or
+  rotation. Four teams have a table each: yours, the opponent's, an ally's, a second opponent's.
+  Checked on the game: single battles, and a double one with an ally against two trainers.
 
 ## Tests
 

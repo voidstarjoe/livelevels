@@ -3,6 +3,7 @@ package gen5
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -301,5 +302,69 @@ func TestReorderedBattle(t *testing.T) {
 	}
 	if x := up.Party[2].(contract.Mon); x.Level != 10 || x.Exp.Total != *exp.NextLevel || *x.Exp.LevelStart != *exp.NextLevel || x.Stats.Atk != 19 {
 		t.Errorf("level up: %+v %+v", x, x.PartyData)
+	}
+}
+
+// A paralysis in a battle: only the battle's own data has it. (status-par.bin: Pansage paralyzed by
+// Panpour's Lick.)
+func TestBattleStatus(t *testing.T) {
+	d := romData(t)
+	b, err := os.ReadFile(filepath.Join(os.Getenv("LIVELEVELS_RAM"), "status-par.bin"))
+	if err != nil {
+		t.Skip("no status-par.bin in LIVELEVELS_RAM")
+	}
+	pr := ProfileFor("IRAO")
+	read := func() (field, party, foe *string) {
+		t.Helper()
+		live, err := NewLive(pr, d).Update(dump(b))
+		if err != nil || live.Battle == nil || len(live.Battle.Active) != 2 {
+			t.Fatalf("%+v %v", live, err)
+		}
+		return live.Battle.Active[0].Status, live.Party[0].(contract.Mon).Status, live.Battle.Active[1].Status
+	}
+	field, party, foe := read()
+	if field == nil || *field != "par" || party == nil || *party != "par" || foe != nil {
+		t.Errorf("paralyzed: field %v, party %v, opponent %v", field, party, foe)
+	}
+	ptr := le.Uint32(b[pr.Battle-0x02000000:])
+	le.PutUint32(b[ptr-0x02000000+battleConds:], 0)
+	if field, party, _ = read(); field != nil || party != nil {
+		t.Errorf("cured: field %v, party %v", field, party)
+	}
+}
+
+// Beside an ally against two trainers: four teams, one Pokemon each on the field. (multi1.bin: with
+// Cheren against two of Team Plasma, a Patrat each.)
+func TestAlly(t *testing.T) {
+	d := romData(t)
+	b, err := os.ReadFile(filepath.Join(os.Getenv("LIVELEVELS_RAM"), "multi1.bin"))
+	if err != nil {
+		t.Skip("no multi1.bin in LIVELEVELS_RAM")
+	}
+	live, err := NewLive(ProfileFor("IRAO"), d).Update(dump(b))
+	if err != nil || live.Battle == nil || live.Battle.Ally == nil || live.Battle.Second == nil {
+		t.Fatalf("%+v %v", live, err)
+	}
+	list := func(party []any, active []contract.Active) string {
+		s := ""
+		for _, x := range party {
+			m := x.(contract.Mon)
+			s += fmt.Sprintf("%d:%d Lv%d %d/%d, ", m.Slot, m.SpeciesID, m.Level, m.HP.Current, m.HP.Max)
+		}
+		for _, a := range active {
+			s += fmt.Sprintf("%s %d at %d, ", a.Side, a.Slot, a.Position)
+		}
+		return s
+	}
+	bt := live.Battle
+	for _, x := range []struct{ got, want string }{
+		{list(live.Opponent.Party, bt.Active), "1:504 Lv12 32/32, 2:504 Lv12 32/32, player 1 at 0, opponent 1 at 1, opponent 2 at 3, "},
+		{list(bt.Ally.Party, bt.Ally.Active), "1:501 Lv14 40/40, 2:509 Lv12 32/32, player 1 at 2, "},
+		{fmt.Sprint(bt.Kind, bt.Double, bt.Pending, *bt.Trainer, *bt.Second.Trainer, bt.Second.FirstSlot, *bt.Ally.Trainer),
+			"trainertrue false {62 39 Team Plasma Grunt} {63 39 Team Plasma Grunt} 2 {57 37 PKMN Trainer Cheren}"},
+	} {
+		if x.got != x.want {
+			t.Errorf("%s\nnot %s", x.got, x.want)
+		}
 	}
 }

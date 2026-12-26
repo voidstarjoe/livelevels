@@ -22,14 +22,14 @@ type Profile struct {
 	Name   string
 	// The save's image: the game keeps it whole in memory, laid out as in the save file.
 	Save uint32
-	// Battles: two tables {6 pointers, count}, yours then the opponent's, of the Pokemon's
-	// live data. (The game keeps a second copy, 0xE8 further, which gets the result of the
+	// Battles: four tables {6 pointers, count} of the Pokemon's live data: yours, the
+	// opponent's, your ally's, the second opponent's (the last two empty in most battles). (The game keeps a second copy, 0xE8 further, which gets the result of the
 	// whole turn at once, seconds before the screen shows it: not used, it would spoil it.)
 	Battle uint32
-	// Pointers to the two parties the battle started with ({u32 6, u32 count, Pokemon}).
+	// Pointers to the parties the battle started with, in the same order ({u32 6, u32 count, Pokemon}).
 	BattleParties uint32
 	// Pointer to the battle's setup: u32 opponent (0 = wild), u32 style (0 single, 1 double, 2 triple, 3 rotation);
-	// at setupTrainer, a pointer to the opposing trainer {u32 ID, u32 class, ...}.
+	// at setupTrainer, pointers to the trainers {u32 ID, u32 class, ...}: opponent, ally, second opponent.
 	BattleSetup uint32
 }
 
@@ -71,7 +71,8 @@ const (
 	battleMaxHP  = 0x0E
 	battleHP     = 0x10
 	battleLevel  = 0x18
-	battleID     = 0x19 // its place when the battle started: yours from 0, the opponent's from foeID
+	battleID     = 0x19 // its place when the battle started: from 0, 6 (ally), 12 (opponent), 18 (second opponent)
+	battleConds  = 0x20 // status conditions, u32 each, 0 = without: see condOf
 	battleStats  = 0xEE // Atk Def SpA SpD Spe, u16 each
 	battleStages = 0xFC // Atk Def SpA SpD Spe Acc Eva, 6 = none
 	battleMoves  = 0x104
@@ -81,7 +82,18 @@ const (
 
 const setupTrainer = 0x4C
 
-const foeID = 12
+// The teams of a battle, in the game's order.
+const (
+	you = iota
+	foe1
+	ally
+	foe2
+	teams
+)
+
+const teamSize = 0x1C // a table
+
+var teamID = [teams]int{0, 12, 6, 18} // the battleID of a team's first Pokemon
 
 var battleName = []byte("btl_pokeparam.c")
 
@@ -99,11 +111,16 @@ type Live struct {
 
 	party    []any // the last good reading
 	partyBad int
-	foes     map[uint32]contract.Mon // this battle's opponents, as last read well (by PID)
+	foes     map[foeKey]contract.Mon // this battle's other Pokemon, as last read well
 	save     *contract.Save
 	boxes    [boxCount]box
 	nextBox  int
 	current  int
+}
+
+type foeKey struct {
+	pid  uint32
+	team int
 }
 
 type box struct {
@@ -122,8 +139,8 @@ func (l *Live) Update(mem Memory) (*contract.Live, error) {
 	b, err := mem.Read(
 		rng{Addr: l.P.Save + saveParty, Len: 8 + 6*PartyMonSize},
 		rng{Addr: l.P.Save + savePlayer, Len: 0x24},
-		rng{Addr: l.P.Battle, Len: 0x38},
-		rng{Addr: l.P.BattleParties, Len: 8},
+		rng{Addr: l.P.Battle, Len: teams * teamSize},
+		rng{Addr: l.P.BattleParties, Len: 4 * teams},
 		rng{Addr: l.P.BattleSetup, Len: 4})
 	if err != nil {
 		return nil, err
@@ -211,40 +228,46 @@ func (l *Live) readParty(b []byte) {
 }
 
 func (l *Live) battle(mem Memory, out *contract.Live, tables, parties, setup []byte) error {
-	type side struct {
-		name string
-		list uint32
-		ptrs []uint32
-		mons []any
+	type team struct {
+		list  uint32   // its party
+		at    int      // its first Pokemon's data in the answer
+		data  [][]byte // its Pokemon's data, those on the field first
+		raw   []byte   // its party
+		party []any    // as sent
+		first int      // the slot before its first Pokemon's
 	}
-	sides := []*side{{name: "player"}, {name: "opponent"}}
+	var ts [teams]team
 	ranges := []rng{}
-	for i, s := range sides {
-		t := tables[i*0x1C:]
-		n := le.Uint32(t[0x18:])
-		s.list = le.Uint32(parties[4*i:])
-		if n > 6 || !inRAM(s.list) {
+	for i := range ts {
+		t, tab := &ts[i], tables[i*teamSize:]
+		n := le.Uint32(tab[0x18:])
+		t.list, t.at = le.Uint32(parties[4*i:]), len(ranges)
+		if n == 0 && i > foe1 {
+			continue
+		}
+		if n > 6 || !inRAM(t.list) {
 			return nil
 		}
 		for k := uint32(0); k < n; k++ {
-			p := le.Uint32(t[4*k:])
+			p := le.Uint32(tab[4*k:])
 			if !inRAM(p) {
 				return nil
 			}
-			s.ptrs = append(s.ptrs, p)
 			ranges = append(ranges, rng{Addr: p - battleTag, Len: battleTag + battleSize})
+			t.data = append(t.data, nil)
 		}
 	}
-	if len(sides[0].ptrs) == 0 {
-		return nil
-	}
 	set := le.Uint32(setup)
-	if !inRAM(set) {
+	if len(ts[you].data) == 0 || !inRAM(set) {
 		return nil
 	}
 	n := len(ranges)
-	ranges = append(ranges, rng{Addr: sides[1].list, Len: 8 + 6*PartyMonSize}, rng{Addr: set, Len: setupTrainer + 4},
-		rng{Addr: sides[0].list, Len: 8 + 6*PartyMonSize})
+	ranges = append(ranges, rng{Addr: set, Len: setupTrainer + 12})
+	for i := range ts {
+		if ts[i].data != nil || i == foe1 {
+			ranges = append(ranges, rng{Addr: ts[i].list, Len: 8 + 6*PartyMonSize})
+		}
+	}
 	b, err := mem.Read(ranges...)
 	if err != nil {
 		return err
@@ -254,69 +277,109 @@ func (l *Live) battle(mem Memory, out *contract.Live, tables, parties, setup []b
 			return nil
 		}
 	}
-	foes, kind, style := b[n], le.Uint32(b[n+1]), le.Uint32(b[n+1][4:])
-	for _, d := range b[len(sides[0].ptrs):n] {
-		d = d[battleTag:]
-		off := le.Uint32(d[battleSource:]) - sides[1].list - 8
-		slot := int(d[battleID]) - foeID + 1
-		if off%PartyMonSize != 0 || off/PartyMonSize >= 6 || slot < 1 || slot > 6 {
+	set1, rest := b[n], b[n+1:]
+	kind, style := le.Uint32(set1), le.Uint32(set1[4:])
+	for i := range ts {
+		t := &ts[i]
+		if t.data == nil && i != foe1 {
 			continue
 		}
-		if m := l.foe(foes[8+off:][:PartyMonSize], slot); m != nil {
-			out.Opponent.Party = append(out.Opponent.Party, m)
+		t.raw, rest = rest[0][8:], rest[1:]
+		for k := range t.data {
+			t.data[k] = b[t.at+k][battleTag:]
 		}
 	}
-	for _, d := range b[:len(sides[0].ptrs)] {
-		d = d[battleTag:]
-		if off := le.Uint32(d[battleSource:]) - sides[0].list - 8; off%PartyMonSize == 0 && off/PartyMonSize < 6 {
-			evs(out.Party, b[n+2][8+off:][:PartyMonSize])
+	// a Pokemon's bytes in its team's party, and its place in the team (from 1; 0: not readable)
+	find := func(i int, d []byte) ([]byte, int) {
+		off, slot := le.Uint32(d[battleSource:])-ts[i].list-8, int(d[battleID])-teamID[i]+1
+		if off%PartyMonSize != 0 || off/PartyMonSize >= 6 || slot < 1 || slot > 6 {
+			return nil, 0
+		}
+		return ts[i].raw[off:][:PartyMonSize], slot
+	}
+	ts[you].party = out.Party
+	ts[foe2].first = len(ts[foe1].data) // one list for the two opponents
+	for i := range ts {
+		t := &ts[i]
+		for _, d := range t.data {
+			raw, slot := find(i, d)
+			if raw == nil {
+				continue
+			}
+			if i == you {
+				evs(t.party, raw)
+			} else if m := l.foe(raw, t.first+slot, i); m != nil {
+				t.party = append(t.party, m)
+			}
+		}
+		if i != you {
+			slices.SortFunc(t.party, func(a, b any) int { return slotOf(a) - slotOf(b) })
 		}
 	}
-	slices.SortFunc(out.Opponent.Party, func(a, b any) int { return slotOf(a) - slotOf(b) })
-	out.Opponent.LastBattle = false
 
-	field := 1 // how many are on the field per side: the first ones of the table
-	switch style {
-	case 1:
-		field = 2
-	case 2:
-		field = 3
-	}
 	bt := &contract.Battle{Kind: "wild", Double: style == 1, Active: []contract.Active{}}
+	var who [teams]*contract.Trainer
 	if kind != 0 {
 		bt.Kind = "trainer"
-		if bt.Trainer, err = l.trainer(mem, le.Uint32(b[n+1][setupTrainer:])); err != nil {
-			return err
+		for k, i := range []int{foe1, ally, foe2} {
+			if i != foe1 && ts[i].data == nil {
+				continue
+			}
+			if who[i], err = l.trainer(mem, le.Uint32(set1[setupTrainer+4*k:])); err != nil {
+				return err
+			}
 		}
 	}
-	out.Battle = bt
-	at := 0
-	for i, s := range sides {
-		found := false
-		for k := range s.ptrs {
-			d := b[at][battleTag:]
-			at++
-			slot, party := int(d[battleID])+1, out.Party
-			if i == 1 {
-				slot, party = slot-foeID, out.Opponent.Party
-			}
+	perSide := 1 // how many are on the field per side: the first ones of the tables
+	switch style {
+	case 1:
+		perSide = 2
+	case 2:
+		perSide = 3
+	}
+	var active [teams][]contract.Active
+	for i := range ts {
+		t, partner := &ts[i], &ts[(i+2)%teams]
+		field, place := perSide, 0
+		if partner.data != nil && t.data != nil { // two teams share the side
+			field, place = 1, i/2
+		}
+		for k, d := range t.data {
+			slot := int(d[battleID]) - teamID[i] + 1
 			if slot < 1 || slot > 6 {
 				continue
 			}
+			slot += t.first
 			a := activeDTO(d)
-			l.overlay(party, slot, a, d)
+			l.overlay(t.party, slot, a, d)
 			if k < field && a.HP.Max > 0 {
-				a.Side, a.Slot, a.Position = s.name, slot, 2*k+i
-				bt.Active = append(bt.Active, a)
-				found = true
+				a.Side, a.Slot, a.Position = [2]string{"player", "opponent"}[i%2], slot, 2*(k+place)+i%2
+				active[i] = append(active[i], a)
 			}
 		}
-		bt.Pending = bt.Pending || !found
 	}
+	bt.Active = append(append(append(bt.Active, active[you]...), active[foe1]...), active[foe2]...)
+	bt.Pending = active[you] == nil || active[foe1] == nil && active[foe2] == nil
+	bt.Trainer = who[foe1]
+	if ts[foe2].data != nil {
+		bt.Second = &contract.Second{Trainer: who[foe2], FirstSlot: ts[foe2].first + 1}
+	}
+	if t := &ts[ally]; t.data != nil {
+		bt.Ally = &contract.Ally{Trainer: who[ally], Party: t.party, Active: active[ally]}
+		if bt.Ally.Party == nil {
+			bt.Ally.Party = []any{}
+		}
+		if bt.Ally.Active == nil {
+			bt.Ally.Active = []contract.Active{}
+		}
+	}
+	out.Opponent.Party = append(append([]any{}, ts[foe1].party...), ts[foe2].party...)
+	out.Opponent.LastBattle = false
+	out.Battle = bt
 	return nil
 }
 
-// trainer reads who the opponent is; nil if the class is not the one the ROM gives that trainer.
+// trainer reads who a trainer is; nil if the class is not the one the ROM gives that trainer.
 func (l *Live) trainer(mem Memory, at uint32) (*contract.Trainer, error) {
 	if !inRAM(at) {
 		return nil, nil
@@ -339,7 +402,7 @@ func activeDTO(d []byte) contract.Active {
 	a := contract.Active{HP: contract.HP{Current: w(battleHP), Max: w(battleMaxHP)},
 		Stats: contract.BattleStats{Atk: st(0), Def: st(1), SpA: st(2), SpD: st(3), Spe: st(4)},
 		Stages: contract.Stages{BattleStats: contract.BattleStats{Atk: sg(0), Def: sg(1), SpA: sg(2), SpD: sg(3), Spe: sg(4)},
-			Acc: sg(5), Eva: sg(6)}, Moves: []contract.Move{}}
+			Acc: sg(5), Eva: sg(6)}, Moves: []contract.Move{}, Status: condOf(d)}
 	for i := 0; i < 4; i++ {
 		m := d[battleMoves+i*battleMove:]
 		if id := int(le.Uint16(m)); id != 0 {
@@ -347,6 +410,24 @@ func activeDTO(d []byte) contract.Active {
 		}
 	}
 	return a
+}
+
+// condOf: the status condition in a battle Pokemon's data (the parties get it only when the battle
+// ends). Each condition's bits 0-2 are its kind: 1 = until cured, others = for some turns or with
+// a count. Paralysis is checked in game; the others follow the game's own order of conditions, and
+// any poison that is not a plain one is taken as bad poison.
+func condOf(d []byte) *string {
+	for i, name := range []string{"par", "slp", "frz", "brn", "psn"} {
+		v := le.Uint32(d[battleConds+4*i:])
+		if v&7 == 0 {
+			continue
+		}
+		if name == "psn" && v != 1 {
+			name = "tox"
+		}
+		return &name
+	}
+	return nil
 }
 
 func slotOf(x any) int {
@@ -359,17 +440,17 @@ func slotOf(x any) int {
 	return 0
 }
 
-// foe reads an opponent's Pokemon. Caught while the game works on it (decrypted in place, but
+// foe reads a Pokemon that is not yours. Caught while the game works on it (decrypted in place, but
 // for the PID): as it was read before.
-func (l *Live) foe(raw []byte, slot int) any {
+func (l *Live) foe(raw []byte, slot, team int) any {
 	x, ok := l.mon(raw, slot)
-	pid := le.Uint32(raw)
+	key := foeKey{le.Uint32(raw), team}
 	if m, is := x.(contract.Mon); is && ok {
 		if l.foes == nil {
-			l.foes = map[uint32]contract.Mon{}
+			l.foes = map[foeKey]contract.Mon{}
 		}
-		l.foes[pid] = m
-	} else if m, had := l.foes[pid]; had {
+		l.foes[key] = m
+	} else if m, had := l.foes[key]; had {
 		m.Slot = slot
 		return m
 	}
@@ -391,7 +472,7 @@ func evs(party []any, raw []byte) {
 	}
 }
 
-// During a battle the party's own structures keep the HP, PP, EXP and level it started with:
+// During a battle the party's own structures keep the HP, status, PP, EXP and level it started with:
 // the live ones (d, the battle's data) replace them, for the Pokemon on the bench too.
 func (l *Live) overlay(party []any, slot int, a contract.Active, d []byte) {
 	for i, x := range party {
@@ -401,6 +482,9 @@ func (l *Live) overlay(party []any, slot int, a contract.Active, d []byte) {
 		}
 		p := *m.PartyData
 		p.HP = a.HP
+		if p.Status = a.Status; p.Status == nil || *p.Status != "slp" {
+			p.SleepTurns = 0
+		}
 		m.PartyData = &p
 		if base, _, _ := strings.Cut(m.Icon, "-"); base == strconv.Itoa(int(le.Uint16(d[battleMon:]))) { // (not transformed)
 			m.Moves = a.Moves

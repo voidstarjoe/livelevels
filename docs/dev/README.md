@@ -300,6 +300,8 @@ no other field (corrupted data, or wrong addresses for this ROM).
 | `pending` | true while the battle is starting and the Pokémon on the field are not decided yet (`active` may be empty) |
 | `active` | array of `{ "side": "player"\|"opponent", "position": 0–3, "slot": int, "hp": {"current","max"}, "stats": stats (atk..spd, before stages), "stages": stats + `acc`, `eva` (−6..+6), "status", "sleepTurns", "moves" (as in Mon, from the battle copy: more current during a battle; its moves can also differ from the party's, e.g. after Transform or Mimic) }` |
 | `trainer` | object or null | trainer battles: `id`, `classId`, `className` (e.g. "LEADER"), `name` (e.g. "BROCK"; rivals: the name the player chose); null in wild battles |
+| `second` | object or null | another opponent beside the first (optional): `trainer` (as above), `firstSlot` (their Pokémon follow the first one's in `opponent.party`, from this slot) |
+| `ally` | object or null | who fights beside the player with Pokémon of their own (optional): `trainer` (as above), `party` (Mon[]), `active` (as above, `side` `"player"`, `slot` into this `party`). `battle.active` holds the player's own Pokémon and the opponents' only |
 
 `slot` points into `party` (player side) or `opponent.party`. Stat stages are battle-only and
 reset when a Pokémon leaves the field.

@@ -11,6 +11,7 @@ First version, for **Pokémon White** (US) on the melonDS DS core (1.4.0 or late
   name), with HP, status, PP, EXP, EVs, level and stat stages as the screen shows them.
 - Double battles beside an ally: only your own Pokémon count as yours, and both opponents'
   Pokémon are there.
+- The Day Care on Route 3: the Pokémon left there with their steps, level and fee.
 - The mark on the icon of a Pokémon that holds an item.
 - Names, moves, abilities, icons and the rest read from your own ROM file, found by itself
   through RetroArch's history.

@@ -273,6 +273,14 @@ func (d *Data) FormIDs(species, form int, female bool) (int, string) {
 	return species, icon
 }
 
+// expMax is a species' total EXP at Lv.100.
+func (d *Data) expMax(species int) int {
+	if s, ok := d.species[species]; ok && s.GrowthRate < len(d.growth) {
+		return d.growth[s.GrowthRate][100]
+	}
+	return 0
+}
+
 // Exp: the level of a total, and the totals where that level starts and ends.
 func (d *Data) Exp(species, total int) (int, contract.Exp) {
 	e := contract.Exp{Total: total}

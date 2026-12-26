@@ -195,6 +195,19 @@ type Opponent struct {
 	Party      []any `json:"party"`
 }
 
+// Daycare: a Day Care holding Pokemon (DaycareMon or Invalid). Which egg is waiting is not known yet.
+type Daycare struct {
+	Place string `json:"place"`
+	Mons  []any  `json:"mons"`
+}
+
+// DaycareMon is a Pokemon as it will be when taken back.
+type DaycareMon struct {
+	Mon
+	Steps     int `json:"steps"`
+	LevelLeft int `json:"levelLeft"`
+}
+
 // Live is the part of a snapshot that exists only while a supported game runs.
 // A party or box entry is a Mon or an Invalid.
 type Live struct {
@@ -203,8 +216,8 @@ type Live struct {
 	Battle   *Battle  `json:"battle"`
 	Save     *Save    `json:"save"`
 	Boxes    *Boxes   `json:"boxes"`
-	Daycare  []any    `json:"daycare"`  // (nil: not read yet)
-	EggSteps *int     `json:"eggSteps"` // (likewise)
+	Daycare  []any    `json:"daycare"`  // Daycare, only those holding Pokemon (nil: not read yet)
+	EggSteps *int     `json:"eggSteps"` // (nil: not read yet)
 }
 
 type Snapshot struct {

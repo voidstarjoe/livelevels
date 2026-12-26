@@ -56,6 +56,8 @@ const (
 	saveBoxes    = 0x400
 	saveParty    = 0x18E00 // u32 6, u32 count, Pokemon
 	savePlayer   = 0x19400
+	saveDaycare  = 0x20E00 // two places of daycareSlot bytes: u32 taken, Pokemon (as in the party), u32 steps
+	daycareSlot  = 4 + PartyMonSize + 4
 	boxCount     = 24
 	boxSlots     = 30
 	boxStride    = 0x1000
@@ -110,6 +112,7 @@ type Live struct {
 	D *Data
 
 	party    []any // the last good reading
+	daycare  []any // likewise
 	partyBad int
 	foes     map[foeKey]contract.Mon // this battle's other Pokemon, as last read well
 	save     *contract.Save
@@ -141,14 +144,16 @@ func (l *Live) Update(mem Memory) (*contract.Live, error) {
 		rng{Addr: l.P.Save + savePlayer, Len: 0x24},
 		rng{Addr: l.P.Battle, Len: teams * teamSize},
 		rng{Addr: l.P.BattleParties, Len: 4 * teams},
-		rng{Addr: l.P.BattleSetup, Len: 4})
+		rng{Addr: l.P.BattleSetup, Len: 4},
+		rng{Addr: l.P.Save + saveDaycare, Len: 2 * daycareSlot})
 	if err != nil {
 		return nil, err
 	}
 	l.readPlayer(b[1])
 	l.readParty(b[0])
+	l.readDaycare(b[5])
 	out := &contract.Live{Party: slices.Clone(l.party), Opponent: contract.Opponent{LastBattle: true, Party: []any{}},
-		Save: l.save}
+		Save: l.save, Daycare: l.daycare}
 	if out.Party == nil {
 		out.Party = []any{}
 	}
@@ -176,7 +181,7 @@ func (l *Live) readPlayer(b []byte) {
 	}
 	s := &contract.Save{ID: fmt.Sprintf("%08x", id), PlayerName: name, PlayerFemale: b[0x21] == 1, TrainerID: int(id & 0xFFFF)}
 	if l.save == nil || l.save.ID != s.ID { // another game: its boxes are read again
-		l.boxes, l.nextBox, l.party = [boxCount]box{}, 0, nil
+		l.boxes, l.nextBox, l.party, l.daycare = [boxCount]box{}, 0, nil, nil
 	}
 	l.save = s
 }
@@ -225,6 +230,43 @@ func (l *Live) readParty(b []byte) {
 		l.partyBad = 0
 	}
 	l.party = party
+}
+
+// readDaycare: the game keeps a Pokemon as it was left and counts its steps; it adds them to its
+// EXP (1 each) only when it is taken back. It is sent as it will be then.
+func (l *Live) readDaycare(b []byte) {
+	if l.save == nil {
+		l.daycare = nil
+		return
+	}
+	mons := []any{}
+	for i := 0; i < 2; i++ {
+		s := b[i*daycareSlot:][:daycareSlot]
+		if le.Uint32(s) == 0 {
+			continue
+		}
+		x, ok := l.mon(s[4:][:BoxMonSize], i+1)
+		if !ok && l.daycare != nil {
+			return // caught halfway: as it was
+		}
+		m, is := x.(contract.Mon)
+		if !is {
+			if x != nil {
+				mons = append(mons, x)
+			}
+			continue
+		}
+		steps := int(le.Uint32(s[4+PartyMonSize:]))
+		d := contract.DaycareMon{Mon: m, Steps: steps, LevelLeft: m.Level}
+		if top := l.D.expMax(m.SpeciesID); m.Exp.Total < top {
+			d.Level, d.Exp = l.D.Exp(m.SpeciesID, min(m.Exp.Total+steps, top))
+		}
+		mons = append(mons, d)
+	}
+	l.daycare = []any{}
+	if len(mons) > 0 {
+		l.daycare = append(l.daycare, contract.Daycare{Place: "route3", Mons: mons})
+	}
 }
 
 func (l *Live) battle(mem Memory, out *contract.Live, tables, parties, setup []byte) error {

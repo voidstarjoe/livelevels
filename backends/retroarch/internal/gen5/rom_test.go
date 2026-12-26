@@ -371,3 +371,45 @@ func TestAlly(t *testing.T) {
 		}
 	}
 }
+
+// The Day Care on Route 3. (daycare1.bin: a Purrloin just left there, the second place free.)
+func TestDaycare(t *testing.T) {
+	d := romData(t)
+	b, err := os.ReadFile(filepath.Join(os.Getenv("LIVELEVELS_RAM"), "daycare1.bin"))
+	if err != nil {
+		t.Skip("no daycare1.bin in LIVELEVELS_RAM")
+	}
+	pr := ProfileFor("IRAO")
+	l := NewLive(pr, d)
+	read := func() []any {
+		t.Helper()
+		live, err := l.Update(dump(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return live.Daycare
+	}
+	dc := read()
+	if len(dc) != 1 || len(dc[0].(contract.Daycare).Mons) != 1 {
+		t.Fatalf("%+v", dc)
+	}
+	m := dc[0].(contract.Daycare).Mons[0].(contract.DaycareMon)
+	if m.SpeciesID != 509 || m.Slot != 1 || m.Steps != 0 || m.Level != m.LevelLeft || m.PartyData != nil {
+		t.Errorf("%+v", m)
+	}
+	at := b[pr.Save-0x02000000+saveDaycare:]
+	le.PutUint32(at[4+PartyMonSize:], uint32(*m.Exp.NextLevel-m.Exp.Total)) // enough for a level
+	up := read()[0].(contract.Daycare).Mons[0].(contract.DaycareMon)
+	if up.Level != m.LevelLeft+1 || up.LevelLeft != m.LevelLeft || up.Exp.Total != *m.Exp.NextLevel {
+		t.Errorf("a level gained: %+v", up)
+	}
+	at[20] ^= 1
+	if len(read()) != 1 {
+		t.Error("caught halfway: not kept")
+	}
+	at[20] ^= 1
+	le.PutUint32(at, 0)
+	if dc := read(); dc == nil || len(dc) != 0 {
+		t.Errorf("taken back: %+v", dc)
+	}
+}

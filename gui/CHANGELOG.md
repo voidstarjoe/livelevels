@@ -11,8 +11,14 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - Works with **Pokémon White** (US), through the new RetroArch backend: physical or special
   decided by each move, hidden abilities, forms with their name, icon and stats, females that
   look different, and in the Details the day a Pokémon was met.
+- Settings, *Show attack category*: physical or special in every table of moves. On from Gen 4
+  (each move has its own), off in Gen 3 (the type says it); your choice is kept per generation.
+- Double battles against wild Pokémon (White's dark grass): each one's overall grade at its top
+  right, to pick which one to catch.
 
 ### Changed
+- Desktop: the small HP and EXP bars in the party's list move like the big ones; in a battle
+  its rows are as tall as out of it, unless both teams don't fit.
 - A paralyzed Pokémon on the field shows the Speed it really has (a quarter), in red.
 - Desktop: the mouse over a status badge (PAR, BRN…) says what the status does.
 - A fainted Pokémon is grey in the Battle screen on the desktop too; its full card in the Party
@@ -34,6 +40,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   message no longer show together with the connection panel.
 - Desktop: Settings, *Default battle chart (you)* lists the charts that exist there: IVs, EVs,
   Damage Taken.
+- Desktop: in a low window the growth's text no longer covers the Details; the names of moves are
+  no longer cut in narrower windows.
 - Windows between 760 and 900 px wide: the phone layout, whole (the bottom bar, one card at a time),
   instead of a mix with the desktop one.
 

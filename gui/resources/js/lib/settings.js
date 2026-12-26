@@ -13,8 +13,13 @@ const KEY = "settings";
 // EVs, 2 damage taken + the EVs, 3 damage taken + the IVs
 // (the desktop has no strip with them: 2 and 3 are the same there). wildChart: the same for a wild
 // Pokemon's card there: 0 the IVs, 2 damage taken
+// moveCategory: the moves' Cat column, per generation ({ 5: false }): only what the user chose, see showCategory
 export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left", host: "", keepAwake: true, animations: "best",
-  baseStats: false, battleChart: 0, wildChart: 0 };
+  baseStats: false, battleChart: 0, wildChart: 0, moveCategory: {} };
+
+// The moves' category (physical or special): each move's own from Gen 4 on, so shown there; before,
+// the type says it, so hidden. Unless the user chose otherwise for that generation.
+export const showCategory = (settings, generation) => settings.moveCategory?.[generation] ?? (generation ?? 3) >= 4;
 
 // True inside the Neutralino app. neutralino.js also loads in a normal browser
 // (`mise run gui-web`), but only the app injects the NL_* globals.

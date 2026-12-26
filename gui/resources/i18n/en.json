@@ -209,6 +209,7 @@
   "settings.chartMuEvs": "Damage Taken + EVs",
   "settings.chartMuIvs": "Damage Taken + IVs",
   "settings.baseStats": "Show base stats",
+  "settings.category": "Show attack category",
   "games.open": "Games",
   "games.seen": "Last seen {when}",
   "games.delete": "Delete",

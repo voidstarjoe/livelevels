@@ -1,5 +1,7 @@
+import { analyze } from "../resources/js/lib/analysis.js";
 // Smoke test of the DOM rendering (view.js) with a tiny fake DOM: the cards
 // must contain the facts and the analysis computed by the lib modules.
+import { showCategory } from "../resources/js/lib/settings.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -780,4 +782,20 @@ test("card header: the form's name after the species', its icon; nothing for a s
   assert.ok(asked.includes("16-1"));
   assert.deepEqual(forms(card(mon)), []);
   assert.equal(card(mon).findAll((e) => e.className === "with-form").length, 0);
+});
+
+test("the moves' category: shown from Gen 4 on, the user's choice per generation wins; without it no Cat column", () => {
+  assert.deepEqual([3, 4, 5, undefined].map((g) => showCategory({ moveCategory: {} }, g)), [false, true, true, false]);
+  assert.equal(showCategory({}, 5), true, "settings saved before the choice existed");
+  assert.deepEqual([3, 4, 5].map((g) => showCategory({ moveCategory: { 3: true, 5: false } }, g)), [true, true, false]);
+  const heads = (category) => monCard(snap.party[0], "#1", { snap, t, own: true, category, icons: () => null, onFlip() {} })
+    .findAll((e) => e.className === "moves")[0].findAll((e) => e.tag === "tr").map((r) => r.children.length);
+  assert.ok(heads(true).every((n, i) => n === heads(false)[i] + 1), "a column less in every row");
+});
+
+test("doubles tile: two wild Pokemon show their overall grade; yours and a trainer's don't", () => {
+  const grade = (own, trainer) => battleTile(snap.party[0], { snap, t, own, trainer, icons: () => null }, () => {})
+    .findAll((e) => /\bbt-grade\b/.test(e.className ?? "")).map((e) => e.textContent);
+  const tier = analyze(snap.party[0], snap.catalog, snap.game.rules).verdict.tier;
+  assert.deepEqual([grade(false, false), grade(false, true), grade(true, false)], [[tier], [], []]);
 });

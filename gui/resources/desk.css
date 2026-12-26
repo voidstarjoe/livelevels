@@ -241,6 +241,8 @@ html.desk :is(#dlist, #ddetail) .verdict {grid-column: 2;}
 }
 html.desk :is(#dlist, #ddetail) .dwrap.fit {grid-template-rows: auto auto auto; align-content: start;}
 html.desk :is(#dlist, #ddetail) .dwrap.fit .cols {grid-template-rows: auto auto auto;}
+/* (a low window: the page scrolls, the columns never go under the Details) */
+html.desk :is(#dlist, #ddetail) .dwrap.fit .cols {min-height: max-content;}
 html.desk :is(#dlist, #ddetail) .dicon.big {position: relative;}
 html.desk :is(#dlist, #ddetail) .item-mark {position: absolute; right: -3px; bottom: -3px; width: 16px; height: 16px; border-radius: 3px; background: #e8c048; border: 2px solid var(--bg);}
 html.desk :is(#dlist, #ddetail) .dmoves, html.desk :is(#dlist, #ddetail) .dstats {table-layout: fixed;}
@@ -264,9 +266,9 @@ html.desk :is(#dlist, #ddetail) .anim .grow, html.desk :is(#dlist, #ddetail) .an
 html.desk :is(#dlist, #ddetail) .dfield-dot {background: #e5604d;}
 html.desk :is(#dlist, #ddetail) .drow.field .dfield-dot {display: block;}
 html.desk :is(#dlist, #ddetail) .drow.fnt .dicon, html.desk :is(#dlist, #ddetail) .drow.fnt .dname, html.desk :is(#dlist, #ddetail) .drow.fnt .lv {filter: grayscale(1); opacity: 0.4;}
-html.desk.dbattle #dlist {gap: 0.12rem;}
-html.desk.dbattle :is(#dlist, #ddetail) .drow {padding: 0.32rem 0.6rem;}
-html.desk.dbattle :is(#dlist, #ddetail) .drow .dicon {width: 2.4rem; height: 2.4rem;}
+/* (tight: both teams don't fit at the rows' usual height; desk.js fitList) */
+html.desk #dlist.tight .drow {padding: 0.32rem 0.6rem;}
+html.desk #dlist.tight .drow .dicon {width: 2.4rem; height: 2.4rem;}
 html.desk :is(#dlist, #ddetail) .drow.foe {grid-template-areas: "ic name lv" "ic bars yield";}
 html.desk :is(#dlist, #ddetail) .drow .yield {grid-area: yield; font-size: 0.72rem; color: var(--muted); white-space: nowrap;}
 html.desk :is(#dlist, #ddetail) .dvs {display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.1rem 0.7rem; margin: 0.25rem 0; padding: 0.4rem 0.6rem; border-radius: 0.5rem; border: 1px solid transparent;}
@@ -337,25 +339,29 @@ html.desk :is(#dlist, #ddetail) .pane {container: pane / inline-size;}
 html.desk :is(#dlist, #ddetail) .pane .stg {--th: 4.6em;}
 @container pane (max-width: 56em) {
 html.desk :is(#dlist, #ddetail) .pane-in {grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who stg" "moves radar";}
-html.desk :is(#dlist, #ddetail) .pane .dmoves.has-x .cat {display: none;}
 }
 html.desk :is(#dlist, #ddetail) .dbl .pane .dicon.big {width: 2.8rem; height: 2.8rem; font-size: 1.1rem;}
 html.desk :is(#dlist, #ddetail) .dmoves.has-x .c-type {width: 3.6em;}
 html.desk :is(#dlist, #ddetail) .dmoves.has-x .c-pp {width: 4.2em;}
+/* (narrow columns: with the category there, room for the whole name of a move) */
+html.desk :is(#dlist, #ddetail) .dmoves.has-x .c-cat {width: 2.5em;}
+html.desk :is(#dlist, #ddetail) .dmoves.has-x .c-num {width: 2.7em;}
+html.desk :is(#dlist, #ddetail) .dmoves.has-x .c-x {width: 2.6em;}
+/* (a Pokemon's page, three columns in a window not so wide: closer still) */
+@container detail (min-width: 66.01rem) and (max-width: 80rem) {
+html.desk #ddetail .cols .dmoves :is(th, td) {padding-left: 0.25em; padding-right: 0.25em;}
+html.desk #ddetail .dwrap .cols .dmoves .c-type {width: 3em;}
+html.desk #ddetail .dwrap .cols .dmoves .c-cat {width: 2.3em;}
+html.desk #ddetail .dwrap .cols .dmoves .c-num {width: 2.3em;}
+html.desk #ddetail .dwrap .cols .dmoves .c-pp {width: 3.6em;}
+html.desk #ddetail .dwrap .cols .dmoves .c-x {width: 2.2em;}
+}
 @container detail (min-width: 66.01rem) {
 html.desk.dbattle :is(#dlist, #ddetail) .cols:not(.two) {grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr);}
 }
-html.desk :is(#dlist, #ddetail) .cols .dmoves.has-x .cat {display: none;}
-@container detail (max-width: 66rem) {
-html.desk :is(#dlist, #ddetail) .cols:not(.two) .col:nth-child(3) .dmoves.has-x td.cat, html.desk :is(#dlist, #ddetail) .cols:not(.two) .col:nth-child(3) .dmoves.has-x th.cat {display: table-cell;}
-html.desk :is(#dlist, #ddetail) .cols:not(.two) .col:nth-child(3) .dmoves.has-x col.cat {display: table-column;}
-}
-@container detail (min-width: 100rem) {
-html.desk :is(#dlist, #ddetail) .cols .dmoves.has-x td.cat, html.desk :is(#dlist, #ddetail) .cols .dmoves.has-x th.cat {display: table-cell;}
-html.desk :is(#dlist, #ddetail) .cols .dmoves.has-x col.cat {display: table-column;}
-}
 html.desk.dbattle #dlist {display: grid; grid-template-rows: minmax(max-content, 1fr) auto minmax(max-content, 1fr);}
-html.desk :is(#dlist, #ddetail) .team {display: flex; flex-direction: column; gap: 0.12rem;}
+html.desk :is(#dlist, #ddetail) .team {display: flex; flex-direction: column; gap: 0.3rem;}
+html.desk #dlist.tight .team {gap: 0.12rem;}
 html.desk :is(#dlist, #ddetail) .foe-team {justify-content: flex-end;}
 html.desk :is(#dlist, #ddetail) .status {display: inline-block; min-width: 2.9em; padding: 0 0.3em; border-radius: 3px; border: 1px solid rgb(0 0 0 / 0.4); color: #fff; text-align: center; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1.35; text-shadow: 1px 1px 0 rgb(0 0 0 / 0.45); vertical-align: 0.1em; text-transform: none;}
 html.desk :is(#dlist, #ddetail) .status-psn {background: #a040a0;}
@@ -408,7 +414,6 @@ html.desk :is(#dlist, #ddetail) .drow .icon-status .status {font-size: 0.55rem; 
 html.desk :is(#dlist, #ddetail) .drow .ic .dicon {position: relative;}
 html.desk :is(#dlist, #ddetail) .pane-in {grid-template-columns: 13em auto minmax(0, 1fr) minmax(0, 1fr);}
 html.desk :is(#dlist, #ddetail) .pane .stg {--cw: 2.25em;}
-html.desk :is(#dlist, #ddetail) .pane .dmoves.has-x .cat {display: none;}
 html.desk :is(#dlist, #ddetail) .pane-in {grid-template-columns: 13em calc(7 * var(--cw)) minmax(0, 1fr) minmax(0, 1fr);}
 html.desk :is(#dlist, #ddetail) .pmoves {min-width: 0;}
 @container pane (max-width: 56em) {
@@ -664,15 +669,15 @@ html.desk #sheet-body { overflow-x: hidden; }
 html.desk #ddetail .stg-grid { grid-template-rows: minmax(0, 1fr) auto auto; }
 html.desk #ddetail .stg-col { grid-row: 1 / -1; grid-template-rows: subgrid; }
 html.desk #ddetail .stg-val { align-self: center; }
-/* narrow window, in a battle: each row icon | level over the bars, so both teams fit (no names, no EV yields) */
+/* narrow window: no names, no EV yields; both teams not fitting: each row icon | level over the bars */
 html.desk #dlist { overflow-x: hidden; scrollbar-width: thin; }
 @container main (max-width: 66rem) {
-  html.desk.dbattle #dlist { width: 6.6rem; padding-inline: 0.35rem; }
-  html.desk.dbattle #dlist .drow { grid-template-columns: 2.2rem minmax(0, 1fr); grid-template-areas: "ic lv" "ic bars"; justify-items: stretch;
+  html.desk #dlist.tight { width: 6.6rem; padding-inline: 0.35rem; }
+  html.desk #dlist.tight .drow { grid-template-columns: 2.2rem minmax(0, 1fr); grid-template-areas: "ic lv" "ic bars"; justify-items: stretch;
     gap: 0.15rem 0.4rem; padding: 0.3rem; }
-  html.desk.dbattle #dlist .drow .dicon { width: 2.2rem; height: 2.2rem; }
-  html.desk.dbattle #dlist .drow .lv { font-size: 0.75rem; }
-  html.desk.dbattle #dlist .drow .yield { display: none; }
+  html.desk #dlist.tight .drow .dicon { width: 2.2rem; height: 2.2rem; }
+  html.desk #dlist.tight .drow .lv { font-size: 0.75rem; }
+  html.desk #dlist .drow .yield { display: none; }
   html.desk.dbattle #dlist .dvs { justify-items: center; padding: 0.3rem; }
 }
 /* in a battle the list scrolls when it is too low, VS never squeezed */
@@ -730,3 +735,13 @@ html.desk .mu-tip text { fill: currentColor; }
 /* the status on the icons, readable */
 html.desk #ddetail .icon-status .status { font-size: 0.7rem; }
 html.desk #dlist .icon-status .status { font-size: 0.62rem; }
+/* a double against wild Pokemon: each one's overall grade, at its pane's top right */
+html.desk #ddetail .dbl .pane .wgrade { grid-area: who; justify-self: end; align-self: start; font-size: 2.2em; font-weight: 700; line-height: 1; }
+/* a double's panes at their narrowest: the moves' columns closer, the names whole */
+@container pane (max-width: 350px) {
+  html.desk #ddetail .dbl .pane .dmoves :is(th, td) { padding-left: 0.25em; padding-right: 0.25em; }
+  html.desk #ddetail .dbl .pane .dmoves .c-type { width: 3em; }
+  html.desk #ddetail .dbl .pane .dmoves :is(.c-cat, .c-num) { width: 2.3em; }
+  html.desk #ddetail .dbl .pane .dmoves .c-pp { width: 3.6em; }
+  html.desk #ddetail .dbl .pane .dmoves .c-x { width: 2.2em; }
+}

@@ -487,6 +487,13 @@ table.moves.compact .mv-name:first-child td { padding-top: 0; }
 table.moves.compact .mv-labels th { font-size: 0.8em; padding-bottom: 0; }
 table.moves.compact .vs-icon { width: 20px; height: 20px; }
 table.moves.compact .type { min-width: 0; }
+/* the smallest phones (360 px): closer columns, smaller text in a doubles tile, so the category fits too */
+@media (max-width: 380px) {
+  table.moves:not(.compact) :is(th, td) { padding-inline: 0.2rem; }
+  table.moves:not(.compact) :is(th, td):first-child { padding-left: 0; }
+  table.moves:not(.compact) :is(th, td):last-child { padding-right: 0; }
+  .bt-back table.moves.compact { font-size: 0.9em; }
+}
 @container (min-width: 21rem) { .bt-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.8rem; align-items: center; } .bt-body > .stages { margin-block: 0; } }
 .bt-info { display: grid; gap: 0.4rem; min-width: 0; }
@@ -497,6 +504,9 @@ table.moves.compact .type { min-width: 0; }
 .bt-head .name { grid-area: name; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
 .bt-head .name strong { font-size: 1rem; }
 .bt-head .level { grid-area: lvl; }
+/* a wild one's grade: at the right, under the turn arrow */
+.bt-head .bt-grade { grid-area: lvl; justify-self: end; align-self: start; font-size: 1.35rem; line-height: 1.1; }
+.btile:has(> .flip-btn) .bt-grade { margin-right: -1.2rem; margin-top: 0.15rem; }
 .bt-head .types { grid-area: types; margin-top: 0.15rem; }
 .btile .gbar { margin-top: 0; }
 .bt-bars { display: grid; gap: 0.3rem; }

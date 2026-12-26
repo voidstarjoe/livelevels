@@ -183,6 +183,7 @@
   "settings.chartMuEvs": "Danni subiti + EV",
   "settings.chartMuIvs": "Danni subiti + IV",
   "settings.baseStats": "Mostra le base stats",
+  "settings.category": "Mostra la categoria d'attacco",
   "games.open": "Partite",
   "games.seen": "Vista l'ultima volta {when}",
   "games.delete": "Elimina",

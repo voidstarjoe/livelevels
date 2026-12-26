@@ -11,7 +11,7 @@ import { isCompatible, battleSummary, fieldOrder, speciesName, iconName, CONTRAC
 import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon, chartClasses } from "./view.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
-import { loadSettings, saveSettings, inNeutralino, inApp } from "./lib/settings.js";
+import { loadSettings, saveSettings, showCategory, inNeutralino, inApp } from "./lib/settings.js";
 import { connect, backendBase } from "./lib/connection.js";
 import { parsePairLink, parseAddress } from "./lib/pairing.js";
 import { canScan, startScan } from "./scanner.js";
@@ -151,7 +151,7 @@ function updateDesk() {
   const dc = kind !== "daycare" ? null : { steps: e.mon.steps ?? 0,
     cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
   deskEntry({ ctx: { snap, t: i18n.t, own: true, box: true, icons: (id, c) => (game ? icons.get(game, id, c) : null),
-    mark: (m) => heldMark(game, m), daycare: dc, baseStats: settings.baseStats, barKey: kind === "daycare" && e.mon.pid != null ? `d${e.mon.pid}` : null } }, e, kind);
+    mark: (m) => heldMark(game, m), daycare: dc, baseStats: settings.baseStats, category: showCategory(settings, snap.game?.generation), barKey: kind === "daycare" && e.mon.pid != null ? `d${e.mon.pid}` : null } }, e, kind);
 }
 // the PC / Day Care pick moved by ↑ ↓ (the row brought into view)
 function deskMoveEntry(d) {
@@ -1157,7 +1157,7 @@ function overlayCard(e) {
   // a Day Care's Pokemon: the steps and the fee (100 + 100 per level gained) under its EXP bar
   const dc = cardKind !== "daycare" ? null : { steps: e.mon.steps ?? 0,
     cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
-  const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc, baseStats: settings.baseStats,
+  const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc, baseStats: settings.baseStats, category: showCategory(settings, snap.game?.generation),
     radarHidden: radarHidden.overlay, analysisGroup: "pc", analysisOpen: analysisOpen.pc,
     onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipShown("pc", flipped.pc), onFlip: () => toggleFlip("pc"), chart: chartCtx("pc") });
   // each card carries its own swipe-down hint (it moves with the card)
@@ -1299,7 +1299,7 @@ const onScreen = (e) => {
   return !!r && r.width > 0 && r.right > 0 && r.bottom > 0 && r.left < globalThis.innerWidth && r.top < globalThis.innerHeight;
 };
 function animateBars() {
-  const all = document.querySelectorAll?.(".gbar[data-key]");
+  const all = document.querySelectorAll?.(".gbar[data-key], .mini[data-key]");
   if (!all) return;
   const now = performance.now();
   const moving = offlineAt == null && !barsQuiet && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -1322,7 +1322,7 @@ function animateBars() {
     barState.set(key, { pos, anim });
     if (!anim) continue;
     for (const bar of bars) {
-      const fill = bar.querySelector?.(".gbar-fill");
+      const fill = bar.querySelector?.(".gbar-fill, i");
       if (fill?.animate) fill.animate(anim.frames, { duration: anim.duration, easing: "linear" }).currentTime = now - anim.start;
     }
   }
@@ -1340,11 +1340,21 @@ function externalLink(a) {
 // a backend of another contract version: which side to update (a newer backend: the app)
 const mismatchKey = (snap) => (snap.v > CONTRACT_VERSION ? "incompatible.newer" : "incompatible.older");
 
+// Settings: the moves' category is a choice per generation, the one of the game shown
+function updateCategorySetting() {
+  const gen = lastSnap?.game?.generation;
+  $("category-row").hidden = gen == null;
+  if (gen == null) return;
+  $("category").checked = showCategory(settings, gen);
+  $("category-gen").textContent = `(Gen ${gen})`;
+}
+
 function render() {
   deskEnvNow = null;
   renderPage();
   updateDesk();
   updateEggDot();
+  updateCategorySetting();
   animateBars();
   resumeTurns();
 }
@@ -1438,7 +1448,7 @@ function renderPage() {
       // × columns; for the ones on the bench too: what their moves would do)
       const targets = active.length ? fieldOrder(active, own ? "opponent" : "player") : null;
       return { snap, t, own, battle: a, onField: !!a, rival, targets, trainer: !own && trainer, pokerusNote, icons: iconFor,
-        baseStats: settings.baseStats,
+        baseStats: settings.baseStats, category: showCategory(settings, snap.game?.generation),
         radarHidden: radarHidden[inBattle ? (own ? "own" : "foe") : "party"],
         ...fold(own ? "own" : "wild"), chart: own ? chartCtx("party") : trainer ? null : chartCtx("wild") };
     };
@@ -1874,6 +1884,14 @@ async function main() {
   $("base-stats").checked = settings.baseStats;
   $("base-stats").addEventListener("change", async () => {
     settings = { ...settings, baseStats: $("base-stats").checked };
+    render();
+    await saveSettings(settings);
+  });
+  updateCategorySetting();
+  $("category").addEventListener("change", async () => {
+    const gen = lastSnap?.game?.generation;
+    if (gen == null) return;
+    settings = { ...settings, moveCategory: { ...settings.moveCategory, [gen]: $("category").checked } };
     render();
     await saveSettings(settings);
   });

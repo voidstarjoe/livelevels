@@ -5,7 +5,7 @@
 // per Pokemon on the field with what changes turn by turn. Its CSS is desk.css.
 import { el, monIcon, hpBlock, expBlock, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow } from "./view.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, battleStat, slowedByParalysis,
-  hpBar, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress } from "./lib/mechanics.js";
+  hpBar, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress, HP_BAR_PIXELS } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts } from "./lib/format.js";
 import { abilityOf, speciesName, iconName, formName } from "./lib/model.js";
@@ -259,9 +259,16 @@ function drawPanes(animate, only = null) {
     }
   }
 }
+// in a battle, the list with both teams: its rows at their usual height if they fit, else tighter
+function fitList() {
+  const list = $("dlist");
+  list.classList.remove("tight");
+  if (list.querySelector(".team") && list.scrollHeight > list.clientHeight + 1) list.classList.add("tight");
+}
 // draws what the detail shows; animate = the entrance (a new Pokemon picked), not on a snapshot or a resize
 export function deskDraw(animate = false) {
   const det = $("ddetail");
+  if ($("dlist")) fitList();
   if (!det || det.hidden || !det.clientWidth) return;
   animate = animate && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   PLAIN = det.clientWidth <= 66 * 14;
@@ -357,9 +364,10 @@ function movesTable(mon, ctx, compact = false) {
     const types = m ? catalog.species[String(m.speciesId)]?.types : null;
     return types ? { mon: m, types } : null;
   }).filter(Boolean);
-  const cols = el("colgroup", {}, el("col", { class: "c-type" }), el("col"), compact ? null : el("col", { class: "c-cat cat" }), el("col", { class: "c-num" }),
+  const cats = ctx.category ?? true; // (a setting)
+  const cols = el("colgroup", {}, el("col", { class: "c-type" }), el("col"), !cats ? null : el("col", { class: "c-cat cat" }), el("col", { class: "c-num" }),
     compact ? null : el("col", { class: "c-num" }), el("col", { class: "c-pp" }), vs.map(() => el("col", { class: "c-x" })));
-  const head = el("tr", {}, el("th"), el("th", { style: "text-align:left" }, t("desk.move")), compact ? null : el("th", { class: "cat" }, t("move.cat")),
+  const head = el("tr", {}, el("th"), el("th", { style: "text-align:left" }, t("desk.move")), !cats ? null : el("th", { class: "cat" }, t("move.cat")),
     el("th", {}, t("move.pow")), compact ? null : el("th", {}, t("move.acc")), el("th", {}, t("move.pp")),
     vs.map((v) => el("th", { class: "xh" }, el("span", { class: "dicon xs" }, monIcon(ctx.icons(iconName(v.mon), true))))));
   const rows = moves.map((m) => {
@@ -376,7 +384,7 @@ function movesTable(mon, ctx, compact = false) {
     const pp = ppState(m.pp, m.ppMax);
     const stab = sp?.types.includes(type) ? 1.5 : 1;
     return el("tr", {}, el("td", {}, type != null ? badge(catalog.types[type], true) : null), el("td", {}, info?.name ?? `#${m.id}`),
-      compact ? null : el("td", { class: "cat" }, cat), el("td", {}, pow), compact ? null : el("td", {}, acc),
+      !cats ? null : el("td", { class: "cat" }, cat), el("td", {}, pow), compact ? null : el("td", {}, acc),
       el("td", { class: pp ? "pp-" + pp : null }, `${m.pp}/${m.ppMax ?? "?"}`),
       vs.map((v) => { if (!power) return el("td");
         const f = typeFactor(catalog.typeChart, type, v.types) * stab;
@@ -549,6 +557,7 @@ function fieldView(env) {
       el("div", { class: "pane-in" },
         whoBlock(m, ctx),
         result && !dbl ? verdictBlock(result, ctx, "sverdict") : null, // (wide pane: beside the name, instead of over the charts)
+        result && dbl ? el("b", { class: "wgrade " + tierClass(result.verdict.tier) }, result.verdict.tier) : null, // (which one to catch)
         stagesBlock(a, ctx, abilityOf(snap.catalog, m)?.id),
         el("div", { class: "pcharts" },
           result ? verdictBlock(result, ctx, "pverdict") : null,
@@ -580,14 +589,17 @@ function renderList(env) {
     const status = m.isEgg ? null : statusTip(a ? a.status : m.status, hp, t, abilityOf(snap.catalog, m)?.id);
     const pct = (x) => `${Math.max(0, Math.min(100, x * 100)).toFixed(1)}%`;
     const exp = own && m.exp && !m.isEgg ? (expProgress(m.exp)?.fraction ?? 1) : null;
+    // (the bars' keys and positions: the detail's bars' own, they move together; main.js animateBars)
+    const barKey = m.pid == null ? null : `${own ? "o" : "f"}${m.pid}`;
+    const hb = hp && !m.isEgg ? hpBar(hp.current, hp.max) : null, hpPos = hb ? hb.pixels / HP_BAR_PIXELS : 0;
     const b = el("button", { type: "button", class: "drow" + (own ? "" : " foe") + (key === state.sel ? " on" : "") + (a ? " field" : "") + (fnt ? " fnt" : ""),
       "data-key": key, title: m.invalid ? t("mon.invalid") : speciesName(snap, m.speciesId) },
       el("span", { class: "ic" }, el("span", { class: "dicon" }, monIcon(env.icons(m.invalid ? 0 : iconName(m), true), env.mark(m))),
         el("span", { class: "dfield-dot" }), status ? el("span", { class: "icon-status" }, status) : null),
       el("span", { class: "dname" }, m.invalid ? t("mon.invalid") : m.isEgg ? t("tag.egg") : speciesName(snap, m.speciesId)),
       el("span", { class: "lv muted" }, m.level != null && !m.isEgg ? `Lv.${m.level}` : ""),
-      el("span", { class: "bars" }, hp && !m.isEgg ? el("span", { class: "mini" }, el("i", { class: `hp-${hpBar(hp.current, hp.max).level}`, style: `width:${pct(hp.current / hp.max)}` })) : null,
-        exp != null ? el("span", { class: "mini exp" }, el("i", { style: `width:${pct(exp)}` })) : null,
+      el("span", { class: "bars" }, hb ? el("span", { class: "mini hp", "data-key": barKey, "data-pos": hpPos }, el("i", { class: `hp-${hb.level}`, style: `width:${pct(hpPos)}` })) : null,
+        exp != null ? el("span", { class: "mini exp", "data-key": m.level == null ? null : barKey, "data-pos": (m.level ?? 0) + (expProgress(m.exp) ? exp : 0) }, el("i", { style: `width:${pct(exp)}` })) : null,
         m.isEgg ? el("span", { class: "mini hatch" }, el("i", { class: "hatch-fill", style: `width:${pct(hatchProgress(m, snap).done)}` })) : null),
       own || !sp ? null : el("span", { class: "yield" }, evYieldText(sp.evYield, t)));
     return b;

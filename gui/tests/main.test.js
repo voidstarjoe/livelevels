@@ -19,7 +19,7 @@ const IDS = ["dlist", "ddetail", "dwrap", "rail", "rail-menu", "conn", "info", "
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
   "connect", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
-  "host", "keep-awake", "base-stats", "battle-chart", "wild-chart", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
+  "host", "keep-awake", "base-stats", "category", "category-row", "category-gen", "battle-chart", "wild-chart", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
 // the nav buttons (index.html): one per screen
 for (const name of ["box", "main", "settings"]) {
@@ -406,6 +406,19 @@ test("Settings: animations best (default) / normal apply and are saved at once",
   dom.animations.listeners.change[0]();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(JSON.parse(store["livelevels.settings"]).animations, "best");
+});
+
+test("Settings: the moves' category follows the game's generation; a choice is saved for that generation only", async () => {
+  assert.equal(dom["category-row"].hidden, false);
+  assert.equal(dom["category-gen"].textContent, "(Gen 3)");
+  assert.equal(dom.category.checked, false, "Gen 3: off");
+  for (const on of [true, false]) {
+    dom.category.checked = on;
+    dom.category.listeners.change[0]();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(JSON.parse(store["livelevels.settings"]).moveCategory, { 3: on });
+    assert.equal(dom.category.checked, on);
+  }
 });
 
 test("Settings: base stats and the default chart in battle apply and are saved at once", async () => {

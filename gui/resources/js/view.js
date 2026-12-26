@@ -372,7 +372,8 @@ function movesTable(mon, ctx, compact = false) {
   const vs = catalog.typeChart ? targets : [];
   // (a column per Pokemon of the other side on the field, headed by its icon; singles too)
   const vsHead = () => vs.map((v) => el("th", { class: "num vs" }, el("img", { class: "vs-icon", alt: "", src: ctx.icons?.(iconName(v.mon), true) ?? "" })));
-  const labels = () => [el("th", {}, t("move.cat")), el("th", { class: "num" }, t("move.pow")),
+  const cats = ctx.category ?? true; // (a setting)
+  const labels = () => [cats ? el("th", {}, t("move.cat")) : null, el("th", { class: "num" }, t("move.pow")),
     el("th", { class: "num" }, t("move.acc")), el("th", { class: "num" }, t("move.pp")), vsHead()];
   const rows = moves.map((m) => {
     const info = catalog.moves?.[String(m.id)];
@@ -395,11 +396,11 @@ function movesTable(mon, ctx, compact = false) {
       return el("td", { class: "num factor " + (FACTOR_TIERS[f] ? tierClass(FACTOR_TIERS[f]) : "") }, factorText(f));
     });
     const badge = type != null ? typeBadge(catalog.types[type]) : null, name = info?.name ?? `#${m.id}`;
-    const values = [el("td", { class: "muted" }, cat), el("td", { class: "num" }, pow), el("td", { class: "num" }, acc),
+    const values = [cats ? el("td", { class: "muted" }, cat) : null, el("td", { class: "num" }, pow), el("td", { class: "num" }, acc),
       el("td", { class: "num" + (pp ? " pp-" + pp : "") }, `${m.pp}/${m.ppMax ?? "?"}`), mult];
     // compact (a doubles tile): the move's name on a row of its own, then the labels, then the values
     return compact
-      ? [el("tr", { class: "mv-name" }, el("td", { colspan: 4 + vs.length }, badge, " ", el("span", { class: "move-name" }, name))),
+      ? [el("tr", { class: "mv-name" }, el("td", { colspan: (cats ? 4 : 3) + vs.length }, badge, " ", el("span", { class: "move-name" }, name))),
         el("tr", { class: "mv-labels" }, labels()), el("tr", { class: "mv-values" }, values)]
       : el("tr", {}, el("td", {}, badge), el("td", { class: "move-name" }, name), values);
   });
@@ -704,6 +705,7 @@ export function battleTile(mon, ctx, onOpen) {
   const flip = !!ctx.onFlip;
   const stages = withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null, mon, ctx);
   const exp = hp && ctx.own && mon.exp ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null;
+  const grade = !ctx.own && !ctx.trainer && mon.ivs ? analyze(mon, catalog, snap.game?.rules)?.verdict.tier ?? null : null;
   // the stage chart (your own: with the EXP bar above it) and, behind them, the moves (the
   // tile's back): one area that turns; the header (name, level, HP) stays
   const turn = flip ? el("div", { class: "bt-turn" }, el("div", { class: "bt-front" }, exp, stages),
@@ -716,7 +718,9 @@ export function battleTile(mon, ctx, onOpen) {
       fieldDot(monIcon(url, markOf(mon, ctx.icons)), ctx),
       el("div", { class: "name" }, el("strong", {}, name), genderMark(genderOf(mon.pid, sp?.genderRatio)),
         isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null),
-      // (no nature, no IV grade: in a battle the stats already say what they do; the full card has them)
+      // (no nature, no IV grade: in a battle the stats already say what they do; the full card has them.
+      // Only two wild ones get their overall grade: which one to catch)
+      grade ? el("strong", { class: "bt-grade " + tierClass(grade) }, grade) : null,
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : el("span"),
       sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(catalog.types[id]))) : null),
     hp ? el("div", { class: "bt-bars" }, hpBlock(hp, barKey(mon, ctx)), flip ? null : exp) : null,

@@ -106,6 +106,22 @@ test("a snapshot draws the page (after fetching the ROM's catalog once)", async 
     "the next snapshot: nothing fetched again");
 });
 
+test("beside an ally: their card next to yours, both opponents above, their moves against both of you", () => {
+  const zero = { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 };
+  const a = (side, slot, position) => ({ side, slot, position, hp: { current: 5, max: 9 }, stats: { atk: 1, def: 1, spe: 1, spa: 1, spd: 1 }, stages: zero });
+  const [x, y] = snap.party, theirs = { ...y, slot: 1, pid: 777 };
+  source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 42, opponent: { lastBattle: false, party: [{ ...x, slot: 1, pid: 555 }, { ...y, slot: 2, pid: 556 }] },
+    battle: { kind: "trainer", double: true, pending: false, trainer: null, second: { trainer: null, firstSlot: 2 },
+      active: [a("player", 1, 0), a("opponent", 1, 1), a("opponent", 2, 3)], ally: { trainer: null, party: [theirs], active: [a("player", 1, 2)] } } }) });
+  const pids = (half) => half.children[0].children.filter((c) => c.getAttribute("data-field") != null).map((c) => c.getAttribute("data-pid"));
+  const [foe, , own] = dom.battle.children;
+  assert.deepEqual([pids(foe), pids(own)], [["556", "555"], [String(x.pid), "777"]]);
+  const ally = own.children[0].children[1];
+  assert.ok(!ally.textContent.includes("EXP") && !ally.textContent.includes("EV"), "a trainer's: no EXP, EVs or yield");
+  assert.equal(dom.rows.children[1].children[0].children.length, snap.party.length + 1, "its full card in your row, after yours");
+  source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 42.5, battle: null }) });
+});
+
 test("a battle snapshot draws the battle cards", () => {
   const battle = { ...snap, seq: 43, opponent: { lastBattle: false, party: [snap.party[1]] },
     battle: { kind: "wild", double: false, pending: false, active: [

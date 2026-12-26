@@ -5,7 +5,7 @@ import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, 
   expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts, shortCount } from "./lib/format.js";
-import { abilityOf, speciesName, iconName, formName } from "./lib/model.js";
+import { abilityOf, speciesName, iconName, formName, monOf } from "./lib/model.js";
 import { hatchProgress } from "./lib/eggs.js";
 
 export function el(tag, attrs = {}, ...children) {
@@ -365,7 +365,7 @@ function movesTable(mon, ctx, compact = false) {
   // on the field: STAB x the type chart against each Pokemon of the other side on the field
   // (doubles: one column each, headed by its icon, left to right as on the game's screen)
   const targets = (ctx.targets ?? (ctx.rival ? [ctx.rival] : [])).map((x) => {
-    const m = (x.side === "opponent" ? snap.opponent?.party : snap.party)?.find((p) => p.slot === x.slot);
+    const m = monOf(snap, x);
     const types = m ? catalog.species[String(m.speciesId)]?.types : null;
     return types ? { mon: m, types } : null;
   }).filter(Boolean);
@@ -587,7 +587,7 @@ export function monCard(mon, label, ctx) {
   const facts = el("dl", { class: "facts" },
     hp ? [el("dt", {}, t("fact.hiddenPower")), el("dd", {}, `${catalog.types[hp.typeId] ?? "#" + hp.typeId} ${hp.power}`)] : null,
     ability ? [el("dt", {}, t("fact.ability")), el("dd", {}, el("strong", {}, ability.name), ` — ${ability.description}`)] : null,
-    !ctx.own && sp ? [el("dt", {}, t("fact.yield")), el("dd", {}, evYieldText(sp.evYield, t),
+    !ctx.own && !ctx.ally && sp ? [el("dt", {}, t("fact.yield")), el("dd", {}, evYieldText(sp.evYield, t),
       ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted" }, ` (${t("fact.yieldPokerus")})`) : null)] : null);
 
   const lines = analysisLines(result, t, catalog.types);
@@ -755,7 +755,7 @@ function tileFooter(mon, sp, ctx, flipBtn = null) {
   const { snap, t } = ctx;
   const ability = mon.isEgg ? null : abilityOf(snap.catalog, mon);
   const block = (cls, label, value) => el("span", { class: cls }, el("span", { class: "bt-label muted" }, label), el("span", {}, value));
-  const yieldEl = !ctx.own && sp ? block("bt-ev", t("battle.yield"), [evYieldText(sp.evYield, t),
+  const yieldEl = !ctx.own && !ctx.ally && sp ? block("bt-ev", t("battle.yield"), [evYieldText(sp.evYield, t),
     ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted", title: t("fact.yieldPokerus") }, " (×2)") : null]) : null;
   if (!ability && !yieldEl && !flipBtn) return null;
   return el("div", { class: "bt-yield" },

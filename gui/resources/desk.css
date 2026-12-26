@@ -274,14 +274,12 @@ html.desk :is(#dlist, #ddetail) .dvs {display: grid; grid-template-columns: 1fr 
 html.desk :is(#dlist, #ddetail) .dvs::before, html.desk :is(#dlist, #ddetail) .dvs::after {content: ""; height: 1px; background: var(--border);}
 html.desk :is(#dlist, #ddetail) .dvs b {grid-column: 2; grid-row: 1; color: #e5604d; font-size: 1.05rem; letter-spacing: 0.06em;}
 html.desk :is(#dlist, #ddetail) .dvs::after {grid-column: 3; grid-row: 1;}
-html.desk :is(#dlist, #ddetail) .dvs small {grid-column: 1 / -1; text-align: center; color: var(--muted); font-size: 0.72rem;}
 html.desk :is(#dlist, #ddetail) .dvs:hover {background: #22262e;}
 html.desk :is(#dlist, #ddetail) .dvs.on {background: #263248;}
-html.desk :is(#dlist, #ddetail) .dvs.on small {color: var(--accent);}
 @container main (max-width: 66rem) {
 html.desk :is(#dlist, #ddetail) .drow.foe {grid-template-areas: "ic" "lv" "bars" "yield";}
 html.desk :is(#dlist, #ddetail) .dvs {grid-template-columns: 1fr;}
-html.desk :is(#dlist, #ddetail) .dvs::before, html.desk :is(#dlist, #ddetail) .dvs::after, html.desk :is(#dlist, #ddetail) .dvs small {display: none;}
+html.desk :is(#dlist, #ddetail) .dvs::before, html.desk :is(#dlist, #ddetail) .dvs::after {display: none;}
 html.desk :is(#dlist, #ddetail) .dvs b {grid-column: 1; text-align: center;}
 }
 html.desk :is(#dlist, #ddetail) .stg {grid-column: 2; justify-self: center; display: grid; gap: 0.2em; --th: 6em; --cw: 2.8em;}
@@ -341,6 +339,14 @@ html.desk.dbattle :is(#dlist, #ddetail) .cols:not(.two) {grid-template-columns: 
 html.desk.dbattle #dlist {display: grid; grid-template-rows: minmax(max-content, 1fr) auto minmax(max-content, 1fr);}
 html.desk :is(#dlist, #ddetail) .team {display: flex; flex-direction: column; gap: 0.3rem;}
 html.desk #dlist.tight .team {gap: 0.12rem;}
+/* a team's owner over its Pokemon (an ally's, the opponent's) */
+html.desk #dlist .team-name {display: block; padding: 0.3rem 0.6rem 0; color: var(--muted); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+/* a side doesn't fit in its half even with the tight rows (desk.js fitList): the same rows, two
+   side by side in every team, the list twice as wide */
+html.desk #dlist.pairs {width: 32rem;}
+html.desk #dlist.pairs .team {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.12rem 0.4rem; align-content: start;}
+html.desk #dlist.pairs .foe-team {align-content: end;}
+html.desk #dlist.pairs .team-name {grid-column: 1 / -1;}
 html.desk :is(#dlist, #ddetail) .foe-team {justify-content: flex-end;}
 html.desk :is(#dlist, #ddetail) .status {display: inline-block; min-width: 2.9em; padding: 0 0.3em; border-radius: 3px; border: 1px solid rgb(0 0 0 / 0.4); color: #fff; text-align: center; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1.35; text-shadow: 1px 1px 0 rgb(0 0 0 / 0.45); vertical-align: 0.1em; text-transform: none;}
 html.desk :is(#dlist, #ddetail) .status-psn {background: #a040a0;}
@@ -638,10 +644,22 @@ html.desk #dlist { overflow-x: hidden; scrollbar-width: thin; }
   html.desk #dlist.tight .drow .dicon { width: 2.2rem; height: 2.2rem; }
   html.desk #dlist.tight .drow .lv { font-size: 0.75rem; }
   html.desk #dlist .drow .yield { display: none; }
+  html.desk #dlist .team-name { white-space: normal; padding-inline: 0.2rem; font-size: 0.65rem; line-height: 1.25; text-align: center; }
   html.desk.dbattle #dlist .dvs { justify-items: center; padding: 0.3rem; }
 }
 /* in a battle the list scrolls when it is too low, VS never squeezed */
-html.desk.dbattle #dlist { grid-template-rows: minmax(max-content, 1fr) max-content minmax(max-content, 1fr); }
+/* two per row in a window not wide enough for the names too: the narrow window's tight rows */
+@container main (max-width: 84rem) {
+  html.desk #dlist.pairs { width: 12.6rem; padding-inline: 0.35rem; }
+  html.desk #dlist.pairs .team { gap: 0.12rem 0.2rem; }
+  html.desk #dlist.pairs :is(.drow, .drow.foe) { grid-template-columns: 2.2rem minmax(0, 1fr); grid-template-areas: "ic lv" "ic bars"; justify-items: stretch;
+    gap: 0.15rem 0.4rem; padding: 0.3rem; }
+  html.desk #dlist.pairs .drow .dicon { width: 2.2rem; height: 2.2rem; }
+  html.desk #dlist.pairs .drow .lv { font-size: 0.75rem; }
+  html.desk #dlist.pairs .drow :is(.dname, .yield) { display: none; }
+  html.desk #dlist.pairs .drow .bars { width: 100%; }
+}
+html.desk.dbattle #dlist { grid-template-rows: minmax(max-content, 1fr) max-content minmax(max-content, 1fr); grid-template-columns: minmax(0, 1fr); } /* (a long name never widens it) */
 /* the field in a low window: everything closer, yours a little higher (its EXP bar); lower still,
    the page scrolls */
 html.desk #ddetail .dwrap.field { min-height: 49em; }

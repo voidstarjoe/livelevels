@@ -15,8 +15,14 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   (each move has its own), off in Gen 3 (the type says it); your choice is kept per generation.
 - Double battles against wild Pokémon (White's dark grass): each one's overall grade at its top
   right, to pick which one to catch.
+- Double battles beside an ally (White): their Pokémon next to yours on the field, with moves,
+  stages and damage taken as a trainer's; their team in the desktop's list under their name,
+  on the phone after yours. Against two trainers, both teams.
 
 ### Changed
+- Desktop, the list in a battle: the opponent's team is under the trainer's name (or *Wild*), a
+  second trainer's under theirs; VS is the symbol alone, at the middle. Where
+  a side doesn't fit in its half, every team has two Pokémon per row and the list is wider.
 - Desktop: the small HP and EXP bars in the party's list move like the big ones; in a battle
   its rows are as tall as out of it, unless both teams don't fit.
 - A paralyzed Pokémon on the field shows the Speed it really has (a quarter), in red.

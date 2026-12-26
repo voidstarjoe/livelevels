@@ -58,10 +58,38 @@ export function abilityOf(catalog, mon) {
   return a ? { id, ...a } : null;
 }
 
+// Everyone on the field: an ally's Pokemon too, with a side of their own ("ally": their slot is
+// in the ally's party).
+export function activeOnField(battle) {
+  return [...(battle?.active ?? []), ...(battle?.ally?.active ?? []).map((a) => ({ ...a, side: "ally" }))];
+}
+// The party an entry of the field belongs to, and its Pokemon there
+export function partyOf(snap, side) {
+  return (side === "opponent" ? snap.opponent?.party : side === "ally" ? snap.battle?.ally?.party : snap.party) ?? [];
+}
+export const monOf = (snap, a) => partyOf(snap, a.side).find((m) => m.slot === a.slot) ?? null;
+
+export const trainerName = (tr) => [tr?.className, tr?.name].filter(Boolean).join(" ");
+// The opponent's Pokemon by whose they are: [{ trainer (null: wild or not known), mons }], one
+// group or two (a second trainer's follow the first one's in the list).
+export function opponentTeams(snap) {
+  const b = snap.battle, mons = snap.opponent?.party ?? [], from = b?.second?.firstSlot ?? Infinity;
+  return [{ trainer: b?.trainer ?? null, mons: mons.filter((m) => m.slot < from) },
+    ...(b?.second ? [{ trainer: b.second.trainer ?? null, mons: mons.filter((m) => m.slot >= from) }] : [])];
+}
+
+// The opposing trainers: "LEADER BROCK"; two: "X & Y", or "Team Plasma Grunts" when they are
+// called the same. "" when not known.
+export function opponentNames(battle) {
+  const a = trainerName(battle?.trainer), b = trainerName(battle?.second?.trainer);
+  return !a || !b ? a || b : a === b ? a + "s" : `${a} & ${b}`;
+}
+
 // The Pokemon on the field of one side, in the order they appear in the game
 // (left to right as seen by the player): yours by position (0 = left, 2 =
 // right), the opponent's mirrored (its right, position 3, is on your left).
+// Your side includes the ally's (side "ally", see activeOnField).
 export function fieldOrder(active, side) {
-  const list = (active ?? []).filter((a) => a.side === side);
+  const list = (active ?? []).filter((a) => a.side === side || (side === "player" && a.side === "ally"));
   return list.sort((x, y) => (side === "player" ? x.position - y.position : y.position - x.position));
 }

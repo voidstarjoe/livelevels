@@ -7,7 +7,7 @@
 // starting while you are on Party opens Battle; a battle ending while you are
 // on Battle goes back to Party. Anywhere else the screen stays.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
-import { isCompatible, battleSummary, fieldOrder, speciesName, iconName, CONTRACT_VERSION } from "./lib/model.js";
+import { isCompatible, battleSummary, fieldOrder, activeOnField, monOf, opponentNames, speciesName, iconName, CONTRACT_VERSION } from "./lib/model.js";
 import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon, chartClasses } from "./view.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
@@ -530,11 +530,11 @@ function drawerTitle(snap, side) {
     const name = snap.save?.playerName;
     return name ? [el("span", { class: "muted" }, t("drawer.trainer") + " "), el("span", { class: snap.save.playerFemale ? "ot-f" : "ot-m" }, name)] : [];
   }
-  const tr = snap.battle?.trainer;
   if (!snap.battle) return [];
   if (snap.battle.kind !== "trainer") return [el("span", {}, t("view.wild"))];
-  if (!tr) return [el("span", {}, t("view.opponent"))]; // (the trainer not read)
-  return [el("span", { class: "muted" }, t("drawer.trainer") + " "), el("span", {}, [tr.className, tr.name].filter(Boolean).join(" "))];
+  const names = opponentNames(snap.battle);
+  if (!names) return [el("span", {}, t("view.opponent"))]; // (the trainer not read)
+  return [el("span", { class: "muted" }, t("drawer.trainer") + " "), el("span", {}, names)];
 }
 // a tap outside every drawer closes the open ones; a tap on a drawer (its tabs,
 // its bar) is that drawer's business: the Battle screen's two bars can stay open together
@@ -1422,9 +1422,10 @@ function renderPage() {
     for (const id of ids) $(id).hidden = true;
   } else {
     const party = snap.party ?? [], foes = snap.opponent?.party ?? [];
+    const allies = snap.battle?.ally?.party ?? []; // (someone fighting beside you, with Pokemon of their own)
     const pokerusNote = party.some((m) => m.pokerus?.daysLeft > 0);
     const b = battleSummary(snap);
-    const active = b && !b.pending ? snap.battle.active : [];
+    const active = b && !b.pending ? activeOnField(snap.battle) : [];
     const activeOf = (side, slot) => active.find((a) => a.side === side && a.slot === slot) ?? null;
     const game = snap.game.romId; // icons come from the ROM
     const iconFor = (id, centered = false) => icons.get(game, id, centered);
@@ -1441,16 +1442,19 @@ function renderPage() {
     const startIndex = started ? slideIndex(carousels.party?.track) : null; // read before the carousel gets hidden
     if (ended && screen === "battle") showScreen("party");
     updateMainButton(); // lit during a battle
-    const ctxFor = (m, own) => {
-      const a = activeOf(own ? "player" : "opponent", m.slot);
+    // side: "player", "opponent" or "ally" (theirs: what is shown of a trainer's Pokemon)
+    const ctxFor = (m, side) => {
+      const own = side === "player", ally = side === "ally", yours = own || ally;
+      const theirs = ally || (!own && trainer);
+      const a = activeOf(side, m.slot);
       const rival = a && !b.double ? active.find((x) => x.side !== a.side) ?? null : null;
       // the other side's Pokemon on the field, left to right as on the game's screen (the back's
       // × columns; for the ones on the bench too: what their moves would do)
-      const targets = active.length ? fieldOrder(active, own ? "opponent" : "player") : null;
-      return { snap, t, own, battle: a, onField: !!a, rival, targets, trainer: !own && trainer, pokerusNote, icons: iconFor,
+      const targets = active.length ? fieldOrder(active, yours ? "opponent" : "player") : null;
+      return { snap, t, own, ally, battle: a, onField: !!a, rival, targets, trainer: theirs, pokerusNote, icons: iconFor,
         baseStats: settings.baseStats, category: showCategory(settings, snap.game?.generation),
-        radarHidden: radarHidden[inBattle ? (own ? "own" : "foe") : "party"],
-        ...fold(own ? "own" : "wild"), chart: own ? chartCtx("party") : trainer ? null : chartCtx("wild") };
+        radarHidden: radarHidden[inBattle ? (yours ? "own" : "foe") : "party"],
+        ...fold(own ? "own" : "wild"), chart: own ? chartCtx("party") : theirs ? null : chartCtx("wild") };
     };
 
     // the drawers' Pokemon (the opponent's: with their EV yield)
@@ -1469,9 +1473,10 @@ function renderPage() {
     $("rows").hidden = !inBattle;
     if (inBattle) {
       $("party").hidden = true;
-      battleRows(party.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, true)), !!activeOf("player", m.slot), "own")),
-        foes.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, false)), !!activeOf("opponent", m.slot), "foe")),
-        party.map((m) => m.slot), foes.map((m) => m.slot));
+      const slides = (list, side) => list.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, side)), !!activeOf(side, m.slot), side === "opponent" ? "foe" : "own"));
+      // (an ally's cards: in your row, after yours)
+      battleRows([...slides(party, "player"), ...slides(allies, "ally")], slides(foes, "opponent"),
+        [...party.map((m) => m.slot), ...allies.map((m) => "a" + m.slot)], foes.map((m) => m.slot));
       // (a title per bar: its nodes can't be in two places)
       const ownBar = () => ({ title: drawerTitle(snap, "player"), items: drawerItems(party, "player") });
       const foeBar = () => ({ title: drawerTitle(snap, "opponent"), items: drawerItems(foes, "opponent") });
@@ -1496,24 +1501,26 @@ function renderPage() {
         stages: { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 }, status: m.status ?? null,
         sleepTurns: m.sleepTurns ?? 0, moves: m.moves ?? [] });
       const tiles = (side) => {
-        const own = side === "player", list = own ? party : foes;
+        const own = side === "player";
         const field = fieldOrder(active, side);
         if (!field.length) return [];
+        const entries = (list, whose) => list.map((mon) => ({ side: whose, slot: mon.slot }));
+        const list = own ? [...entries(party, "player"), ...entries(allies, "ally")] : entries(foes, "opponent");
         // doubles: the two on the field first (left to right as in the game), then the rest
         const order = !snap.battle.double ? list
-          : [...field.map((a) => list.find((x) => x.slot === a.slot)).filter(Boolean), ...list.filter((x) => !activeOf(side, x.slot))];
-        return order.filter((m) => !m.isEgg && !m.invalid).map((m) => {
-          const a = activeOf(side, m.slot);
+          : [...field, ...list.filter((x) => !activeOf(x.side, x.slot))];
+        return order.map((x) => ({ m: monOf(snap, x), whose: x.side })).filter(({ m }) => m && !m.isEgg && !m.invalid).map(({ m, whose }) => {
+          const a = activeOf(whose, m.slot);
           const make = snap.battle.double ? battleTile : battleCard;
-          const base = ctxFor(m, own);
+          const base = ctxFor(m, whose);
           const other = own ? "opponent" : "player";
-          const ctx = { ...base, onField: !!a, battle: a ?? benchEntry(m, side), radarHidden: radarHidden.battle,
+          const ctx = { ...base, onField: !!a, battle: a ?? benchEntry(m, whose), radarHidden: radarHidden.battle,
             // (singles only: the doubles' tiles have no radar)
             chart: snap.battle.double ? null : own ? chartCtx("battle") : trainer ? null : chartCtx("bwild"),
             rival: base.rival ?? (snap.battle.double ? null : fieldOrder(active, other)[0] ?? null),
             // (one front/back state per side: a swipe keeps it)
             flipGroup: `b-${side}`, flipped: flipShown(`b-${side}`, battleFlipped.has(side)), onFlip: () => toggleBattleFlip(side) };
-          const c = make(m, ctx, () => openCard(own ? "own" : "foe", m.slot));
+          const c = make(m, ctx, () => openCard(own ? "own" : "foe", whose === "ally" ? "a" + m.slot : m.slot));
           c.setAttribute("data-pid", String(m.pid));
           if (a) c.setAttribute("data-field", "");
           return c;
@@ -1527,7 +1534,7 @@ function renderPage() {
       fillDrawer("bown", ownHalf, null, { ...ownBar(), onPick: (i) => toCard(ownHalf.children[0], party[i].pid) });
       $("battle").hidden = false;
     } else {
-      cardSection("party", t("section.party"), party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, true))));
+      cardSection("party", t("section.party"), party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, "player"))));
       // an empty party (a new game, before the starter): a message in place of the Party screen
       if (!party.length && screen === "party") {
         $("status-title").textContent = t("party.emptyTitle");
@@ -1546,10 +1553,8 @@ function renderPage() {
     renderBox(snap);
     renderDaycare(snap);
     // the desktop's party view (updateDesk draws it after this render)
-    const tr = snap.battle?.trainer;
-    deskEnvNow = { snap, t, settings, party, foes, active, activeOf, fieldOrder, inBattle, trainer, icons: iconFor,
+    deskEnvNow = { snap, t, settings, party, ally: allies, foes, active, activeOf, fieldOrder, inBattle, trainer, icons: iconFor,
       mark: (m) => heldMark(game, m), ctxFor, spinner: () => spinner(t("loading")),
-      vsTitle: !inBattle ? "" : snap.battle.kind !== "trainer" ? t("view.wild") : tr ? [tr.className, tr.name].filter(Boolean).join(" ") : t("view.opponent"),
       setTitle: (k) => { deskTitle = k ?? "view.battle"; showTitle(); } };
   }
 }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isCompatible, monSummary, battleSummary, speciesName, fieldOrder } from "../resources/js/lib/model.js";
+import { isCompatible, monSummary, battleSummary, speciesName, fieldOrder, activeOnField, monOf, opponentNames, opponentTeams } from "../resources/js/lib/model.js";
 
 // the contract example (real data from a save)
 import { snap } from "./example.js";
@@ -134,4 +134,29 @@ test("forms: the name shown and the icon", async () => {
   assert.equal(iconName({ speciesId: 585, icon: "585-1" }), "585-1");
   assert.equal(iconName({ speciesId: 16 }), 16, "a backend without forms");
   assert.equal(iconName({ speciesId: 585, icon: "585-1", isEgg: true }), "egg");
+});
+
+test("beside an ally: their Pokemon on your side of the field, from their own party", () => {
+  const e = (side, slot, position) => ({ side, slot, position });
+  const s = { party: [{ slot: 1, pid: 1 }], opponent: { party: [{ slot: 1, pid: 2 }, { slot: 2, pid: 3 }] },
+    battle: { active: [e("player", 1, 0), e("opponent", 1, 1), e("opponent", 2, 3)], ally: { party: [{ slot: 1, pid: 4 }], active: [e("player", 1, 2)] } } };
+  const active = activeOnField(s.battle), pids = (side) => fieldOrder(active, side).map((a) => monOf(s, a).pid);
+  assert.deepEqual([pids("player"), pids("opponent")], [[1, 4], [3, 2]]);
+  assert.deepEqual(activeOnField({ active: [e("player", 1, 0)] }).length, 1, "a backend without allies");
+});
+
+test("the opposing trainers' names", () => {
+  const grunt = { className: "Team Plasma", name: "Grunt" }, ann = { className: "Lass", name: "Ann" };
+  assert.equal(opponentNames({ trainer: ann }), "Lass Ann");
+  assert.equal(opponentNames({ trainer: grunt, second: { trainer: grunt } }), "Team Plasma Grunts");
+  assert.equal(opponentNames({ trainer: grunt, second: { trainer: ann } }), "Team Plasma Grunt & Lass Ann");
+  assert.equal(opponentNames({ trainer: null }), "");
+});
+
+test("the opponent's Pokemon by trainer", () => {
+  const party = [1, 2, 3].map((slot) => ({ slot })), a = { name: "A" }, b = { name: "B" };
+  const teams = (battle) => opponentTeams({ opponent: { party }, battle }).map((x) => [x.trainer?.name ?? null, x.mons.map((m) => m.slot)]);
+  assert.deepEqual(teams({ trainer: a, second: { trainer: b, firstSlot: 3 } }), [["A", [1, 2]], ["B", [3]]]);
+  assert.deepEqual(teams({ trainer: a }), [["A", [1, 2, 3]]], "one trainer (or a backend that tells only one)");
+  assert.deepEqual(teams({ trainer: null, second: null }), [[null, [1, 2, 3]]], "wild");
 });

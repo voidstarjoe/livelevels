@@ -8,7 +8,7 @@ import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, 
   hpBar, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress, HP_BAR_PIXELS } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts } from "./lib/format.js";
-import { abilityOf, speciesName, iconName, formName } from "./lib/model.js";
+import { abilityOf, speciesName, iconName, formName, monOf, opponentTeams, trainerName } from "./lib/model.js";
 import { hatchProgress } from "./lib/eggs.js";
 
 const $ = (id) => document.getElementById(id);
@@ -231,11 +231,18 @@ function drawPanes(animate, only = null) {
     }
   }
 }
-// in a battle, the list with both teams: its rows at their usual height if they fit, else tighter
+// in a battle, the list with both sides' teams, VS at its middle: the rows at their usual height if
+// each side fits in its half, else tighter; still too tall, two Pokemon per row in every team (the
+// same tight rows, the list twice as wide)
 function fitList() {
   const list = $("dlist");
-  list.classList.remove("tight");
-  if (list.querySelector(".team") && list.scrollHeight > list.clientHeight + 1) list.classList.add("tight");
+  list.classList.remove("tight", "pairs");
+  const [own, foe] = list.querySelectorAll(".team");
+  if (!foe) return;
+  // (a side taller than its half pushes VS off the middle, or makes the list scroll)
+  const over = () => list.scrollHeight > list.clientHeight + 1 || Math.abs(own.offsetHeight - foe.offsetHeight) > 1;
+  if (over()) list.classList.add("tight");
+  if (over()) list.classList.add("pairs");
 }
 // draws what the detail shows; animate = the entrance (a new Pokemon picked), not on a snapshot or a resize
 export function deskDraw(animate = false) {
@@ -298,7 +305,7 @@ function whoBlock(mon, ctx) {
       el("div", { class: "lvline" }, mon.level != null ? el("b", {}, `Lv.${mon.level}`) : null,
         ctx.showNature ? [" \u00a0", el("b", { class: "nat" }, NATURES[mon.natureId]), eff ? el("span", { class: "muted" }, ` (+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`) : null] : null,
         item ? [" \u00a0", el("span", { class: "muted" }, t("item.label").replace(/:$/, "")), " ", item] : null,
-        !ctx.own && sp ? el("span", { class: "ev-y" }, " \u00a0", el("span", { class: "muted" }, t("battle.yield")), " ", evYieldText(sp.evYield, t)) : null)),
+        !ctx.own && !ctx.ally && sp ? el("span", { class: "ev-y" }, " \u00a0", el("span", { class: "muted" }, t("battle.yield")), " ", evYieldText(sp.evYield, t)) : null)),
     el("div", { class: "bars2" },
       hp && !mon.isEgg && !ctx.box ? hpBlock(hp, ctx.barKey) : null,
       ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t, ctx.barKey ?? null, mon.level) : null,
@@ -318,7 +325,7 @@ function movesTable(mon, ctx, compact = false, atLeast = 0) {
   const sp = catalog.species[String(mon.speciesId)];
   const moves = ctx.battle?.moves ?? mon.moves ?? [];
   const vs = !catalog.typeChart ? [] : (ctx.targets ?? []).map((x) => {
-    const m = (x.side === "opponent" ? snap.opponent?.party : snap.party)?.find((p) => p.slot === x.slot);
+    const m = monOf(snap, x);
     const types = m ? catalog.species[String(m.speciesId)]?.types : null;
     return types ? { mon: m, types } : null;
   }).filter(Boolean);
@@ -492,12 +499,12 @@ function eggDetail(mon, ctx) {
 function fieldView(env) {
   const { snap, t } = env, rules = snap.game?.rules, dbl = !!snap.battle.double;
   wrapEl().className = "dwrap field" + (dbl ? " dbl" : "");
-  const pane = (m, own, a) => {
-    const ctx = deskCtx(env, m, own);
+  const pane = (m, a) => {
+    const own = a.side === "player", ctx = deskCtx(env, m, a.side);
     const sp = snap.catalog.species[String(m.speciesId)];
-    const known = !own && !env.trainer && !!m.ivs;
+    const known = !own && !ctx.trainer && !!m.ivs;
     const result = known ? analyze(m, snap.catalog, rules) : null;
-    const key = (own ? "o" : "e") + m.slot;
+    const key = KEY[a.side] + m.slot;
     const ivCap = m.ivs ? `${sum(m.ivs)} / ${6 * (rules?.ivMax ?? 31)} IVs` : "";
     const evCap = `${sum(m.evs)} / ${rules?.evCapTotal ?? 510} EVs`;
     const make = { iv: () => ivRadar(m.ivs, rules?.ivMax ?? 31, ivGrade(analyze(m, snap.catalog, rules), m), PLAIN || dbl), ev: () => evHist(m.evs), dmg: () => dmgRadar(sp, snap.catalog) };
@@ -534,22 +541,22 @@ function fieldView(env) {
         el("div", { class: "pmoves" }, movesTable(m, ctx, dbl, 4)),
         el("div", { class: "pfoot" },
           (() => { const ab = abilityOf(snap.catalog, m); return el("div", {}, el("span", { class: "fl" }, t("fact.ability")), el("b", {}, ab?.name ?? "")); })(),
-          own || !sp ? null : el("div", { class: "r" }, el("span", { class: "fl" }, t("battle.yield")), el("b", {}, evYieldText(sp.evYield, t))))));
+          own || ctx.ally || !sp ? null : el("div", { class: "r" }, el("span", { class: "fl" }, t("battle.yield")), el("b", {}, evYieldText(sp.evYield, t))))));
     return p;
   };
-  const half = (side, own) => el("div", { class: "half" }, env.fieldOrder(env.active, side).map((a) => {
-    const list = own ? env.party : env.foes, m = list.find((x) => x.slot === a.slot);
-    return m ? pane(m, own, a) : null;
+  const half = (side) => el("div", { class: "half" }, env.fieldOrder(env.active, side).map((a) => {
+    const m = monOf(snap, a);
+    return m ? pane(m, a) : null;
   }));
-  wrapEl().replaceChildren(half("opponent", false), el("div", { class: "vsdiv" }, el("b", {}, "VS")), half("player", true));
+  wrapEl().replaceChildren(half("opponent"), el("div", { class: "vsdiv" }, el("b", {}, "VS")), half("player"));
 }
 
-// the party list: your team; in a battle VS (= the field) and the opponent's team at the bottom
+// the party list: your team (and an ally's, under their name); in a battle VS (= the field) and the opponent's team at the bottom
 function renderList(env) {
   const { snap, t } = env;
-  const row = (m, own) => {
-    const key = (own ? "o" : "e") + m.slot;
-    const a = env.activeOf(own ? "player" : "opponent", m.slot);
+  const row = (m, side) => {
+    const own = side === "player", key = KEY[side] + m.slot;
+    const a = env.activeOf(side, m.slot);
     const hp = a?.hp ?? m.hp;
     const sp = snap.catalog.species[String(m.speciesId)];
     const fnt = !m.isEgg && hp?.current === 0;
@@ -559,7 +566,7 @@ function renderList(env) {
     // (the bars' keys and positions: the detail's bars' own, they move together; main.js animateBars)
     const barKey = m.pid == null ? null : `${own ? "o" : "f"}${m.pid}`;
     const hb = hp && !m.isEgg ? hpBar(hp.current, hp.max) : null, hpPos = hb ? hb.pixels / HP_BAR_PIXELS : 0;
-    const b = el("button", { type: "button", class: "drow" + (own ? "" : " foe") + (key === state.sel ? " on" : "") + (a ? " field" : "") + (fnt ? " fnt" : ""),
+    const b = el("button", { type: "button", class: "drow" + (side === "opponent" ? " foe" : "") + (key === state.sel ? " on" : "") + (a ? " field" : "") + (fnt ? " fnt" : ""),
       "data-key": key, title: m.invalid ? t("mon.invalid") : speciesName(snap, m.speciesId) },
       el("span", { class: "ic" }, el("span", { class: "dicon" }, monIcon(env.icons(m.invalid ? 0 : iconName(m), true), env.mark(m))),
         el("span", { class: "dfield-dot" }), status ? el("span", { class: "icon-status" }, status) : null),
@@ -568,31 +575,37 @@ function renderList(env) {
       el("span", { class: "bars" }, hb ? el("span", { class: "mini hp", "data-key": barKey, "data-pos": hpPos }, el("i", { class: `hp-${hb.level}`, style: `width:${pct(hpPos)}` })) : null,
         exp != null ? el("span", { class: "mini exp", "data-key": m.level == null ? null : barKey, "data-pos": (m.level ?? 0) + (expProgress(m.exp) ? exp : 0) }, el("i", { style: `width:${pct(exp)}` })) : null,
         m.isEgg ? el("span", { class: "mini hatch" }, el("i", { class: "hatch-fill", style: `width:${pct(hatchProgress(m, snap).done)}` })) : null),
-      own || !sp ? null : el("span", { class: "yield" }, evYieldText(sp.evYield, t)));
+      side !== "opponent" || !sp ? null : el("span", { class: "yield" }, evYieldText(sp.evYield, t)));
     return b;
   };
   const list = $("dlist");
-  if (!env.inBattle) { list.replaceChildren(...env.party.map((m) => row(m, true))); return; }
-  const vsTitle = env.vsTitle;
-  list.replaceChildren(el("div", { class: "team" }, env.party.map((m) => row(m, true))),
+  if (!env.inBattle) { list.replaceChildren(...env.party.map((m) => row(m, "player"))); return; }
+  const team = (name) => el("small", { class: "team-name" }, name);
+  list.replaceChildren(el("div", { class: "team" }, env.party.map((m) => row(m, "player")),
+    env.ally.length ? [team(snap.battle.ally?.trainer?.name || t("view.ally")), env.ally.map((m) => row(m, "ally"))] : null),
     // (redrawn at every snapshot: the delay keeps the 2 s glow going from where it was)
     el("button", { type: "button", class: "dvs" + (state.sel === "vs" ? " on" : ""), "data-key": "vs" },
-      el("b", { style: `animation-delay:-${Math.round(performance.now() % 2000)}ms` }, "VS"), el("small", {}, vsTitle)),
-    el("div", { class: "team foe-team" }, env.foes.map((m) => row(m, false))));
+      el("b", { style: `animation-delay:-${Math.round(performance.now() % 2000)}ms` }, "VS")),
+    // the opponent's, under whose they are
+    el("div", { class: "team foe-team" }, opponentTeams(snap).map((x) => [
+      team(!env.trainer ? t("desk.wild") : trainerName(x.trainer) || t("view.opponent")), x.mons.map((m) => row(m, "opponent"))])));
 }
 
 // a card's context (main.js) plus what the desktop needs: the held-item mark, the bars' keys (their moves)
-const deskCtx = (env, m, own) => ({ ...env.ctxFor(m, own), mark: env.mark, barKey: m.pid == null ? null : `${own ? "o" : "f"}${m.pid}` });
+const deskCtx = (env, m, side) => ({ ...env.ctxFor(m, side), mark: env.mark, barKey: m.pid == null ? null : `${side === "player" ? "o" : "f"}${m.pid}` });
+// a row's / pane's key: whose Pokemon, and its slot
+const KEY = { player: "o", ally: "a", opponent: "e" };
+const SIDE = { o: "player", a: "ally", e: "opponent" };
 
 // ---------------------------------------------------------------- entry points
 // The party view (main.js, every render while it shows): picks what is shown and draws it.
-// env: { snap, t, settings, party, foes, active, activeOf(side, slot), fieldOrder, inBattle, trainer,
-//        icons(id, centered), mark(mon), ctxFor(mon, own) (the card's context), vsTitle, setTitle(key) }
+// env: { snap, t, settings, party, ally (their party, or []), foes, active, activeOf(side, slot), fieldOrder, inBattle, trainer,
+//        icons(id, centered), mark(mon), ctxFor(mon, side) (the card's context), setTitle(key) }
 export function deskParty(env) {
-  const keys = [...env.party.map((m) => "o" + m.slot), ...(env.inBattle ? ["vs", ...env.foes.map((m) => "e" + m.slot)] : [])];
+  const keys = [...env.party.map((m) => "o" + m.slot), ...(env.inBattle ? [...env.ally.map((m) => "a" + m.slot), "vs", ...env.foes.map((m) => "e" + m.slot)] : [])];
   const fieldOwn = env.active.filter((a) => a.side === "player").map((a) => "o" + a.slot);
   if (env.inBattle && !state.wasBattle) state.sel = "vs"; // a battle starts: the field
-  if (!env.inBattle && state.wasBattle && (state.sel === "vs" || state.sel?.startsWith("e"))) state.sel = state.ownField ?? keys[0] ?? null;
+  if (!env.inBattle && state.wasBattle && (state.sel === "vs" || /^[ae]/.test(state.sel ?? ""))) state.sel = state.ownField ?? keys[0] ?? null;
   if (env.inBattle && fieldOwn.length) state.ownField = fieldOwn[0];
   if (!env.inBattle) state.chartPick = {};
   state.wasBattle = env.inBattle;
@@ -613,11 +626,11 @@ export function deskParty(env) {
     if (!env.active.length) { wrapEl().className = "dwrap waiting"; wrapEl().replaceChildren(env.spinner()); }
     else fieldView(env);
   } else {
-    const own = sel.startsWith("o"), slot = Number(sel.slice(1));
-    const m = (own ? env.party : env.foes).find((x) => x.slot === slot);
-    env.setTitle(own ? "view.party" : env.trainer ? "view.opponent" : "view.wild");
-    const ctx = deskCtx(env, m, own);
-    if (own || m.invalid || !env.trainer) ownDetail(m, ctx); else trainerDetail(m, ctx);
+    const side = SIDE[sel[0]], own = side === "player";
+    const m = monOf(env.snap, { side, slot: Number(sel.slice(1)) });
+    env.setTitle(own ? "view.party" : side === "ally" ? "view.ally" : env.trainer ? "view.opponent" : "view.wild");
+    const ctx = deskCtx(env, m, side);
+    if (own || m.invalid || !ctx.trainer) ownDetail(m, ctx); else trainerDetail(m, ctx);
   }
   $("ddetail").scrollTop = top;
   deskDraw(animate);

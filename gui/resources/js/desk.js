@@ -3,7 +3,7 @@
 // lists, see main.js) and the detail of the Pokemon picked in it. The detail shows every
 // chart at once (no taps to cycle), sized to the room; picking VS shows the field: one pane
 // per Pokemon on the field with what changes turn by turn. Its CSS is desk.css.
-import { el, monIcon, hpBlock, expBlock, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow, stageChart } from "./view.js";
+import { el, monIcon, hpBlock, expBlock, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow, stageChart, evStrip, ivStrip, damageStrip } from "./view.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, slowedByParalysis,
   hpBar, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress, HP_BAR_PIXELS } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
@@ -346,7 +346,7 @@ function movesTable(mon, ctx, compact = false, atLeast = 0) {
       el("td", { class: pp ? "pp-" + pp : null }, `${m.pp}/${m.ppMax ?? "?"}`),
       vs.map((v) => { if (!power) return el("td");
         const f = typeFactor(catalog.typeChart, type, v.types) * stab;
-        return el("td", { class: "x " + (FACTOR_TIERS[f] ? tierClass(FACTOR_TIERS[f]) : "") }, factorText(f)); }));
+        return el("td", { class: "x " + (factorText(f).length > 3 ? "long " : "") + (FACTOR_TIERS[f] ? tierClass(FACTOR_TIERS[f]) : "") }, factorText(f)); }));
   });
   for (let i = rows.length; i < atLeast; i++) rows.push(el("tr", { class: "pad", "aria-hidden": "true" }, el("td", {}, badge("\u00a0")), el("td", {}, "\u00a0")));
   return el("table", { class: "dmoves" + (compact ? " compact" : "") + (vs.length ? " has-x" : "") }, cols, el("tbody", {}, head, rows));
@@ -512,6 +512,12 @@ function fieldView(env) {
     cyc.classList.add("cyc");
     if (cycle.length > 1) { cyc.classList.add("can"); cyc.title = t("desk.nextChart"); cyc.dataset.cycle = cycle.join(" "); cyc.dataset.key = key;
       makers.set(cyc, { lazy, caps }); }
+    // a double in a narrow window: the same charts as small tables under the stages (a click: the next)
+    const strips = !dbl ? [] : Object.entries({ iv: own || known ? ivStrip(m, rules ?? {}) : null, ev: own ? evStrip(m, rules ?? {}) : null,
+      dmg: damageStrip(sp, snap.catalog, t) }).filter(([, e]) => e);
+    for (const [k, e] of strips) e.setAttribute("data-k", k);
+    const strip = strips.length ? el("div", { class: "dstrip" + (strips.length > 1 ? " can" : ""), "data-key": key, "data-show": pick,
+      title: strips.length > 1 ? t("desk.nextChart") : null }, strips.map(([, e]) => e)) : null;
     const who = whoBlock(m, ctx);
     if (result && dbl) who.append(el("b", { class: "wgrade " + tierClass(result.verdict.tier) }, result.verdict.tier)); // (which one to catch)
     const p = el("div", { class: "pane" + (a.hp?.current === 0 ? " fainted" : "") + (ca ? "" : " no-ca") + (typeOf(m, snap) ? ` type-${typeSlug(typeOf(m, snap))}` : ""), "data-key": key },
@@ -519,6 +525,7 @@ function fieldView(env) {
         who,
         result && !dbl ? verdictBlock(result, ctx, "sverdict") : null, // (wide pane: beside the name, instead of over the charts)
         stagesBlock(a, ctx, abilityOf(snap.catalog, m)?.id),
+        strip,
         el("div", { class: "pcharts" },
           result && !dbl ? verdictBlock(result, ctx, "pverdict") : null,
           ca ? (() => { const d = drawEl(ca, lazy(ca), caps[ca]); d.classList.add("ca"); return d; })() : null,
@@ -650,6 +657,12 @@ export function deskSetup({ onPick }) {
       charts.set(c, { draw: lazy(next), kind: next, cap: caps[next] });
       c.dataset.k = next;
       drawPanes(!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, c.closest(".pane"));
+      return;
+    }
+    const strip = e.target.closest?.(".dstrip.can");
+    if (strip) {
+      const kinds = [...strip.children].map((x) => x.dataset.k);
+      state.chartPick[strip.dataset.key] = strip.dataset.show = kinds[(kinds.indexOf(strip.dataset.show) + 1) % kinds.length];
       return;
     }
     const p = e.target.closest?.(".pane");

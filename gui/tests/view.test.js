@@ -1,6 +1,7 @@
 import { analyze } from "../resources/js/lib/analysis.js";
 // Smoke test of the DOM rendering (view.js) with a tiny fake DOM: the cards
 // must contain the facts and the analysis computed by the lib modules.
+import { damageStrip } from "../resources/js/view.js";
 import { showCategory } from "../resources/js/lib/settings.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -798,4 +799,11 @@ test("doubles tile: two wild Pokemon show their overall grade; yours and a train
     .findAll((e) => /\bbt-grade\b/.test(e.className ?? "")).map((e) => e.textContent);
   const tier = analyze(snap.party[0], snap.catalog, snap.game.rules).verdict.tier;
   assert.deepEqual([grade(false, false), grade(false, true), grade(true, false)], [[tier], [], []]);
+});
+
+test("the damage taken as a small table: weaknesses worst first, resistances with the immunities first, x1 left out", () => {
+  const cat = { types: ["NORMAL", "FIRE", "WATER", "GROUND", "GHOST"], typeChart: [[1, 2, 2], [2, 2, 0.5], [3, 2, 2], [1, 3, 2], [4, 2, 0], [0, 2, 0.5], [0, 3, 0.5]] };
+  const e = damageStrip({ types: [2, 3] }, cat, t);
+  const rows = e.findAll((x) => x.className === "mu-types").map((r) => r.children.map((c) => c.textContent));
+  assert.deepEqual(rows, [["FIR×4", "GRO"], ["GHO×0", "NOR×¼", "WAT"]]);
 });

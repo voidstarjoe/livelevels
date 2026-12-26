@@ -201,6 +201,8 @@
   "settings.animNormal": "Normal (lighter, for slower phones)",
   "row.base": "Base",
   "matchups.title": "Damage taken",
+  "matchups.weak": "Weak",
+  "matchups.resists": "Resists",
   "settings.battleChart": "Default battle chart (you)",
   "settings.wildChart": "Default battle chart (wild)",
   "settings.chartIvs": "IVs",

@@ -175,6 +175,8 @@
   "settings.animBest": "Migliori",
   "settings.animNormal": "Normali (più leggere, per telefoni lenti)",
   "matchups.title": "Danni subiti",
+  "matchups.weak": "Debole",
+  "matchups.resists": "Resiste",
   "settings.battleChart": "Grafico predefinito in lotta (tuoi)",
   "settings.wildChart": "Grafico predefinito in lotta (selvatici)",
   "settings.chartIvs": "IV",

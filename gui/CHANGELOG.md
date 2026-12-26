@@ -27,6 +27,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   green and of lowered ones red.
 - Desktop, double battles: under the moves the stages and a chart side by side, yours and wild
   ones' change with a click as in single battles, a trainer's shows the damage taken.
+  In a window narrow and high (a tablet upright) the chart is a small table: IVs, EVs, or the
+  types it is weak to and resists.
 - Desktop: *Damage taken* names the types without a background, the types' labels are all equally
   wide, and in a battle the moves keep the room of four, so nothing under them shifts.
 - Phone: the red dot of a Pokémon on the field is at its icon's top left, as on the desktop.

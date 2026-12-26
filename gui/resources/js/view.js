@@ -619,7 +619,7 @@ export function monCard(mon, label, ctx) {
 
 // Battle screen, your Pokemon: its EVs under the stage chart, as a one-row table (stat names
 // over the values, 0 muted) with "sum / max EVs" centered under it
-function evStrip(mon, rules) {
+export function evStrip(mon, rules) {
   if (!mon.evs) return null;
   return el("div", { class: "ev-strip" },
     el("table", {}, el("tr", {}, STAT_KEYS.map((k) => el("th", {}, STAT_LABELS[k]))),
@@ -628,12 +628,26 @@ function evStrip(mon, rules) {
 }
 // …and when the chart above shows the EVs (singles), the IVs in their place: the values
 // in their tiers' colors, "IVs" under them
-function ivStrip(mon, rules) {
+export function ivStrip(mon, rules) {
   if (!mon.ivs) return null;
   return el("div", { class: "ev-strip iv-strip" },
     el("table", {}, el("tr", {}, STAT_KEYS.map((k) => el("th", {}, STAT_LABELS[k]))),
       el("tr", {}, STAT_KEYS.map((k) => el("td", { class: tierClass(ivTier(mon.ivs[k])) }, String(mon.ivs[k]))))),
     el("div", { class: "ev-caption muted" }, ivTotal(mon.ivs, rules.ivMax ?? 31)));
+}
+// the damage taken as compact as those: only the types that don't do x1, the weaknesses (from the
+// highest factor) over the resistances (from the lowest: immunities first); a factor other than x2 / x1/2
+// beside the type, in the color of the radar's dots
+export function damageStrip(sp, catalog, t) {
+  if (!sp || !catalog.typeChart) return null;
+  const all = catalog.types.map((name, id) => ({ id, name, f: typeFactor(catalog.typeChart, id, sp.types) })).filter((x) => x.id !== 9 && x.f !== 1);
+  const mark = { 4: "×4", 0.25: "×¼", 0: "×0" };
+  const row = (label, list) => [el("span", { class: "muted" }, t(label)), el("span", { class: "mu-types" }, list.length ? list.map((x) =>
+    el("span", { class: `mu-type type-${typeSlug(x.name)}` }, el("b", {}, x.name.slice(0, 3).toUpperCase()), mark[x.f] ? el("small", { class: tierClass(DAMAGE_TIERS[x.f]) }, mark[x.f]) : null)) : "–")];
+  return el("div", { class: "ev-strip mu-strip" },
+    el("div", { class: "mu-rows" }, row("matchups.weak", all.filter((x) => x.f > 1).sort((a, b) => b.f - a.f)),
+      row("matchups.resists", all.filter((x) => x.f < 1).sort((a, b) => a.f - b.f))),
+    el("div", { class: "ev-caption muted" }, t("matchups.title")));
 }
 const withEvs = (stages, mon, ctx) => {
   if (!stages || !ctx.own) return stages;

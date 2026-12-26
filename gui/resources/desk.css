@@ -87,7 +87,6 @@ html.desk :is(#dlist, #ddetail) .dicon { overflow: visible; position: relative; 
 html.desk :is(#dlist, #ddetail) .dicon > .icon { width: 100%; height: 100%; }
 html.desk #ddetail .dbadge, html.desk #dlist .dbadge { background: var(--type); }
 html.desk #ddetail .dchart text.tl { fill: var(--type); }
-html.desk #ddetail .dchart rect.tb { fill: var(--type); }
 html.desk #ddetail .dchart [class*="tier-"] { fill: currentColor; }
 html.desk #ddetail .dchart polygon.poly { fill: currentColor; fill-opacity: 0.25; stroke: currentColor; stroke-width: 2; }
 html.desk #ddetail .dchart text { font-family: inherit; }
@@ -286,22 +285,6 @@ html.desk :is(#dlist, #ddetail) .dvs::before, html.desk :is(#dlist, #ddetail) .d
 html.desk :is(#dlist, #ddetail) .dvs b {grid-column: 1; text-align: center;}
 }
 html.desk :is(#dlist, #ddetail) .stg {grid-column: 2; justify-self: center; display: grid; gap: 0.2em; --th: 6em; --cw: 2.8em;}
-html.desk :is(#dlist, #ddetail) .stg-title {font-size: 0.75em; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); text-align: center;}
-html.desk :is(#dlist, #ddetail) .stg-grid {position: relative; display: grid; grid-template-columns: repeat(7, var(--cw));}
-html.desk :is(#dlist, #ddetail) .stg-grid::before {content: ""; position: absolute; z-index: 1; left: 0.3em; right: 0.3em; top: calc(1.1em + var(--th) / 2); border-top: 1px solid #8a93a3;}
-html.desk :is(#dlist, #ddetail) .stg-col {display: grid; justify-items: center;}
-html.desk :is(#dlist, #ddetail) .stg-track {position: relative; width: 1.4em; height: var(--th); margin: 1.1em 0 0.25em;}
-html.desk :is(#dlist, #ddetail) .stg-bar {position: absolute; left: 0; right: 0; border-radius: 2px;}
-html.desk :is(#dlist, #ddetail) .stg-bar.up {bottom: 50%; background: var(--ok);}
-html.desk :is(#dlist, #ddetail) .stg-bar.down {top: 50%; background: #e5604d;}
-html.desk :is(#dlist, #ddetail) .stg-num {position: absolute; left: 50%; transform: translateX(-50%); font-size: 0.9em; font-weight: 700; line-height: 1.1;}
-html.desk :is(#dlist, #ddetail) .stg-num.up {color: var(--ok);}
-html.desk :is(#dlist, #ddetail) .stg-num.down {color: #e5604d;}
-html.desk :is(#dlist, #ddetail) .stg-lab {font-size: 0.78em; color: var(--muted);}
-html.desk :is(#dlist, #ddetail) .stg-val {font-size: 0.85em; font-weight: 700;}
-html.desk :is(#dlist, #ddetail) .stg-col.zero .stg-val {font-weight: 400; color: var(--muted);}
-html.desk :is(#dlist, #ddetail) .stg-col .stg-val.up {font-weight: 700; color: var(--ok);}
-html.desk :is(#dlist, #ddetail) .stg-col .stg-val.down {font-weight: 700; color: #e5604d;}
 html.desk #ddetail .pane.fainted {filter: grayscale(1); opacity: 0.55;}
 @container detail (max-width: 66rem) {
 html.desk :is(#dlist, #ddetail) .head .stg {grid-column: 2; grid-row: 1 / 3;}
@@ -331,10 +314,6 @@ html.desk :is(#dlist, #ddetail) .vsdiv b {color: #e5604d; letter-spacing: 0.06em
 html.desk :is(#dlist, #ddetail) .dbl .pane-in {gap: 0.6em 1.2em;}
 html.desk :is(#dlist, #ddetail) .dbl .pane .draw {display: none;}
 html.desk :is(#dlist, #ddetail) .dbl .pane-in {grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "who" "chips" "moves";}
-html.desk :is(#dlist, #ddetail) .stg-chips {grid-area: chips; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em; font-size: 0.85em;}
-html.desk :is(#dlist, #ddetail) .dchip {padding: 0.1em 0.5em; border-radius: 0.3em; font-weight: 700;}
-html.desk :is(#dlist, #ddetail) .dchip.up {color: var(--ok); background: color-mix(in srgb, var(--ok) 15%, transparent);}
-html.desk :is(#dlist, #ddetail) .dchip.down {color: #e5604d; background: color-mix(in srgb, #e5604d 15%, transparent);}
 html.desk :is(#dlist, #ddetail) .pane {container: pane / inline-size;}
 html.desk :is(#dlist, #ddetail) .pane .stg {--th: 4.6em;}
 @container pane (max-width: 56em) {
@@ -372,13 +351,6 @@ html.desk :is(#dlist, #ddetail) .status-frz {background: #58a8d8;}
 html.desk :is(#dlist, #ddetail) .status-fnt {background: #b03030;}
 html.desk :is(#dlist, #ddetail) .lvline .status {margin-left: 0.4em;}
 html.desk :is(#dlist, #ddetail) .stg {contain: size; align-self: stretch; width: calc(7 * var(--cw)); grid-template-rows: auto minmax(0, 1fr); gap: 0.35em; --cw: 2.8em;}
-html.desk :is(#dlist, #ddetail) .stg-title {display: flex; justify-content: center; align-items: center; gap: 0.7em;}
-html.desk :is(#dlist, #ddetail) .stg-title .status {letter-spacing: 0.05em;}
-html.desk :is(#dlist, #ddetail) .stg-grid {min-height: 0;}
-html.desk :is(#dlist, #ddetail) .stg-grid::before {display: none;}
-html.desk :is(#dlist, #ddetail) .stg-col {grid-template-rows: minmax(0, 1fr) auto auto; min-height: 0;}
-html.desk :is(#dlist, #ddetail) .stg-track {height: auto; margin: 1.1em 0;}
-html.desk :is(#dlist, #ddetail) .stg-track::after {content: ""; position: absolute; z-index: 1; top: 50%; left: calc((1.4em - var(--cw)) / 2 + 0.25em); right: calc((1.4em - var(--cw)) / 2 + 0.25em); border-top: 1px solid #8a93a3;}
 @container detail (min-width: 66.01rem) {
 html.desk.dbattle :is(#dlist, #ddetail) .head:not(.two) {grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr);}
 }
@@ -397,7 +369,6 @@ html.desk :is(#dlist, #ddetail) .pane-in, html.desk :is(#dlist, #ddetail) .pane.
 html.desk :is(#dlist, #ddetail) .pane .draw.ca {display: none;}
 }
 html.desk :is(#dlist, #ddetail) .dbl .id .nm {font-size: 1.25em; flex-wrap: nowrap; white-space: nowrap;}
-html.desk :is(#dlist, #ddetail) .dbl .stg-chips .status {margin-right: 0.3em;}
 html.desk.dbattle :is(#dlist, #ddetail) .head .stg, html.desk.dbattle :is(#dlist, #ddetail) .head .verdict {grid-row: 1;}
 @container detail (max-width: 66rem) {
 html.desk.dbattle :is(#dlist, #ddetail) .head .stg {grid-row: 1 / 3;}
@@ -482,7 +453,6 @@ html.desk :is(#dlist, #ddetail) .pane .dmoves th {padding-top: 0.1em; padding-bo
 html.desk :is(#dlist, #ddetail) .pane .dmoves td {padding-top: 0.2em; padding-bottom: 0.2em;}
 html.desk :is(#dlist, #ddetail) .pane .dicon.xs {width: 1.4rem; height: 1.4rem;}
 html.desk :is(#dlist, #ddetail) .pane .stg {gap: 0.15em;}
-html.desk :is(#dlist, #ddetail) .pane .stg-track {margin: 0.95em 0;}
 html.desk :is(#dlist, #ddetail) .pfoot {padding-top: 0.25em; align-items: baseline;}
 html.desk :is(#dlist, #ddetail) .pfoot > div, html.desk :is(#dlist, #ddetail) .dbl .pfoot > div {display: flex; gap: 0.5em; align-items: baseline;}
 }
@@ -515,7 +485,6 @@ html.desk :is(#dlist, #ddetail) .pane .dmoves th {padding-top: 0.1em; padding-bo
 html.desk :is(#dlist, #ddetail) .pane .dmoves td {padding-top: 0.22em; padding-bottom: 0.22em;}
 html.desk :is(#dlist, #ddetail) .pane .dicon.xs {width: 1.4rem; height: 1.4rem;}
 html.desk :is(#dlist, #ddetail) .pane .stg {gap: 0.15em;}
-html.desk :is(#dlist, #ddetail) .pane .stg-track {margin: 0.95em 0;}
 @container pane (max-width: 56em) {
 html.desk :is(#dlist, #ddetail) .pane-in, html.desk :is(#dlist, #ddetail) .pane.no-ca .pane-in {grid-template-columns: minmax(0, 1fr) minmax(12em, 0.8fr);}
 html.desk :is(#dlist, #ddetail) .pcharts {grid-template-columns: 1fr;}
@@ -530,10 +499,8 @@ html.desk :is(#dlist, #ddetail) .dbl .pmoves {margin-top: 0.5em;}
 html.desk :is(#dlist, #ddetail) .dbl .pane .stg {margin-top: 0.45em;}
 html.desk :is(#dlist, #ddetail) .dbl .pfoot {margin-top: 0.35em;}
 html.desk :is(#dlist, #ddetail) .dbl .pane .dmoves td {padding-top: 0.15em; padding-bottom: 0.15em;}
-html.desk :is(#dlist, #ddetail) .dbl .pane .stg-track {margin: 0.9em 0;}
 html.desk :is(#dlist, #ddetail) .dwrap.field:not(.dbl) .pane-in {grid-template-rows: auto auto minmax(0.7em, 0.06fr) auto minmax(0.7em, 0.07fr) minmax(5.2em, 0.8fr) minmax(0.5em, 0.07fr) auto; grid-template-areas: "who charts" "pv charts" ". charts" "moves charts" ". charts" "stg charts" ". charts" "foot foot";}
 html.desk :is(#dlist, #ddetail) .dwrap.field:not(.dbl) .pmoves, html.desk :is(#dlist, #ddetail) .dwrap.field:not(.dbl) .pane .stg, html.desk :is(#dlist, #ddetail) .dwrap.field:not(.dbl) .pfoot {margin-top: 0;}
-html.desk :is(#dlist, #ddetail) .stg-track::after {left: calc((1.4em - var(--cw)) / 2 - 0.5px); right: calc((1.4em - var(--cw)) / 2 - 0.5px);}
 html.desk :is(#dlist, #ddetail) .head.two {grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);}
 html.desk :is(#dlist, #ddetail) .head.two .stg {grid-column: 2; grid-row: 1 / 3;}
 html.desk :is(#dlist, #ddetail) .head.two .verdict {grid-column: 3; grid-row: 1; display: grid; justify-items: end; text-align: right; gap: 0.1em;}
@@ -562,7 +529,6 @@ html.desk :is(#dlist, #ddetail) .head.two:has(.stg) {min-height: 11.8em;}
 html.desk :is(#dlist, #ddetail) .pane {container: pane / size;}
 @container pane (max-height: 27em) {
 html.desk :is(#dlist, #ddetail) .dwrap.field:not(.dbl) .pane .stg {grid-template-columns: auto auto; grid-template-rows: minmax(0, 1fr); column-gap: 0.9em; width: calc(7 * var(--cw) + 5.5em);}
-html.desk :is(#dlist, #ddetail) .dwrap.field:not(.dbl) .pane .stg-title {flex-direction: column; gap: 0.4em;}
 html.desk :is(#dlist, #ddetail) .dwrap.field:not(.dbl) .pane-in, html.desk :is(#dlist, #ddetail) .dwrap.field:not(.dbl) .pane-in:has(.pverdict) {row-gap: 0;}
 }
 @container detail (min-width: 66.01rem) {
@@ -609,7 +575,8 @@ html.desk #box > .box-row { flex: none; }
 html.desk #ddetail .id { gap: 0.35em; }
 html.desk #ddetail .id > * { line-height: 1.15; }
 html.desk #ddetail .id .tline { font-size: 0.99em; }
-html.desk #ddetail .id .tline .dbadge { line-height: 1.35; }
+/* (one width for every type, the longest's: ELECTRIC, FIGHTING) */
+html.desk #ddetail .id .tline .dbadge { line-height: 1.35; display: inline-block; width: 6.2em; padding-inline: 0; text-align: center; }
 html.desk #ddetail .pane .id, html.desk #ddetail .dbl .pane .id { gap: 0.25em; }
 html.desk #ddetail .pane .id .tline { font-size: 0.86em; }
 /* no stage chart (not on the field; the PC, the Day Care): the bars take all the room up to the
@@ -633,8 +600,6 @@ html.desk #ddetail .details.grid dd { margin: 0; min-width: 0; overflow: hidden;
 @container detail (max-width: 66rem) { html.desk #ddetail .details.grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 1.5em; } }
 /* the field not known yet: the spinner in the middle */
 html.desk #ddetail .dwrap.waiting { display: grid; height: 100%; min-height: 0; border-top: 0; background: none; }
-/* stages: "100%" twice in a row, a little apart */
-html.desk #ddetail .stg-col:nth-last-child(-n+2) .stg-val { font-size: 0.76em; line-height: 1.32; }
 /* the opponent's list: two EV yields take room from the HP bar, not from the name */
 @container main (min-width: 66.01rem) {
   html.desk #dlist .drow.foe { grid-template-columns: 2.8rem minmax(0, 1fr) auto auto; grid-template-areas: "ic name name lv" "ic bars yield yield"; }
@@ -664,11 +629,6 @@ html.desk #sheet-body .iv-slider { min-width: 0; padding-inline: 0; }
 html.desk #dlist .drow .yield { justify-self: end; }
 html.desk #ddetail .dwrap.waiting:not(.field) { grid-template-rows: minmax(0, 1fr); place-items: center; }
 html.desk #sheet-body { overflow-x: hidden; }
-/* stages: the columns share the chart's rows, so the zero line is at one height in all of them
-   (whatever the size of the text under it) */
-html.desk #ddetail .stg-grid { grid-template-rows: minmax(0, 1fr) auto auto; }
-html.desk #ddetail .stg-col { grid-row: 1 / -1; grid-template-rows: subgrid; }
-html.desk #ddetail .stg-val { align-self: center; }
 /* narrow window: no names, no EV yields; both teams not fitting: each row icon | level over the bars */
 html.desk #dlist { overflow-x: hidden; scrollbar-width: thin; }
 @container main (max-width: 66rem) {
@@ -682,19 +642,19 @@ html.desk #dlist { overflow-x: hidden; scrollbar-width: thin; }
 }
 /* in a battle the list scrolls when it is too low, VS never squeezed */
 html.desk.dbattle #dlist { grid-template-rows: minmax(max-content, 1fr) max-content minmax(max-content, 1fr); }
-/* the field in a low window: the stages without their bars, as numbers (stage, stat's name, stat
-   after it), their title beside them; lower still, the page scrolls */
-html.desk #ddetail .dwrap.field { min-height: 46em; }
+/* the field in a low window: everything closer, yours a little higher (its EXP bar); lower still,
+   the page scrolls */
+html.desk #ddetail .dwrap.field { min-height: 49em; }
+@media (max-height: 780px) { html.desk #ddetail .dwrap.field { grid-template-rows: minmax(0, 0.98fr) auto minmax(0, 1.02fr); } }
 @container pane (max-height: 350px) {
-  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pane-in { grid-template-rows: auto auto minmax(0.4em, 0.6fr) auto minmax(0.5em, 1fr) auto minmax(0.3em, 0.6fr) auto; }
-  html.desk #ddetail .dwrap.field.dbl .pane .pane-in { grid-template-rows: auto auto minmax(0.5em, 1fr) auto auto; }
-  html.desk #ddetail .dwrap.field .pane .stg { contain: none; align-items: center; grid-template-columns: auto auto; grid-template-rows: auto;
-    column-gap: 0.9em; width: auto; }
-  html.desk #ddetail .dwrap.field .pane .stg-title { flex-direction: column; gap: 0.4em; }
-  html.desk #ddetail .dwrap.field .pane .stg-track { height: 1.1em; margin: 0; width: auto; }
-  html.desk #ddetail .dwrap.field .pane .stg-bar { display: none; }
-  html.desk #ddetail .dwrap.field .pane .stg-track::after { display: none; }
-  html.desk #ddetail .dwrap.field .pane .stg-num { position: static; transform: none; display: block; }
+  html.desk #ddetail .dwrap.field .pane .pane-in { grid-template-rows: auto auto minmax(0.2em, 0.8fr) auto minmax(0.3em, 1fr) auto minmax(0.2em, 0.8fr) auto; }
+  html.desk #ddetail .dwrap.field.dbl .pane .pane-in { grid-template-rows: auto auto minmax(0.3em, 1fr) auto auto; }
+  html.desk #ddetail .dwrap.field .pane .dmoves td { padding-top: 0.08em; padding-bottom: 0.08em; }
+  html.desk #ddetail .dwrap.field .pane .dmoves th { padding-top: 0; padding-bottom: 0.05em; }
+  html.desk #ddetail .dwrap.field .pane .dicon.xs { width: 1.2rem; height: 1.2rem; }
+  html.desk #ddetail .dwrap.field .pane .stg .stages { font-size: 0.8em; }
+  html.desk #ddetail .dwrap.field .pane .stg .stage-row { line-height: 1.1; }
+  html.desk #ddetail .dwrap.field .pane .pfoot { margin-top: 0.2em; }
 }
 
 /* the field's verdict: on one line; a narrow pane with the room for it: as in the Party view */
@@ -705,13 +665,11 @@ html.desk #ddetail .pane .pverdict .v-role { display: none; }
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .pverdict .v-why { grid-column: auto; }
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .pverdict .v-role { display: block; }
 }
-/* narrow pane: a higher stage chart, in the middle of the room under the moves;
-   your EV histogram in line with both (drawn by histRoom) */
+/* narrow pane: a higher stage chart, in the middle of the room under the moves */
 @container pane (max-width: 896px) and (min-height: 350.02px) {
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .pane-in {
     grid-template-rows: auto auto minmax(0.7em, 0.07fr) auto minmax(0.7em, 0.195fr) minmax(5.2em, 0.54fr) minmax(0.7em, 0.195fr) auto; }
 }
-html.desk #ddetail .pane .draw.lined { align-content: start; }
 /* the list's VS glows as the phone's battle button; picked, it looks as the sidebar's current item */
 html.desk #dlist .dvs b { color: #ff5a48; animation: lit-glow 2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { html.desk #dlist .dvs b { animation: none; filter: drop-shadow(0 0 4px rgb(255 90 72 / 0.7)); } }
@@ -735,8 +693,11 @@ html.desk .mu-tip text { fill: currentColor; }
 /* the status on the icons, readable */
 html.desk #ddetail .icon-status .status { font-size: 0.7rem; }
 html.desk #dlist .icon-status .status { font-size: 0.62rem; }
-/* a double against wild Pokemon: each one's overall grade, at its pane's top right */
-html.desk #ddetail .dbl .pane .wgrade { grid-area: who; justify-self: end; align-self: start; font-size: 2.2em; font-weight: 700; line-height: 1; }
+/* a double against wild Pokemon: each one's overall grade, at the right of the name, centered on
+   the icon's row */
+html.desk #ddetail .dbl .who > .wgrade { grid-area: 1 / 2; justify-self: end; align-self: center; font-size: 2.2em; font-weight: 700; line-height: 1; }
+html.desk #ddetail .dbl .who:has(> .wgrade) > .dicon { grid-area: 1 / 1; }
+html.desk #ddetail .dbl .who:has(> .wgrade) > .id { grid-area: 1 / 2; }
 /* a double's panes at their narrowest: the moves' columns closer, the names whole */
 @container pane (max-width: 350px) {
   html.desk #ddetail .dbl .pane .dmoves :is(th, td) { padding-left: 0.25em; padding-right: 0.25em; }
@@ -745,3 +706,19 @@ html.desk #ddetail .dbl .pane .wgrade { grid-area: who; justify-self: end; align
   html.desk #ddetail .dbl .pane .dmoves .c-pp { width: 3.6em; }
   html.desk #ddetail .dbl .pane .dmoves .c-x { width: 2.2em; }
 }
+/* the stage chart: the phone's (rows), in the head beside the name and in the field's panes */
+html.desk #ddetail .dwrap .stg, html.desk #ddetail .dwrap.field .pane .stg { contain: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); width: min(100%, 21em); min-height: 0; justify-self: center; align-self: stretch; }
+html.desk #ddetail .stg .stages { max-width: none; font-size: 0.85em; gap: 0; align-content: center; min-height: 0; }
+html.desk #ddetail .stg .status-row { display: none; }
+html.desk #ddetail .stg .stage-list { gap: 0; }
+html.desk #ddetail .stg .stage-row { grid-template-columns: 2.6em minmax(0, 1fr) 2.6em; line-height: 1.25; }
+/* a double, wide panes: the room under the moves in two halves, the stages | the chart (it cycles;
+   a trainer's: the damage taken), each in the middle of its half */
+@container pane (min-width: 430px) and (min-height: 350.02px) {
+  html.desk #ddetail .dwrap.field.dbl .pane .pane-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1em;
+    grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "who who" "moves moves" "stg charts" "foot foot"; }
+  html.desk #ddetail .dwrap.field.dbl .pane .pcharts { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); gap: 0; min-width: 0; }
+  html.desk #ddetail .dwrap.field.dbl .pane .pcharts .draw.cyc { display: grid; grid-area: 1 / 1; }
+}
+html.desk #ddetail .dmoves tr.pad { visibility: hidden; }
+html.desk #ddetail .dmoves tr.pad td { border-top-color: transparent; }

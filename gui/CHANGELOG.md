@@ -23,8 +23,12 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - Desktop: the mouse over a status badge (PAR, BRN…) says what the status does.
 - A fainted Pokémon is grey in the Battle screen on the desktop too; its full card in the Party
   screen now keeps its colors, to be read easily.
-- Desktop: in the stat stages, the value of a raised stat is green and of a lowered one red, as
-  on the phone.
+- Desktop: the stat stages are drawn as on the phone, a row per stat, the values of raised stats
+  green and of lowered ones red.
+- Desktop, double battles: under the moves the stages and a chart side by side, yours and wild
+  ones' change with a click as in single battles, a trainer's shows the damage taken.
+- Desktop: *Damage taken* names the types without a background, the types' labels are all equally
+  wide, and in a battle the moves keep the room of four, so nothing under them shifts.
 - Phone: the red dot of a Pokémon on the field is at its icon's top left, as on the desktop.
 - Desktop: a wild Pokémon's page is laid out as your own ones': Potential, Training (with the
   suggested EVs and its growth) and Battle.

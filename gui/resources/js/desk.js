@@ -3,9 +3,9 @@
 // lists, see main.js) and the detail of the Pokemon picked in it. The detail shows every
 // chart at once (no taps to cycle), sized to the room; picking VS shows the field: one pane
 // per Pokemon on the field with what changes turn by turn. Its CSS is desk.css.
-import { el, monIcon, hpBlock, expBlock, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow } from "./view.js";
-import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, battleStat, slowedByParalysis,
-  hpBar, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress, HP_BAR_PIXELS } from "./lib/mechanics.js";
+import { el, monIcon, hpBlock, expBlock, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow, stageChart } from "./view.js";
+import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, slowedByParalysis,
+  hpBar, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress, HP_BAR_PIXELS } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
 import { analysisLines, evYieldText, markedParts } from "./lib/format.js";
 import { abilityOf, speciesName, iconName, formName } from "./lib/model.js";
@@ -18,7 +18,6 @@ const badge = (name, short = false) => el("span", { class: `dbadge type-${typeSl
 const colored = (text) => markedParts(text).map((p) => (p.kind ? el("span", { class: "an-" + p.kind }, p.text) : p.text));
 const VERDICT_KIND = { ideal: "best", good: "good", neutral: null, poor: "warn", harmful: "bad" };
 const verdictWord = (t, v) => el("span", { class: VERDICT_KIND[v] ? "an-" + VERDICT_KIND[v] : null }, t("verdict." + v));
-const STAGE_KEYS = ["atk", "def", "spe", "spa", "spd", "acc", "eva"];
 const RADAR_ORDER = ["hp", "atk", "def", "spe", "spd", "spa"]; // from the top, clockwise
 const HIDDEN_POWER = 237, RETURN = 216, FRUSTRATION = 218;
 const factorText = (f) => String(f).replace(/^0\./, ".");
@@ -92,15 +91,14 @@ function evHist(evs) {
   };
 }
 // the damage taken: a vertex per attacking type (the game's order, "???" out), log scale x0 at the
-// center to x4 outside; dots where not x1; labels: 3 letters on the type's color (plain: in it)
+// center to x4 outside; dots where not x1; labels: 3 letters in the type's color
 function dmgRadar(sp, catalog) {
   return (W, H) => {
-    const plain = PLAIN;
     const types = catalog.types.map((name, id) => ({ id, name })).filter((x) => x.id !== 9);
     const n = types.length, cx = W / 2, cy = H / 2;
-    // (plain labels get smaller with a small radar, down to 9.5 px)
+    // (the labels get smaller with a small radar, down to 9.5 px)
     const fs = Math.max(9.5, Math.min(12.5, Math.min(W / 2 - 28, H / 2 - 18) / 7));
-    const R = Math.max(30, plain ? Math.min(W / 2 - 2.24 * fs, H / 2 - 1.44 * fs) : Math.min(W / 2 - 46, H / 2 - 26));
+    const R = Math.max(30, Math.min(W / 2 - 2.24 * fs, H / 2 - 1.44 * fs));
     const r = (x) => (x === 0 ? 0 : R * (Math.log2(x) + 3) / 5);
     const f = types.map((x) => (sp && catalog.typeChart ? typeFactor(catalog.typeChart, x.id, sp.types) : 1));
     const pts = f.map((v, k) => pt(cx, cy, r(v), k * 2 * Math.PI / n));
@@ -108,11 +106,8 @@ function dmgRadar(sp, catalog) {
       "stroke-dasharray": x === 1 ? null : "3 3" }));
     const labels = types.map((x, k) => {
       const a = k * 2 * Math.PI / n, lab = x.name.slice(0, 3).toUpperCase(), cls = `type-${typeSlug(x.name)}`;
-      if (plain) { const [lx, ly] = pt(cx, cy, R + 1.2 * fs, a);
-        return s("text", { class: cls + " tl", x: lx, y: ly + 0.36 * fs, "font-size": fs, "font-weight": 700, "text-anchor": "middle" }, lab); }
-      const w = lab.length * 7.1 + 14, [lx, ly] = pt(cx, cy, R + 16 + Math.abs(Math.sin(a)) * (w / 2 - 7), a);
-      return [s("rect", { class: cls + " tb", x: lx - w / 2, y: ly - 9.2, width: w, height: 18.4, rx: 3.5 }),
-        s("text", { x: lx, y: ly + 4.2, fill: "#fff", "font-size": 11.5, "font-weight": 700, "text-anchor": "middle", style: "text-shadow:0 1px 0 #0008" }, lab)];
+      const [lx, ly] = pt(cx, cy, R + 1.2 * fs, a);
+      return s("text", { class: cls + " tl", x: lx, y: ly + 0.36 * fs, "font-size": fs, "font-weight": 700, "text-anchor": "middle" }, lab);
     });
     // a dot under the pointer: bigger, with its factor beside it, written as in the moves table
     const tipText = s("text", { y: 4.3, "font-size": 12, "font-weight": 700, "text-anchor": "middle" });
@@ -211,19 +206,6 @@ function padTitles(wrap, gap = TITLE_GAP) {
 }
 // the field's panes: each chart into its room, cut to its drawing; one height per pane (captions in line)
 let PLAIN = false;
-// a narrow field pane's EV histogram, in line with what is beside it: its base on the stages' zero
-// line, the highest column's number at the top of the moves table; null = no room for it
-const HIST_TOP = 5.5, HIST_BASE = 40; // (evHist: the top of the highest number, the base from the bottom)
-function histRoom(pane, d) {
-  const track = pane.querySelector(".stg-track"), head = pane.querySelector(".dmoves th:nth-child(2)");
-  if (!PLAIN || !d.classList.contains("cyc") || !track || !head) return null;
-  if (getComputedStyle(track, "::after").display === "none") return null; // (low pane: stages as numbers)
-  const tr = track.getBoundingClientRect(), hr = head.getBoundingClientRect(), hs = getComputedStyle(head);
-  const zero = tr.top + tr.height / 2;
-  const mid = (hr.top + parseFloat(hs.paddingTop) + hr.bottom - parseFloat(hs.paddingBottom)) / 2;
-  const top = mid - parseFloat(hs.fontSize) * 0.365; // (half a capital letter)
-  return zero - top < 90 ? null : { y: top - HIST_TOP - d.getBoundingClientRect().top, H: Math.round(zero - top + HIST_TOP + HIST_BASE) };
-}
 function drawPanes(animate, only = null) {
   for (const p of only ? [only] : $("dwrap").querySelectorAll(".pane")) {
     const out = [];
@@ -234,16 +216,6 @@ function drawPanes(animate, only = null) {
       const c = charts.get(d);
       if (!c) continue;
       const W = Math.floor(r.width), H = Math.floor(r.height) - 30;
-      const room = c.kind === "ev" ? histRoom(p, d) : null;
-      d.classList.toggle("lined", !!room);
-      if (room) {
-        const svgEl = c.draw(W, room.H);
-        svgEl.style.marginTop = `${room.y}px`;
-        if (animate) svgEl.classList.add("anim");
-        svgEl.setAttribute("height", room.H - 18); svgEl.setAttribute("viewBox", `0 0 ${W} ${room.H - 18}`); // (the caption close, as under the radars)
-        d.append(svgEl, el("div", { class: "pcap" }, c.cap));
-        continue;
-      }
       const svgEl = c.draw(W, c.kind === "ev" ? Math.min(H, Math.round(W * 0.8)) : H);
       d.append(svgEl);
       out.push({ d, svgEl, bb: svgEl.getBBox(), c });
@@ -335,27 +307,13 @@ function whoBlock(mon, ctx) {
       el("span", {}, el("span", { class: "muted" }, t("daycare.steps")), " ", ctx.daycare.steps.toLocaleString("en-US")),
       ctx.daycare.cost != null ? el("span", {}, el("span", { class: "muted" }, t("daycare.cost")), " ", `${ctx.daycare.cost.toLocaleString("en-US")}₽`) : null) : null);
 }
-// the stage chart: a column per stat, a bar from the zero line up or down, the stage at its end;
-// under it the stat as the turn uses it (battleStat: the stage, paralysis; Acc / Eva: the hit chance of a 100% move vs the rival)
-function stagesBlock(b, ctx, abilityId) {
-  const { t } = ctx, rv = ctx.rival;
-  const cols = STAGE_KEYS.map((k) => {
-    const v = b.stages?.[k] ?? 0, h = Math.abs(v) / 6 * 50;
-    const stat = b.stats?.[k] != null ? battleStat(b, k, abilityId) : null; // (null: acc, eva)
-    const dir = stat ? stat.dir : v > 0 ? "up" : v < 0 ? "down" : "";
-    const val = k === "acc" ? `${hitChance(v, rv?.stages?.eva ?? 0)}%` : k === "eva" ? `${hitChance(rv?.stages?.acc ?? 0, v)}%`
-      : stat?.value ?? "";
-    const bar = v ? [el("i", { class: `stg-bar ${v > 0 ? "up" : "down"}`, style: `height:${h}%` }),
-      el("b", { class: `stg-num ${v > 0 ? "up" : "down"}`, style: `${v > 0 ? "bottom" : "top"}:calc(50% + ${h}% + 1px)` }, `${v > 0 ? "+" : ""}${v}`)] : null;
-    return el("div", { class: "stg-col" + (v ? "" : " zero") }, el("div", { class: "stg-track" }, bar),
-      el("span", { class: "stg-lab" }, k === "acc" ? t("acc") : k === "eva" ? t("eva") : STAT_LABELS[k]), el("span", { class: "stg-val" + (dir ? ` ${dir}` : "") }, String(val)));
-  });
-  return el("div", { class: "stg" }, el("span", { class: "stg-title" }, t("desk.stages"), " ", statusTip(b.status, b.hp, t, abilityId)),
-    el("div", { class: "stg-grid" }, cols));
-}
+// the stage chart, the phone's (view.js stageChart): a row per stat, a bar from the zero line left or
+// right, the stat as the turn uses it at the end. No status under it: it is on the icon.
+const stagesBlock = (b, ctx, abilityId) => el("div", { class: "stg" }, stageChart(b, ctx.t, ctx.rival ?? null, null, abilityId));
 // the moves: type (3 letters), name, Cat, Pow, Acc, PP; on the field a × column per Pokemon of the
 // other side (STAB × type chart, headed by its icon)
-function movesTable(mon, ctx, compact = false) {
+// (atLeast: with fewer moves, empty rows keep the room of that many)
+function movesTable(mon, ctx, compact = false, atLeast = 0) {
   const { snap, t } = ctx, catalog = snap.catalog, rules = snap.game?.rules;
   const sp = catalog.species[String(mon.speciesId)];
   const moves = ctx.battle?.moves ?? mon.moves ?? [];
@@ -390,6 +348,7 @@ function movesTable(mon, ctx, compact = false) {
         const f = typeFactor(catalog.typeChart, type, v.types) * stab;
         return el("td", { class: "x " + (FACTOR_TIERS[f] ? tierClass(FACTOR_TIERS[f]) : "") }, factorText(f)); }));
   });
+  for (let i = rows.length; i < atLeast; i++) rows.push(el("tr", { class: "pad", "aria-hidden": "true" }, el("td", {}, badge("\u00a0")), el("td", {}, "\u00a0")));
   return el("table", { class: "dmoves" + (compact ? " compact" : "") + (vs.length ? " has-x" : "") }, cols, el("tbody", {}, head, rows));
 }
 // the stats table (no IV row: the radar has them): yours EV, (Base), Stats, Pending, Next Lv.; an opponent's (Base), Stats
@@ -541,7 +500,7 @@ function fieldView(env) {
     const key = (own ? "o" : "e") + m.slot;
     const ivCap = m.ivs ? `${sum(m.ivs)} / ${6 * (rules?.ivMax ?? 31)} IVs` : "";
     const evCap = `${sum(m.evs)} / ${rules?.evCapTotal ?? 510} EVs`;
-    const make = { iv: () => ivRadar(m.ivs, rules?.ivMax ?? 31, ivGrade(analyze(m, snap.catalog, rules), m), PLAIN), ev: () => evHist(m.evs), dmg: () => dmgRadar(sp, snap.catalog) };
+    const make = { iv: () => ivRadar(m.ivs, rules?.ivMax ?? 31, ivGrade(analyze(m, snap.catalog, rules), m), PLAIN || dbl), ev: () => evHist(m.evs), dmg: () => dmgRadar(sp, snap.catalog) };
     const caps = { iv: ivCap, ev: evCap, dmg: t("matchups.title") };
     const cycle = own ? ["iv", "ev", "dmg"] : known ? ["iv", "dmg"] : ["dmg"];
     const first = own ? (["iv", "ev", "dmg", "dmg"][env.settings.battleChart] ?? "ev") : (env.settings.wildChart === 2 ? "dmg" : cycle[0]);
@@ -553,18 +512,19 @@ function fieldView(env) {
     cyc.classList.add("cyc");
     if (cycle.length > 1) { cyc.classList.add("can"); cyc.title = t("desk.nextChart"); cyc.dataset.cycle = cycle.join(" "); cyc.dataset.key = key;
       makers.set(cyc, { lazy, caps }); }
+    const who = whoBlock(m, ctx);
+    if (result && dbl) who.append(el("b", { class: "wgrade " + tierClass(result.verdict.tier) }, result.verdict.tier)); // (which one to catch)
     const p = el("div", { class: "pane" + (a.hp?.current === 0 ? " fainted" : "") + (ca ? "" : " no-ca") + (typeOf(m, snap) ? ` type-${typeSlug(typeOf(m, snap))}` : ""), "data-key": key },
       el("div", { class: "pane-in" },
-        whoBlock(m, ctx),
+        who,
         result && !dbl ? verdictBlock(result, ctx, "sverdict") : null, // (wide pane: beside the name, instead of over the charts)
-        result && dbl ? el("b", { class: "wgrade " + tierClass(result.verdict.tier) }, result.verdict.tier) : null, // (which one to catch)
         stagesBlock(a, ctx, abilityOf(snap.catalog, m)?.id),
         el("div", { class: "pcharts" },
-          result ? verdictBlock(result, ctx, "pverdict") : null,
+          result && !dbl ? verdictBlock(result, ctx, "pverdict") : null,
           ca ? (() => { const d = drawEl(ca, lazy(ca), caps[ca]); d.classList.add("ca"); return d; })() : null,
           (() => { const d = drawEl("dmg", lazy("dmg"), caps.dmg); d.classList.add("dmg"); return d; })(),
           cyc),
-        el("div", { class: "pmoves" }, movesTable(m, ctx, dbl)),
+        el("div", { class: "pmoves" }, movesTable(m, ctx, dbl, 4)),
         el("div", { class: "pfoot" },
           (() => { const ab = abilityOf(snap.catalog, m); return el("div", {}, el("span", { class: "fl" }, t("fact.ability")), el("b", {}, ab?.name ?? "")); })(),
           own || !sp ? null : el("div", { class: "r" }, el("span", { class: "fl" }, t("battle.yield")), el("b", {}, evYieldText(sp.evYield, t))))));

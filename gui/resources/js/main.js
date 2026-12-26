@@ -7,7 +7,7 @@
 // starting while you are on Party opens Battle; a battle ending while you are
 // on Battle goes back to Party. Anywhere else the screen stays.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
-import { isCompatible, battleSummary, fieldOrder, activeOnField, monOf, opponentNames, speciesName, iconName, CONTRACT_VERSION } from "./lib/model.js";
+import { isCompatible, battleSummary, fieldOrder, activeOnField, monOf, opponentNames, opponentTeams, trainerName, speciesName, iconName, CONTRACT_VERSION } from "./lib/model.js";
 import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon, chartClasses } from "./view.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
@@ -76,6 +76,8 @@ function toggleBattleFlip(key) {
 // animates. Every view starts on the IV radar, the Battle screen's (at every battle's start) on the
 // ones chosen in Settings ("Default battle chart (you)", "(wild)").
 const CHART_STATES = { party: [0, 1, 2], pc: [0, 1, 2], battle: [0, 1, 2, 3], wild: [0, 2], bwild: [0, 2] };
+// (doubles' tiles: the small table a tap picked, by whose Pokemon + PID; before any tap, the Settings' choice)
+const stripPick = new Map();
 const chartState = { party: 0, pc: 0, battle: 0, wild: 0, bwild: 0 };
 // Settings → its options: on the phone's Battle screen the damage taken comes with a strip of the
 // EVs or the IVs under the stage chart; the desktop has no strip, so one option (the setting kept
@@ -287,6 +289,9 @@ function showScreen(name) {
     // (the PC section's slide-in is for a swipe only: an element shown again would replay it)
     $("screen-" + s).classList?.remove("page-from-right", "page-from-left");
   }
+  if (name === "battle" && battleView.halves) {
+    for (const h of [battleView.halves.foe, battleView.halves.own]) if (h.toLand && h.children[0].clientWidth) { toField(h.children[0]); h.toLand = false; }
+  }
   // the PC section's dots: on its pages only, the page shown lit
   $("page-dots").hidden = !PAGES.includes(name);
   for (const b of $("page-dots").children) b.setAttribute?.("aria-current", String(b.dataset?.page === name));
@@ -331,7 +336,10 @@ function titleKey() {
 }
 function showTitle() {
   if (!i18n) return;
-  const text = i18n.t(titleKey());
+  // (Party screen in battle, a side with two teams: whose card you look at)
+  const row = !isDesk() && screen === "party" && lastSnap?.battle ? currentRow() : null, teams = row ? rowsView.teams?.[row] : null;
+  const i = teams?.length > 1 ? slideIndex(rowsView[row]) : 0;
+  const text = (teams?.length > 1 ? teams[i < teams[0].mons.length ? 0 : 1].title : null) ?? i18n.t(titleKey());
   if ($("view-title").textContent !== text) $("view-title").textContent = text;
 }
 function onNav(name) {
@@ -419,6 +427,7 @@ function battleRows(ownSlides, foeSlides, ownSlots, foeSlots) {
     rowsView.foeRow = el("div", { class: "row foe" }, rowsView.foe);
     rowsView.ownRow = el("div", { class: "row own" }, rowsView.own);
     $("rows").replaceChildren(rowsView.foeRow, rowsView.ownRow);
+    for (const track of [rowsView.own, rowsView.foe]) track.addEventListener("scroll", showTitle, { passive: true });
   }
   rowsView.own.replaceChildren(...ownSlides);
   rowsView.slots = { own: ownSlots, foe: foeSlots };
@@ -452,7 +461,9 @@ const rowTop = (which, rows) => (which === "foe" ? 0 : rows.scrollHeight);
 // icon scrolls the cards to it (the border moves there at once); on the Battle
 // screen it swipes that half to its card; either way the bar closes. It closes with the
 // tab, a pick, a tap anywhere else or the app's back button. The side (left/right) is a
-// setting (html.drawer-right). Drawers are kept by key across re-renders (the
+// setting. A side of a double battle with two teams (an ally, two trainers) has a bar for each,
+// one from each edge: yours from the setting's, an opponent's from its Pokemon's; the open one
+// covers the other's tab. Drawers are kept by key across re-renders (the
 // Battle screen's halves are drawn anew: the drawer moves into the new one).
 const drawers = new Map(); // key -> drawer
 function setDrawer(d, open) {
@@ -463,7 +474,7 @@ function setDrawer(d, open) {
 // as soon as the next card is past the middle), or on the icon just tapped
 // while the cards scroll there (d.target); none without cards (Battle screen)
 function markCurrent(d, i = d.track ? slideIndex(d.track) : -1) {
-  [...d.list.children].forEach((b, k) => b.classList?.toggle("current", k === i));
+  [...d.list.children].forEach((b, k) => b.classList?.toggle("current", k === i - d.offset));
 }
 function drawerFor(key, host, track) {
   let d = drawers.get(key);
@@ -478,7 +489,7 @@ function drawerFor(key, host, track) {
       "aria-label": i18n.t("drawer.toggle") }, el("span", { class: "drawer-chev", "aria-hidden": "true" }));
     const tabs = [tab("tab-close"), tab("tab-open")];
     const root = el("div", { class: "drawer" }, el("div", { class: "drawer-slide" }, tabs[0], panel, tabs[1]));
-    d = { key, root, title, list, tabs, track: null, target: null };
+    d = { key, root, title, list, tabs, track: null, target: null, offset: 0 };
     for (const b of tabs) b.addEventListener("click", () => setDrawer(d, !root.classList.contains("open")));
     drawers.set(key, d);
   }
@@ -499,9 +510,12 @@ function drawerFor(key, host, track) {
 }
 // title: the bar's title (nodes); items: one per Pokemon, in the list's order:
 // { url, mark (the held-item mark's URL or null), label, level, yields (lines, or
-// null), invalid, fainted, onField }; onPick(i): the Battle screen's tap (no cards to scroll)
-function fillDrawer(key, host, track, { title, items, onPick = null }) {
+// null), invalid, fainted, onField }; onPick(i): the Battle screen's tap (no cards to scroll);
+// offset: the track's cards before the list's first; side: the edge it comes from
+function fillDrawer(key, host, track, { title, items, onPick = null, offset = 0, side = settings.drawerSide }) {
   const d = drawerFor(key, host, track);
+  d.offset = offset;
+  d.root.classList.toggle("right", side === "right");
   d.title.replaceChildren(...[title].flat());
   d.list.replaceChildren(...items.map((it, i) => {
     const b = el("button", { type: "button", "aria-label": it.label,
@@ -512,15 +526,21 @@ function fillDrawer(key, host, track, { title, items, onPick = null }) {
     b.addEventListener("click", () => {
       setDrawer(d, false); // a pick closes the bar
       if (onPick) { onPick(i); return; }
-      d.target = i === slideIndex(d.track) ? null : i;
+      const to = i + d.offset;
+      d.target = to === slideIndex(d.track) ? null : to;
       clearTimeout(d.targetTimer);
       d.targetTimer = setTimeout(() => { d.target = null; markCurrent(d); }, 1000);
-      markCurrent(d, i); // the border moves at once
-      showSlide(d.track, i, true);
+      markCurrent(d, to); // the border moves at once
+      showSlide(d.track, to, true);
     });
     return b;
   }));
   markCurrent(d, d.track ? d.target ?? slideIndex(d.track) : -1);
+}
+// a bar that is not there any more (a side with one team only)
+function dropDrawer(key) {
+  drawers.get(key)?.root.remove?.();
+  drawers.delete(key);
 }
 // the bar's title: "Trainer: <your name>" (in the game's blue/red), the opposing
 // trainer's class and name, or "Wild Pokemon"
@@ -677,7 +697,7 @@ function openCard(which, slot) {
   const rows = $("rows"), track = rowsView[which];
   if (!track) return;
   rows.scrollTo?.({ top: rowTop(which, rows), behavior: "auto" });
-  showSlide(track, rowsView.slots[which].indexOf(slot), false);
+  showSlide(track, rowsView.slots[which].indexOf(String(slot)), false);
 }
 // The Battle screen's halves (opponent's above, yours below), made once per battle: each
 // holds a track that swipes through its side's party (kept, so its scroll survives
@@ -744,13 +764,16 @@ function fillHalf(half, cards, double, started) {
   const fieldNow = (pid) => cards.some((c) => pidOf(c) === pid && c.getAttribute("data-field") != null);
   const firstField = Math.max(0, cards.findIndex((c) => c.getAttribute("data-field") != null));
   let to;
-  if (started || !shown) to = double ? 0 : firstField;
-  else if (shown.getAttribute("data-field") != null && !fieldNow(pidOf(shown))) to = double ? 0 : firstField;
+  // (toLand: until the half has been on the screen, it can't scroll: showScreen lands it)
+  if (started || !shown) half.toLand = true;
+  if (half.toLand) to = firstField; // (doubles: the left one of the two)
+  else if (shown.getAttribute("data-field") != null && !fieldNow(pidOf(shown))) to = firstField;
   else to = Math.max(0, cards.findIndex((c) => pidOf(c) === pidOf(shown)));
   const from = shown ? before.indexOf(shown) : -1;
   track.className = "btrack" + (double ? " double" : "");
   track.replaceChildren(...cards);
-  if (to !== from || started) track.scrollTo?.({ left: to * cardStride(track), behavior: "auto" });
+  if (to !== from || started || half.toLand) track.scrollTo?.({ left: to * cardStride(track), behavior: "auto" });
+  if (track.clientWidth) half.toLand = false;
   updateVs();
 }
 
@@ -1435,7 +1458,7 @@ function renderPage() {
     const inBattle = !!snap.battle; // also while the field isn't set yet (pending)
     const started = inBattle && !wasInBattle, ended = !inBattle && wasInBattle;
     wasInBattle = inBattle;
-    if (started) { analysisOpen.wild = false; battleFlipped.clear(); } // a new battle: the opponent's analysis closed, the cards' fronts
+    if (started) { analysisOpen.wild = false; battleFlipped.clear(); stripPick.clear(); } // a new battle: the opponent's analysis closed, the cards' fronts
     // where you were when the battle ended (read before the rows get hidden)
     const endIndex = !ended ? null : screen === "party" && currentRow() === "own" ? slideIndex(rowsView.own)
       : battleNav.ownOnField[0] ?? 0;
@@ -1473,15 +1496,34 @@ function renderPage() {
     $("rows").hidden = !inBattle;
     if (inBattle) {
       $("party").hidden = true;
-      const slides = (list, side) => list.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, side)), !!activeOf(side, m.slot), side === "opponent" ? "foe" : "own"));
-      // (an ally's cards: in your row, after yours)
-      battleRows([...slides(party, "player"), ...slides(allies, "ally")], slides(foes, "opponent"),
-        [...party.map((m) => m.slot), ...allies.map((m) => "a" + m.slot)], foes.map((m) => m.slot));
-      // (a title per bar: its nodes can't be in two places)
-      const ownBar = () => ({ title: drawerTitle(snap, "player"), items: drawerItems(party, "player") });
-      const foeBar = () => ({ title: drawerTitle(snap, "opponent"), items: drawerItems(foes, "opponent") });
-      fillDrawer("own", rowsView.ownRow, rowsView.own, ownBar());
-      fillDrawer("foe", rowsView.foeRow, rowsView.foe, foeBar());
+      // each side's teams, left to right as on the game's screen (one, or two in a battle beside
+      // an ally / against two trainers: the second trainer's Pokemon stands at the left)
+      const theirs = opponentTeams(snap);
+      const label = (text) => [el("span", { class: "muted" }, t("drawer.trainer") + " "), el("span", {}, text)];
+      const foeName = (x) => trainerName(x.trainer) || t("view.opponent");
+      const other = settings.drawerSide === "right" ? "left" : "right";
+      const teams = {
+        own: [{ side: "player", mons: party, title: t("view.party"), bar: () => drawerTitle(snap, "player"), edge: settings.drawerSide },
+          ...(allies.length ? [{ side: "ally", mons: allies, title: snap.battle.ally.trainer?.name || t("view.ally"),
+            bar: () => label(snap.battle.ally.trainer?.name || t("view.ally")), edge: other }] : [])],
+        foe: theirs.length < 2 ? [{ side: "opponent", mons: foes, bar: () => drawerTitle(snap, "opponent"), edge: settings.drawerSide }]
+          : [theirs[1], theirs[0]].map((x, i) => ({ side: "opponent", mons: x.mons, title: foeName(x), bar: () => label(foeName(x)), edge: i ? "right" : "left" })),
+      };
+      rowsView.teams = teams;
+      const slides = (row) => teams[row].flatMap((x) => x.mons.map((m) => slide(monCard(m, "#" + m.slot, ctxFor(m, x.side)), !!activeOf(x.side, m.slot), row)));
+      const slotsOf = (row) => teams[row].flatMap((x) => x.mons.map((m) => (x.side === "ally" ? "a" : "") + m.slot));
+      battleRows(slides("own"), slides("foe"), slotsOf("own"), slotsOf("foe"));
+      // a bar per team (key, key + "2"); more: what differs by view
+      const bars = (key, row, host, track, more = () => ({})) => {
+        let offset = 0;
+        teams[row].forEach((x, i) => {
+          fillDrawer(key + (i ? "2" : ""), host, track, { title: x.bar(), items: drawerItems(x.mons, x.side), side: x.edge, offset, ...more(x) });
+          offset += x.mons.length;
+        });
+        if (teams[row].length < 2) dropDrawer(key + "2");
+      };
+      bars("own", "own", rowsView.ownRow, rowsView.own);
+      bars("foe", "foe", rowsView.foeRow, rowsView.foe);
       if (started) {
         // the Party screen shows your row first (below the opponent's), on
         // the card the party carousel was showing
@@ -1504,11 +1546,14 @@ function renderPage() {
         const own = side === "player";
         const field = fieldOrder(active, side);
         if (!field.length) return [];
-        const entries = (list, whose) => list.map((mon) => ({ side: whose, slot: mon.slot }));
-        const list = own ? [...entries(party, "player"), ...entries(allies, "ally")] : entries(foes, "opponent");
-        // doubles: the two on the field first (left to right as in the game), then the rest
-        const order = !snap.battle.double ? list
-          : [...field, ...list.filter((x) => !activeOf(x.side, x.slot))];
+        const [left, right] = teams[own ? "own" : "foe"].map((x) => x.mons.map((mon) => ({ side: x.side, slot: mon.slot })));
+        const on = (list) => list.filter((x) => activeOf(x.side, x.slot)), bench = (list) => list.filter((x) => !activeOf(x.side, x.slot));
+        // doubles: the two on the field first (left to right as in the game), then the rest; two
+        // teams: the two on the field in the middle, each one's bench on its side (the next in the party nearest)
+        const order = right ? [...bench(left).reverse(), ...on(left), ...on(right), ...bench(right)]
+          : !snap.battle.double ? left : [...field, ...bench(left)];
+        // (one of the two on the field shows its item on a line of its own: an ally's needs none)
+        const itemRoom = snap.battle.double && field.some((x) => x.side !== "ally" && monOf(snap, x)?.heldItemId > 0);
         return order.map((x) => ({ m: monOf(snap, x), whose: x.side })).filter(({ m }) => m && !m.isEgg && !m.invalid).map(({ m, whose }) => {
           const a = activeOf(whose, m.slot);
           const make = snap.battle.double ? battleTile : battleCard;
@@ -1518,6 +1563,9 @@ function renderPage() {
             // (singles only: the doubles' tiles have no radar)
             chart: snap.battle.double ? null : own ? chartCtx("battle") : trainer ? null : chartCtx("bwild"),
             rival: base.rival ?? (snap.battle.double ? null : fieldOrder(active, other)[0] ?? null),
+            itemRoom: itemRoom && !!a,
+            strip: { show: stripPick.get(whose + m.pid) ?? (own ? ["iv", "ev", "dmg", "dmg"][settings.battleChart] : settings.wildChart === 2 ? "dmg" : "iv"),
+              onNext: (k) => stripPick.set(whose + m.pid, k) },
             // (one front/back state per side: a swipe keeps it)
             flipGroup: `b-${side}`, flipped: flipShown(`b-${side}`, battleFlipped.has(side)), onFlip: () => toggleBattleFlip(side) };
           const c = make(m, ctx, () => openCard(own ? "own" : "foe", whose === "ally" ? "a" + m.slot : m.slot));
@@ -1527,12 +1575,13 @@ function renderPage() {
         });
       };
       const { foe: foeHalf, own: ownHalf } = battleHalves();
+      $("battle").hidden = false; // (shown before it is filled: hidden, it can't scroll to the field)
       fillHalf(foeHalf, tiles("opponent"), snap.battle.double, started);
       fillHalf(ownHalf, tiles("player"), snap.battle.double, started);
-      // each half: its side's bar (a tap swipes the half to that Pokemon; its card opens the Party screen)
-      fillDrawer("bfoe", foeHalf, null, { ...foeBar(), onPick: (i) => toCard(foeHalf.children[0], foes[i].pid) });
-      fillDrawer("bown", ownHalf, null, { ...ownBar(), onPick: (i) => toCard(ownHalf.children[0], party[i].pid) });
-      $("battle").hidden = false;
+      // each half: its teams' bars (a tap swipes the half to that Pokemon; its card opens the Party screen)
+      for (const [key, row, half] of [["bfoe", "foe", foeHalf], ["bown", "own", ownHalf]]) {
+        bars(key, row, half, null, (x) => ({ onPick: (i) => toCard(half.children[0], x.mons[i].pid) }));
+      }
     } else {
       cardSection("party", t("section.party"), party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, "player"))));
       // an empty party (a new game, before the starter): a message in place of the Party screen
@@ -1874,7 +1923,6 @@ async function main() {
     updateKeepAwake();
     await saveSettings(settings);
   });
-  document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
   // animations: best (default) or normal (lighter: html.anim-normal in styles.css); at once, like the drawer's side
   const applyAnimations = () => document.documentElement.classList?.toggle("anim-normal", settings.animations === "normal" && !onPC);
   document.documentElement.classList?.toggle("pc", onPC);
@@ -1916,7 +1964,7 @@ async function main() {
   // the drawer's side applies (and is saved) at once, no need for Apply
   $("drawer-side").addEventListener("change", async () => {
     settings = { ...settings, drawerSide: $("drawer-side").value };
-    document.documentElement.classList?.toggle("drawer-right", settings.drawerSide === "right");
+    render();
     await saveSettings(settings);
   });
   // each language by its own name (found even in a language you don't read)

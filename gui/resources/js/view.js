@@ -187,6 +187,9 @@ export function stageChart(b, t, rival = null, statusEl = null, abilityId = null
     el("div", { class: "stage-row status-row" }, el("span"), el("span", { class: "status-slot" }, statusEl), el("span")));
 }
 
+// The room of an EXP bar where there is none (an ally's Pokemon beside yours)
+export const expPlace = () => el("div", { class: "gbar exp no-exp", "aria-hidden": "true" });
+
 // Under the HP/EXP bars: "Item: NAME" when the Pokemon holds one (the label
 // styled like a nature's name, the item like its effect); nothing otherwise.
 function itemLine(mon, snap, t) {
@@ -529,9 +532,10 @@ export function monCard(mon, label, ctx) {
     ivRadar(mon.ivs, { ivMax, verdict: result?.verdict.tier ?? null, compact: !!ctx.battle, unknown }), unknown);
   const stages = ctx.battle
     ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null;
-  // (a trainer's Pokemon on the field: the damage radar above the stage chart, not beside it)
+  // (a trainer's Pokemon on the field: the damage radar above the stage chart, not beside it; an
+  // ally's beside it, as on your cards: they share the row's heights)
   const viz = radar || stages
-    ? el("div", { class: "viz" + (radar && stages ? " battle" + (foeOfTrainer ? " stacked" : "") : stages ? " stages-only" : "") }, radar, stages) : empty();
+    ? el("div", { class: "viz" + (radar && stages ? " battle" + (foeOfTrainer && !ctx.ally ? " stacked" : "") : stages ? " stages-only" : "") }, radar, stages) : empty();
 
   // stats table: IV (wherever the radar is: own and wild Pokemon; values in
   // the tier colors, total "sum / max"), then own Pokemon EV / (Base) / Stats /
@@ -649,6 +653,30 @@ export function damageStrip(sp, catalog, t) {
       row("matchups.resists", all.filter((x) => x.f < 1).sort((a, b) => a.f - b.f))),
     el("div", { class: "ev-caption muted" }, t("matchups.title")));
 }
+// Battle screen, doubles: under the stages of a tile one of those small tables, a tap for the next
+// (ctx.strip: { show, onNext(kind) }): yours IVs, EVs, damage taken; a wild one's IVs, damage taken;
+// a trainer's (an ally's too) damage taken
+export function stripKinds(own, trainer) { return own ? ["iv", "ev", "dmg"] : trainer ? ["dmg"] : ["iv", "dmg"]; }
+function tileStrip(mon, sp, ctx) {
+  const rules = ctx.snap.game?.rules ?? {};
+  const make = { iv: () => ivStrip(mon, rules), ev: () => evStrip(mon, rules), dmg: () => damageStrip(sp, ctx.snap.catalog, ctx.t) };
+  const all = stripKinds(ctx.own, ctx.trainer).map((k) => ({ k, e: make[k]() })).filter((x) => x.e);
+  if (!all.length) return null;
+  for (const { k, e } of all) e.setAttribute("data-k", k);
+  const show = all.some((x) => x.k === ctx.strip?.show) ? ctx.strip.show : all[0].k, can = all.length > 1;
+  const box = el("div", { class: "tstrip" + (can ? " can" : ""), "data-show": show, ...(can ? { role: "button", tabindex: 0, "aria-label": ctx.t("desk.nextChart") } : {}) }, all.map((x) => x.e));
+  if (can) {
+    const next = (e) => {
+      e?.stopPropagation?.(); // (the rest of the tile opens the card)
+      const k = all[(all.findIndex((x) => x.k === box.getAttribute("data-show")) + 1) % all.length].k;
+      box.setAttribute("data-show", k);
+      ctx.strip?.onNext(k);
+    };
+    box.addEventListener("click", next);
+    box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); next(e); } });
+  }
+  return box;
+}
 const withEvs = (stages, mon, ctx) => {
   if (!stages || !ctx.own) return stages;
   // the totals as captions ("sum / max EVs"; singles: lined up with the chart's)
@@ -717,14 +745,21 @@ export function battleTile(mon, ctx, onOpen) {
   const hp = ctx.battle?.hp ?? mon.hp ?? null;
   const firstType = sp ? catalog.types[sp.types[0]] : null;
   const flip = !!ctx.onFlip;
-  const stages = withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null, mon, ctx);
-  const exp = hp && ctx.own && mon.exp ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null;
+  const stages = ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null;
+  if (stages) stages.append(...[tileStrip(mon, sp, ctx)].filter(Boolean));
+  const exp = hp && ctx.own && mon.exp ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level)
+    : ctx.ally ? expPlace() : null;
   const grade = !ctx.own && !ctx.trainer && mon.ivs ? analyze(mon, catalog, snap.game?.rules)?.verdict.tier ?? null : null;
+  // the held item's line: an ally's in the place of the EXP bar; when the other one on the field
+  // has the line (ctx.itemRoom), its room is kept, so the two tiles stay lined up
+  const item = itemLine(mon, snap, t), itemInExp = ctx.ally && item && !ctx.itemRoom;
+  if (itemInExp) { exp.replaceChildren(item); exp.className = "gbar exp exp-item"; exp.removeAttribute("aria-hidden"); }
+  const itemRow = itemInExp ? null : item ?? (ctx.itemRoom ? el("div", { class: "nature held-item no-item", "aria-hidden": "true" }, "\u00a0") : null);
   // the stage chart (your own: with the EXP bar above it) and, behind them, the moves (the
   // tile's back): one area that turns; the header (name, level, HP) stays
   const turn = flip ? el("div", { class: "bt-turn" }, el("div", { class: "bt-front" }, exp, stages),
     el("div", { class: "bt-back" }, movesTable(mon, ctx, true))) : stages;
-  // (a button-like element, not a <button>: the turn arrow in its top right corner is a real button)
+  // (a button-like element, not a <button>: the turn arrow in its footer is a real button)
   const b = el("div", { role: "button", tabindex: 0, class: "btile" + (firstType ? ` type-${typeSlug(firstType)}` : "")
     + (hp?.current === 0 ? " fainted" : "") + (flip && ctx.flipped ? " flipped" : ""),
   "data-flip": flip ? ctx.flipGroup ?? null : null }, el("div", { class: "bt-body" }, el("div", { class: "bt-info" },
@@ -738,10 +773,10 @@ export function battleTile(mon, ctx, onOpen) {
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : el("span"),
       sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(catalog.types[id]))) : null),
     hp ? el("div", { class: "bt-bars" }, hpBlock(hp, barKey(mon, ctx)), flip ? null : exp) : null,
-    itemLine(mon, snap, t)),
+    itemRow),
     turn),
-    // the opponent's EV yield: a footer at the bottom of the tile
-    tileFooter(mon, sp, ctx), flip ? flipButton(ctx) : null);
+    // the footer: ability | the turn arrow | the opponent's EV yield, as in singles
+    tileFooter(mon, sp, ctx, flip ? flipButton(ctx) : null));
   b.addEventListener("click", (e) => { if (!e?.target?.closest?.(".flip-btn")) onOpen?.(); });
   b.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && e.target === b) { e.preventDefault(); onOpen?.(); }

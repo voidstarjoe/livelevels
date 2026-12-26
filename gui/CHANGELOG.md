@@ -17,9 +17,17 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   right, to pick which one to catch.
 - Double battles beside an ally (White): their Pokémon next to yours on the field, with moves,
   stages and damage taken as a trainer's; their team in the desktop's list under their name,
-  on the phone after yours. Against two trainers, both teams.
+  on the phone a swipe away, on their side. Against two trainers, both teams.
+- Phone, double battles: a tap on the small table under the stages changes it, as on the desktop:
+  IVs, EVs and damage taken (yours), IVs and damage taken (wild ones), damage taken (a
+  trainer's, an ally's). The first one shown is Settings' *Default battle chart*.
+- Phone, a side with two teams (an ally, two trainers): a tab at each edge, one per team; a swipe
+  goes through each one's team on its own side.
 
 ### Changed
+- Phone, double battles: the arrow that turns a card is at the middle of its bottom, as in single
+  battles.
+- Desktop: an empty PC says so at the middle of the page in narrower windows too.
 - Desktop, the list in a battle: the opponent's team is under the trainer's name (or *Wild*), a
   second trainer's under theirs; VS is the symbol alone, at the middle. Where
   a side doesn't fit in its half, every team has two Pokémon per row and the list is wider.

@@ -59,7 +59,7 @@ html.desk .box-row:hover { background: #22262e; }
 html.desk .box-row.on { background: #263248; }
 html.desk .box-row.on .name strong { color: var(--accent); }
 @container main (max-width: 80rem) {
-  html.desk :is(#screen-box, #screen-daycare):not([hidden]) { width: 21rem; }
+  html.desk :is(#screen-box, #screen-daycare):not([hidden]):not(.bare) { width: 21rem; }
   html.desk .box-row .types { display: none; }
 }
 /* Sort and Filter: a popover under their button (no backdrop; a click outside closes it) */

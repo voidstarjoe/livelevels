@@ -114,11 +114,20 @@ test("beside an ally: their card next to yours, both opponents above, their move
     battle: { kind: "trainer", double: true, pending: false, trainer: null, second: { trainer: null, firstSlot: 2 },
       active: [a("player", 1, 0), a("opponent", 1, 1), a("opponent", 2, 3)], ally: { trainer: null, party: [theirs], active: [a("player", 1, 2)] } } }) });
   const pids = (half) => half.children[0].children.filter((c) => c.getAttribute("data-field") != null).map((c) => c.getAttribute("data-pid"));
-  const [foe, , own] = dom.battle.children;
+  const [foe, , own] = dom.battle.children, all = (half) => half.children[0].children.map((c) => c.getAttribute("data-pid"));
   assert.deepEqual([pids(foe), pids(own)], [["556", "555"], [String(x.pid), "777"]]);
-  const ally = own.children[0].children[1];
-  assert.ok(!ally.textContent.includes("EXP") && !ally.textContent.includes("EV"), "a trainer's: no EXP, EVs or yield");
+  // two teams on a side: the two on the field in the middle, each one's bench on its side, the next in the party nearest
+  assert.deepEqual(all(own), [...snap.party.slice(1).map((m) => String(m.pid)).reverse(), String(x.pid), "777"]);
+  const bars = (half) => half.children.slice(1).map((d) => d.className);
+  assert.deepEqual([bars(foe), bars(own)], [["drawer", "drawer right"], ["drawer", "drawer right"]], "a bar per team, one from each edge");
+  const ally = own.children[0].children.at(-1);
+  assert.ok(!/EXP|EVs|IVs|EV yield/.test(ally.textContent), "a trainer's: no EXP, IVs, EVs or yield");
   assert.equal(dom.rows.children[1].children[0].children.length, snap.party.length + 1, "its full card in your row, after yours");
+  // an ally against one trainer: that side as in any double (its bar alone, the one on the field first)
+  source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 42.2, opponent: { lastBattle: false, party: [{ ...x, slot: 1, pid: 555 }, { ...y, slot: 2, pid: 556 }] },
+    battle: { kind: "trainer", double: true, pending: false, trainer: null, second: null,
+      active: [a("player", 1, 0), a("opponent", 2, 1)], ally: { trainer: null, party: [theirs], active: [a("player", 1, 2)] } } }) });
+  assert.deepEqual([all(foe), bars(foe), bars(own).length], [["556", "555"], ["drawer"], 2]);
   source.handlers.snapshot({ data: JSON.stringify({ ...snap, seq: 42.5, battle: null }) });
 });
 

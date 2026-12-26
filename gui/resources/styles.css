@@ -455,7 +455,10 @@ table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
 #battle .bcard > .bt-yield { margin-top: 0.4rem; font-size: 0.9rem; }
 /* ability | the turn arrow, in the middle of the card's bottom side, resting on the values'
    line (its icon's bottom on their baseline) | EV yield */
-#battle .bcard > .bt-yield:has(> .flip-btn) { display: grid; grid-template-columns: 1fr auto 1fr; align-items: last baseline; }
+#battle .bt-yield:has(> .flip-btn) { display: grid; grid-template-columns: 1fr auto 1fr; align-items: last baseline; }
+/* (a tile's is narrow: a long ability moves the arrow off the middle only as much as it needs) */
+#battle .btile > .bt-yield:has(> .flip-btn) { grid-template-columns: minmax(max-content, 1fr) auto minmax(min-content, 1fr); gap: 0 0.2rem; }
+#battle .btile > .bt-yield > .flip-btn { width: 1.6rem; }
 #battle .bt-yield > .flip-btn { position: static; width: 2.2rem; height: auto; }
 #battle .bt-yield > .flip-btn svg { translate: 0 3px; } /* (the drawn arrow ends ~3px above its box) */
 .iv-fallback { display: none; }
@@ -466,14 +469,17 @@ table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
 .bt-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.6rem; }
 .bt-body > .stages { margin-block: auto; }
 .btile { position: relative; }
-.btile > .flip-btn { top: 0.1rem; right: 0.1rem; bottom: auto; width: 1.9rem; height: 1.9rem; }
-.btile:has(> .flip-btn) .bt-head { padding-right: 1.5rem; } /* (the name stops short of the arrow) */
 /* the stage chart and, behind it, the moves (the tile's back) */
 .bt-turn { display: grid; perspective: 1400px; min-height: 0; flex: 1 1 0; }
 .bt-turn > * { grid-area: 1 / 1; min-width: 0; min-height: 0; }
 /* the front: your EXP bar on top, the stage chart in the middle of the room left */
 .bt-front { display: flex; flex-direction: column; gap: 0.3rem; }
 .bt-front > .stages { margin-block: auto; }
+.bt-front > .gbar.exp { flex: none; }
+.gbar.no-exp { visibility: hidden; } /* (an ally's, beside yours: the same room, so the two charts line up) */
+.gbar.exp-item { padding: 0; background: none; } /* (an ally's held item there) */
+.held-item.no-item { visibility: hidden; } /* (the other one on the field shows its item) */
+.bt-front { clip-path: inset(-1rem 0 0); } /* (never over the footer) */
 /* (the EXP bar as close to the HP bar as before: the room between the header and the turning
    area is 0.6rem, between the two bars 0.3rem) */
 .bt-front > .gbar.exp { margin-top: -0.3rem; }
@@ -506,7 +512,6 @@ table.moves.compact .type { min-width: 0; }
 .bt-head .level { grid-area: lvl; }
 /* a wild one's grade: at the right, under the turn arrow */
 .bt-head .bt-grade { grid-area: lvl; justify-self: end; align-self: start; font-size: 1.35rem; line-height: 1.1; }
-.btile:has(> .flip-btn) .bt-grade { margin-right: -1.2rem; margin-top: 0.15rem; }
 .bt-head .types { grid-area: types; margin-top: 0.15rem; }
 .btile .gbar { margin-top: 0; }
 .bt-bars { display: grid; gap: 0.3rem; }
@@ -517,18 +522,55 @@ table.moves.compact .type { min-width: 0; }
 .bt-label { font-size: 0.75em; line-height: 1.2; }
 .btile .stages, .btile .stage-list { gap: 0.15rem; }
 .btile .stages { flex: none; max-width: none; font-size: clamp(0.66rem, 4.2cqi, 0.8rem); }
+/* under the stages a small table, a tap for the next: IVs, EVs (yours) or the damage taken; they
+   share one place (view.js tileStrip), so nothing moves */
+.tstrip { display: grid; align-items: start; margin-top: 0.5rem; min-height: 5.5em; font-size: clamp(0.62rem, 4cqi, 0.75rem); }
+.tstrip .mu-strip > .ev-caption { display: none; } /* (Weak / Resists say it) */
+.tstrip .mu-rows { padding-inline: 0.8em 0.4em; } /* (in line with the stages' names above) */
+.tstrip.can { cursor: pointer; }
+.tstrip > * { grid-area: 1 / 1; min-width: 0; margin-top: 0; opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s linear 0.2s; }
+:is(.tstrip[data-show="iv"] > [data-k="iv"], .tstrip[data-show="ev"] > [data-k="ev"], .tstrip[data-show="dmg"] > [data-k="dmg"]) {
+  opacity: 1; visibility: visible; transition: opacity 0.2s, visibility 0s; }
+@media (prefers-reduced-motion: reduce) { .tstrip > * { transition: none !important; } }
+.mu-rows { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.1em 0.6em; line-height: 1.25; }
+.mu-types { display: flex; flex-wrap: wrap; gap: 0 0.5em; }
+.mu-type b { color: var(--type); }
+.mu-type small { font-size: 0.9em; font-weight: 700; margin-left: 0.1em; }
 .btile .stage-row { grid-template-columns: 2.6em 1fr 2.6em; gap: 0.3rem; }
 @container (min-width: 21rem) { .btile .stages { font-size: 0.75rem; } }
+/* (the small table of the tiles gets tighter a little before the rest) */
+@container bhalf (max-height: 22rem) {
+  .tstrip { margin-top: 0.1rem; min-height: 4.7em; font-size: clamp(0.58rem, 3.8cqi, 0.7rem); line-height: 1.1; }
+  .tstrip .ev-caption { margin-top: 0; }
+  .tstrip :is(th, td) { padding: 0; }
+  /* the status badge's row: only if one of the two on the field has one (then in both, to stay
+     lined up), in the place of the tables' totals */
+  .btile .status-row { margin-top: 0; min-height: 0; }
+  .btrack:has(> [data-field] .status) .btile .status-row { min-height: 1.1rem; }
+  .btrack:has(> [data-field] .status) .tstrip .ev-caption { display: none; }
+  /* the types flow after their label, each list from a new line */
+  .tstrip .mu-rows { display: block; line-height: 1.15; }
+  .tstrip .mu-types { display: inline; }
+  .tstrip .mu-types::after { content: "\A"; white-space: pre; }
+  .tstrip .mu-rows > .muted { margin-right: 0.5em; }
+  .tstrip .mu-rows { padding-right: 0; }
+  .tstrip .mu-type { display: inline-block; margin-right: 0.35em; }
+}
 /* short halves (small phones): tighter spacing, thinner bars, nothing overlaps */
 @container bhalf (max-height: 19rem) {
   .btile { padding: 0.35rem 0.5rem; }
-  .bt-body { gap: 0.35rem; }
   .bt-info { gap: 0.25rem; }
   .btile .stages, .btile .stage-list { gap: 0; }
   .btile .stage-fill { height: 0.6em; }
   .btile .gbar { height: 1rem; }
-  .btile .status-row { margin-top: 0; }
-  .bt-yield { margin-top: 0.2rem; }
+  .bt-front { gap: 0.1rem; }
+  .bt-body { gap: 0.25rem; }
+  .bt-yield { margin-top: 0.05rem; }
+  .bt-front { gap: 0; }
+  .tstrip { margin-top: 0; }
+  .tstrip .mu-rows { line-height: 1.05; }
+  .btrack:has(> [data-field] .status) .btile .status-row { min-height: 0.95rem; line-height: 1; }
+  .btile .status { line-height: 1.2; padding-block: 0; }
   .bt-front > .gbar.exp { margin-top: -0.05rem; } /* (here the gap above is 0.35rem) */
 }
 @container (max-width: 15rem) {
@@ -1077,6 +1119,8 @@ html.anim-normal .collapsible.open .sec-inner { opacity: 1; transition: opacity 
   transform: translateX(calc(-100% + var(--tab-w))); transition: transform 0.18s ease-out;
 }
 .drawer.open .drawer-slide { transform: none; }
+/* (two teams on a side: a bar from each edge; the open one covers the other's tab) */
+.drawer.open { z-index: 6; }
 .drawer-tab {
   position: relative; z-index: 1; flex: none; display: grid; place-items: center;
   width: var(--tab-w); height: 3.75rem; min-height: 0; padding: 0;
@@ -1093,7 +1137,7 @@ html.anim-normal .collapsible.open .sec-inner { opacity: 1; transition: opacity 
 .drawer:not(.open) :is(.drawer-panel, .tab-close) { visibility: hidden; pointer-events: none; transition: visibility 0s linear 0.18s; }
 .drawer.open .tab-open { visibility: hidden; transition: visibility 0s linear 0.18s; }
 .drawer-title { font-size: 0.85rem; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.drawer-list { display: flex; justify-content: center; gap: 0.35rem; } /* the icons together in the middle (not spread over the bar) */
+.drawer-list { display: flex; justify-content: center; gap: min(0.35rem, 1vw); } /* the icons together in the middle (not spread over the bar) */
 /* while a bar is open the cards it lists step back a little ("best" animations: slightly blurred and
    dimmed (the Party screen: the carousel under it; the Battle screen: that half's cards) */
 :is(#party, .rows > .row) > .carousel, .bhalf > :not(.drawer) { transition: filter 0.18s ease-out; }
@@ -1108,7 +1152,7 @@ html.anim-normal :is(#party, .rows > .row):has(> .drawer.open) > .carousel, html
 .tab-open .drawer-chev { rotate: -45deg; translate: -0.1rem 0; }
 .tab-close .drawer-chev { rotate: 135deg; translate: 0.1rem 0; }
 .drawer-mon {
-  position: relative; display: grid; justify-items: center; align-content: start; gap: 0.05rem; min-width: 3.2rem; min-height: 0;
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 0.05rem; flex: 0 1 3.4rem; min-width: 0; min-height: 0;
   padding: 0.15rem 0.1rem 0.2rem; border: 2px solid transparent; border-radius: 8px; background: none; color: var(--text);
 }
 .drawer-icon { display: grid; place-items: center; width: 48px; height: 48px; }
@@ -1126,14 +1170,14 @@ html.anim-normal :is(#party, .rows > .row):has(> .drawer.open) > .carousel, html
   background: #ff5a48; box-shadow: 0 0 0 2px var(--panel);
 }
 /* on the right edge: everything mirrored */
-html.drawer-right .drawer { justify-content: flex-end; }
-html.drawer-right .drawer-slide { flex-direction: row-reverse; transform: translateX(calc(100% - var(--tab-w))); }
-html.drawer-right .drawer.open .drawer-slide { transform: none; }
-html.drawer-right .drawer-tab.tab-open { margin: 0 -1px 0 0; border-color: var(--border); border-right-color: var(--panel); border-radius: 8px 0 0 8px; }
-html.drawer-right .drawer-tab.tab-close { margin: 0 0 0 -1px; border-color: var(--border); border-left-color: var(--panel); border-radius: 0 8px 8px 0; }
-html.drawer-right .drawer-panel { border-left: 0; border-right: 1px solid var(--border); border-radius: 0 12px 12px 0; }
-html.drawer-right .tab-open .drawer-chev { rotate: 135deg; translate: 0.1rem 0; }
-html.drawer-right .tab-close .drawer-chev { rotate: -45deg; translate: -0.1rem 0; }
+.drawer.right { justify-content: flex-end; }
+.drawer.right .drawer-slide { flex-direction: row-reverse; transform: translateX(calc(100% - var(--tab-w))); }
+.drawer.right.open .drawer-slide { transform: none; }
+.drawer.right .drawer-tab.tab-open { margin: 0 -1px 0 0; border-color: var(--border); border-right-color: var(--panel); border-radius: 8px 0 0 8px; }
+.drawer.right .drawer-tab.tab-close { margin: 0 0 0 -1px; border-color: var(--border); border-left-color: var(--panel); border-radius: 0 8px 8px 0; }
+.drawer.right .drawer-panel { border-left: 0; border-right: 1px solid var(--border); border-radius: 0 12px 12px 0; }
+.drawer.right .tab-open .drawer-chev { rotate: 135deg; translate: 0.1rem 0; }
+.drawer.right .tab-close .drawer-chev { rotate: -45deg; translate: -0.1rem 0; }
 @media (prefers-reduced-motion: reduce) { .drawer-slide { transition: none; } }
 /* out of battle the party sits inside main's padding, the Battle screen too: the
    drawer goes to the screen's edges (the battle rows are already full width) */

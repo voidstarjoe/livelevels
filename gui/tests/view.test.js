@@ -509,8 +509,9 @@ test("Battle screen tile: the essentials, a button that opens the card", () => {
   assert.ok(own.findAll((e) => e.className.startsWith("gbar ")).length === 2, "HP and EXP bars");
   assert.ok(!text.includes("EV "), "no EV yield on your own");
   const evSum = Object.values(mon.evs).reduce((a, v) => a + v, 0);
-  assert.deepEqual(own.findAll((e) => e.className === "ev-caption muted").map((e) => e.textContent), [`${evSum} / 510 EVs`],
-    "its EVs' total under the strip, as in singles");
+  const ivSum = Object.values(mon.ivs).reduce((a, v) => a + v, 0);
+  assert.deepEqual(own.findAll((e) => e.className === "ev-caption muted").map((e) => e.textContent), [`${ivSum} / 186 IVs`, `${evSum} / 510 EVs`, "Damage taken"],
+    "three small tables under the stages");
   const ownFoot = own.children.at(-1);
   assert.equal(ownFoot.className, "bt-yield", "your own: the footer with the ability");
   assert.deepEqual(ownFoot.children.map((c) => c.className), ["bt-ability"], "its name only");
@@ -762,8 +763,8 @@ test("Battle screen tile (doubles): its back = the moves behind the stage chart;
   assert.ok(trs[0].textContent.includes("TACKLE"));
   assert.deepEqual(trs[1].children.map((c) => c.textContent), ["Cat", "Pow", "Acc", "PP"]);
   assert.deepEqual(trs[2].children.map((c) => c.textContent), ["Atk", "35", "95", "35/35"]);
-  const arrow = tile.children.at(-1);
-  assert.equal(arrow.className, "flip-btn", "a child of the tile (its corner)");
+  const arrow = tile.children.at(-1).children[1];
+  assert.equal(arrow.className, "flip-btn", "in the middle of the footer, as in singles");
   arrow.listeners.click[0]();
   tile.listeners.click[0]({ target: { closest: (sel) => (sel === ".flip-btn" ? arrow : null) } });
   assert.deepEqual([flips, opened], [1, 0]);
@@ -806,4 +807,34 @@ test("the damage taken as a small table: weaknesses worst first, resistances wit
   const e = damageStrip({ types: [2, 3] }, cat, t);
   const rows = e.findAll((x) => x.className === "mu-types").map((r) => r.children.map((c) => c.textContent));
   assert.deepEqual(rows, [["FIR×4", "GRO"], ["GHO×0", "NOR×¼", "WAT"]]);
+});
+
+test("doubles tile: a tap on the small table shows the next one, without opening the card; a trainer's has one only", () => {
+  const mon = snap.party[0], stages = { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 };
+  const field = { side: "player", position: 0, slot: 1, hp: mon.hp, stats: mon.stats, stages, status: null };
+  const tile = (ctx, open) => battleTile(mon, { snap, t, battle: field, icons: () => null, ...ctx }, open);
+  const stripOf = (x) => x.findAll((e) => (e.className ?? "").startsWith("tstrip"))[0];
+  const seen = [];
+  const own = stripOf(tile({ own: true, strip: { show: "ev", onNext: (k) => seen.push(k) } }));
+  assert.equal(own.attrs["data-show"], "ev", "the Settings' choice first");
+  let stopped = 0;
+  for (let i = 0; i < 3; i++) own.listeners.click[0]({ stopPropagation: () => stopped++ });
+  assert.deepEqual([seen, stopped], [["dmg", "iv", "ev"], 3]);
+  const wild = stripOf(tile({ own: false, strip: { show: "ev", onNext() {} } }));
+  assert.deepEqual(wild.children.map((e) => e.attrs["data-k"]), ["iv", "dmg"]);
+  assert.equal(wild.attrs["data-show"], "iv", "a table it doesn't have: its first");
+  const theirs = stripOf(tile({ own: false, trainer: true }));
+  assert.deepEqual([theirs.className, theirs.children.map((e) => e.attrs["data-k"])], ["tstrip", ["dmg"]]);
+});
+
+test("doubles tile: an ally's item in the EXP bar's place; the item's line kept free when only the other one has it", () => {
+  const stages = { atk: 0, def: 0, spe: 0, spa: 0, spd: 0, acc: 0, eva: 0 };
+  const tile = (heldItemId, ctx) => { const mon = { ...snap.party[0], heldItemId };
+    return battleTile(mon, { snap, t, battle: { hp: mon.hp, stats: mon.stats, stages, status: null }, icons: () => null, onFlip() {}, ...ctx }); };
+  const has = (x, cls) => x.findAll((e) => (e.className ?? "").split(" ").includes(cls)).length;
+  const ally = { own: false, ally: true, trainer: true };
+  assert.deepEqual(["exp-item", "no-exp", "held-item", "no-item"].map((c) => has(tile(13, ally), c)), [1, 0, 1, 0]);
+  assert.deepEqual(["exp-item", "no-exp", "held-item", "no-item"].map((c) => has(tile(0, ally), c)), [0, 1, 0, 0], "no item: the bar's room alone");
+  assert.deepEqual(["exp-item", "no-exp", "held-item", "no-item"].map((c) => has(tile(13, { ...ally, itemRoom: true }), c)), [0, 1, 1, 0], "yours has the line too: side by side");
+  assert.deepEqual(["held-item", "no-item"].map((c) => has(tile(0, { own: true, itemRoom: true }), c)), [1, 1]);
 });

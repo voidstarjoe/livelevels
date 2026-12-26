@@ -3,7 +3,7 @@
 // lists, see main.js) and the detail of the Pokemon picked in it. The detail shows every
 // chart at once (no taps to cycle), sized to the room; picking VS shows the field: one pane
 // per Pokemon on the field with what changes turn by turn. Its CSS is desk.css.
-import { el, monIcon, hpBlock, expBlock, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow, stageChart, evStrip, ivStrip, damageStrip } from "./view.js";
+import { el, monIcon, hpBlock, expBlock, expPlace, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow, stageChart, evStrip, ivStrip, damageStrip } from "./view.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, slowedByParalysis,
   hpBar, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress, HP_BAR_PIXELS } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
@@ -308,7 +308,8 @@ function whoBlock(mon, ctx) {
         !ctx.own && !ctx.ally && sp ? el("span", { class: "ev-y" }, " \u00a0", el("span", { class: "muted" }, t("battle.yield")), " ", evYieldText(sp.evYield, t)) : null)),
     el("div", { class: "bars2" },
       hp && !mon.isEgg && !ctx.box ? hpBlock(hp, ctx.barKey) : null,
-      ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t, ctx.barKey ?? null, mon.level) : null,
+      ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t, ctx.barKey ?? null, mon.level)
+        : ctx.pane && ctx.ally ? expPlace() : null, // (beside yours: the same room, so everything under them lines up)
       mon.isEgg && !mon.waiting ? hatchBlock(mon, snap, t) : null),
     ctx.daycare && !mon.isEgg ? el("div", { class: "dcline" },
       el("span", {}, el("span", { class: "muted" }, t("daycare.steps")), " ", ctx.daycare.steps.toLocaleString("en-US")),
@@ -500,7 +501,7 @@ function fieldView(env) {
   const { snap, t } = env, rules = snap.game?.rules, dbl = !!snap.battle.double;
   wrapEl().className = "dwrap field" + (dbl ? " dbl" : "");
   const pane = (m, a) => {
-    const own = a.side === "player", ctx = deskCtx(env, m, a.side);
+    const own = a.side === "player", ctx = { ...deskCtx(env, m, a.side), pane: true };
     const sp = snap.catalog.species[String(m.speciesId)];
     const known = !own && !ctx.trainer && !!m.ivs;
     const result = known ? analyze(m, snap.catalog, rules) : null;

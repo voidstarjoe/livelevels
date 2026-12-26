@@ -95,7 +95,7 @@
       if (q.has("dcopen")) setTimeout(() => document.querySelectorAll("#daycare .box-row")[Number(q.get("dcopen")) || 0]?.click(), 700);
       // drawer: opens the first party bar on screen (drawer=<n>: the n-th, e.g. on the Battle screen 0 = the opponent's, 1 = yours)
       if (q.has("drawer")) setTimeout(() => [...document.querySelectorAll(".drawer-tab")].filter((b) => b.offsetParent)[Number(q.get("drawer")) || 0]?.click(), 500);
-      if (q.has("right")) document.documentElement.classList.add("drawer-right");
+      if (q.has("right")) { const s = document.getElementById("drawer-side"); s.value = "right"; s.dispatchEvent(new Event("change")); }
       // evs: the first IV radar on screen swapped for the EV histogram (a tap)
       if (q.has("evs")) setTimeout(() => [...document.querySelectorAll(".radar-wrap.swap")].find((w) => w.offsetParent)?.click(), Number(q.get("evs")) || 700);
       // bscroll=<half>:<n> (Battle screen): that half's track (0 = the opponent's, 1 = yours) moved to its n-th card

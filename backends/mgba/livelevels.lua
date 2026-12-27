@@ -180,9 +180,9 @@ end)
 ------------------------------------------------------------------------
 -- Start
 ------------------------------------------------------------------------
-local serverMsg
+local loadedMsg, hint -- hint: what to do when the port is taken
 if config.server == false then
-  serverMsg = "GUI server disabled in livelevels-config.lua"
+  loadedMsg = " loaded. GUI server disabled in livelevels-config.lua."
 else
   local ok, err = server.start(port, {
     lan = lan,
@@ -209,11 +209,12 @@ else
     end,
   })
   if ok then
-    serverMsg = lan and ("GUI server on port " .. port .. ", open to the local network")
-      or ("GUI server on http://127.0.0.1:" .. port)
+    loadedMsg = " loaded. Ready for the app on port " .. port .. (lan and "." or " (this computer only).")
+  elseif tostring(err):find("in use", 1, true) then -- (mGBA's "address in use")
+    loadedMsg = " loaded, but the app can't connect: port " .. port .. " is already in use."
+    hint = "if the livelevels app is open, choose mGBA in Settings > Backend and press Apply, then load this script again."
   else
-    serverMsg = "GUI server NOT started on port " .. port .. ": " .. tostring(err)
-    warn(serverMsg)
+    warn(VERSION .. " loaded, but the app can't connect: " .. tostring(err) .. " (port " .. port .. ").")
   end
 end
 
@@ -234,7 +235,8 @@ _G.pair = function() -- a global: the console sees globals (the module `pair` is
     or "this device's address was not found: look it up and enter it on the phone, port " .. port)
 end
 
-log(VERSION .. " loaded. " .. serverMsg .. ".")
+if loadedMsg then log(VERSION .. loadedMsg) end
+if hint then warn(hint) end
 if server.running() then
   log(lan and "To connect a phone, type pair()" or "To connect a phone, set lan = true in livelevels-config.lua")
 end

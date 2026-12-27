@@ -40,7 +40,7 @@ sense) and will need their own analysis in the app.
 4. The scripting window says the script is loaded and, a moment later, which game it detected:
 
    ```
-   18:42:07 livelevels: 0.1.0 loaded. GUI server on port 8642, open to the local network.
+   18:42:07 livelevels: 0.3.0 loaded. Ready for the app on port 8642.
    18:42:07 livelevels: game detected: Pokemon Emerald (AGB-BPEE, profile emerald)
    ```
 
@@ -90,6 +90,11 @@ The app can't reach the script:
 2. **`lan` is not `false`** in `livelevels-config.lua` (if you have one).
 3. **The firewall lets the port through.** On Windows, allow mGBA on private networks when
    asked. On Linux with a firewall (e.g. ufw), allow TCP port 8642 from your network.
+
+The scripting window says **"port 8642 is already in use"**: usually the livelevels app is open
+with another backend chosen. In its *Settings → Connection* choose *mGBA*, press *Apply*, then load
+the script again. Otherwise a second mGBA or another program has the port: close it, or change
+`port` in [the settings](#settings).
 
 The scripting window says **"no matching profile"**: the game is not one of the
 [supported games](#supported-games).

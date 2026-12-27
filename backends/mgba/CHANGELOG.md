@@ -6,7 +6,9 @@ its text goes into the GitHub release, with the app versions it works with.
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+- When the port is already in use the scripting window says what to do, once: usually, choose mGBA
+  as the backend in the app's Settings. The other startup messages are plainer too.
 
 ## 0.3.0 (2026-12-18)
 

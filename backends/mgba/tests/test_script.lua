@@ -77,7 +77,7 @@ for _, f in ipairs({ "livelevels-live.json", "livelevels-catalog.json", "livelev
 ------------------------------------------------------------------------
 local n = select("#", dofile("livelevels.lua"))
 assert(n == 0, "livelevels.lua must not return values when run in mGBA, got " .. n)
-assert(said("loaded. GUI server on port 8642, open to the local network"), "startup message (lan on by default)")
+assert(said(" loaded. Ready for the app on port 8642."), "startup message (lan on by default)")
 assert(said("game detected: Pokemon FRLG+ (AGB-BPRE, profile frlgplus)"), "detection message")
 assert(count("frame") == 1 and count("start") == 1, "callbacks registered")
 fire("frame", 60)
@@ -206,6 +206,33 @@ removed = 0
 dofile("livelevels.lua")
 assert(removed == 2 and count("frame") == 1 and count("start") == 1, "reload removes the old callbacks")
 print("OK: reload replaces the previous instance")
+
+------------------------------------------------------------------------
+-- the port: taken (what to do), another error (why), this computer only
+------------------------------------------------------------------------
+do
+  local bind = socket.bind
+  local function loadWith(err)
+    messages = {}
+    socket.bind = err and function() return nil, err end or bind
+    dofile("livelevels.lua")
+    local about = 0
+    for _, m in ipairs(messages) do if m:find("the app can't connect", 1, true) then about = about + 1 end end
+    return about
+  end
+  assert(loadWith("address in use") == 1, "the port taken: said once")
+  assert(said("loaded, but the app can't connect: port 8642 is already in use."), "the port taken")
+  assert(said("choose mGBA in Settings > Backend and press Apply, then load this script again."), "what to do")
+  assert(loadWith("not permitted") == 1 and said("loaded, but the app can't connect: not permitted (port 8642)."), "another error")
+  assert(not said("Settings > Backend"), "no advice for another error")
+  LIVELEVELS_CONFIG = LIVELEVELS_LOG_DIR .. "/livelevels-config-test.lua"
+  local f = assert(io.open(LIVELEVELS_CONFIG, "w")); f:write("return { lan = false }"); f:close()
+  assert(loadWith() == 0 and said("loaded. Ready for the app on port 8642 (this computer only)."), "lan = false")
+  os.remove(LIVELEVELS_CONFIG)
+  LIVELEVELS_CONFIG = false
+  loadWith()
+  print("OK: startup messages (port taken, another error, this computer only)")
+end
 
 ------------------------------------------------------------------------
 -- unsupported game: one warning, no error

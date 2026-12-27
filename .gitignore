@@ -33,6 +33,8 @@ dist/
 # GUI (Neutralino): dependencies, downloaded binaries/client library, local data
 gui/node_modules/
 gui/bin/
+gui/livelevels-retroarch
+gui/livelevels-retroarch.exe
 gui/dist/
 gui/resources/js/neutralino.js
 gui/resources/js/neutralino.d.ts

@@ -25,6 +25,7 @@ type Source interface {
 
 type Server struct {
 	Source   Source
+	Pair     func() []byte               // the phone pairing page (HTML)
 	OnEvents func(open int, joined bool) // an app connected or left
 
 	mu      sync.Mutex
@@ -141,6 +142,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /icon/{name}", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, s.Source.Icon(r.PathValue("name")), missing())
 	})
+	if s.Pair != nil {
+		mux.HandleFunc("GET /pair", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Write(s.Pair())
+		})
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Access-Control-Allow-Origin", "*")

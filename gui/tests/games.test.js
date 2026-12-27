@@ -11,7 +11,7 @@ const IDS = ["dlist", "ddetail", "dwrap", "rail", "rail-menu", "conn", "info", "
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "screen-daycare", "page-dots", "daycare", "daycare-empty", "games", "games-btn", "view-title",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
-  "connect", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
+  "connect", "connect-first", "guide", "backend", "backend-row", "backend-help", "pair-row", "pair-open", "pair-panel", "pair-frame", "pair-error", "pair-close", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
   "host", "keep-awake", "base-stats", "category", "category-row", "category-gen", "battle-chart", "wild-chart", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
 for (const name of ["box", "main", "settings"]) {
@@ -87,6 +87,24 @@ test("startup: no live game, several kept → after the wait, the Games page (mo
   assert.deepEqual(player.children.map((c) => [c.className, c.textContent]), [["ot-f", "MISTY"], ["muted", "  ID 00007"]]);
   assert.equal(rows()[1].findAll((e) => e.className === "ot-m")[0]?.textContent, "ASH");
   assert.ok(!kv.has("last"), "the key from before games is dropped");
+});
+
+test("the Games page left without choosing: what the backend says, or the steps; never an empty page", async () => {
+  const go = (name) => dom.nav.children.find((b) => b.dataset.screen === name).listeners.click[0]();
+  const says = (status) => source.handlers.snapshot({ data: JSON.stringify({ ...rawSnap, status, game: {}, save: null, party: [], battle: null, boxes: null }) });
+  source.onopen();
+  says({ state: "no-game", message: null, reason: "no-emulator" }); // (while on the Games page)
+  await settle();
+  go("main");
+  assert.equal(dom.guide.hidden, false);
+  assert.ok(text(dom.guide).includes("Open RetroArch"));
+  dom["games-btn"].listeners.click[0]();
+  assert.equal(dom.guide.hidden, true);
+  says({ state: "no-game", message: null });
+  go("box");
+  assert.equal(dom.status.hidden, false);
+  assert.equal(text(dom["status-title"]), "No game running");
+  dom["games-btn"].listeners.click[0]();
 });
 
 test("a row views that game offline, on Party", async () => {

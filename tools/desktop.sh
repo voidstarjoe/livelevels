@@ -3,6 +3,7 @@
 #   livelevels-<version>-linux-x64.AppImage (+ .zsync, for the tools that update AppImages)
 #   livelevels-<version>-linux-x64.tar.gz    livelevels (gui/packaging/launcher.sh) + app/
 #   livelevels-<version>-windows-x64.zip     livelevels.exe + resources.neu
+# The RetroArch backend (backends/retroarch, Go) goes beside the app's executable in each of them.
 # Needs `mise run gui-setup` done once; the first run downloads appimagetool (pinned below).
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -36,8 +37,22 @@ cp gui/bin/neutralino-linux_x64 gui/bin/neutralino-win_x64.exe "$WORK/gui/bin/"
 ln -s "$ROOT/gui/node_modules" "$WORK/gui/node_modules"
 neu_build() { (cd "$WORK/gui" && node_modules/.bin/neu build --clean "$@" > "$WORK/neu.log" 2>&1) || { cat "$WORK/neu.log"; exit 1; }; }
 
+# the RetroArch backend, with the app's version: <GOOS> <output> [linker flags]
+backend() {
+  (cd backends/retroarch && CGO_ENABLED=0 GOOS=$1 GOARCH=amd64 \
+    go build -trimpath -ldflags "-s -w -X main.Version=$APP $3" -o "$2" .)
+}
+
 # what goes beside the app in every package
+{
+  echo "livelevels-retroarch contains the following software."
+  printf '\n\n%s\n\n' "== go-qrcode (https://github.com/skip2/go-qrcode)"
+  cat "$(cd backends/retroarch && go list -m -f '{{.Dir}}' github.com/skip2/go-qrcode)/LICENSE"
+  printf '\n\n%s\n\n' "== Go, its runtime and standard library (https://go.dev)"
+  cat "$(go env GOROOT)/LICENSE"
+} > "$WORK/LICENSE-retroarch-backend.txt"
 docs() {
+  cp "$WORK/LICENSE-retroarch-backend.txt" "$1/"
   cp LICENSE "$1/"
   cp gui/packaging/LICENSE-Neutralinojs.txt "$1/"
 }
@@ -48,6 +63,7 @@ neu_build
 mkdir -p "$WORK/win/$TOP"
 cp "$WORK/gui/dist/livelevels/livelevels-win_x64.exe" "$WORK/win/$TOP/livelevels.exe"
 cp "$WORK/gui/dist/livelevels/resources.neu" "$WORK/win/$TOP/"
+backend windows "$WORK/win/$TOP/livelevels-retroarch.exe" -H=windowsgui # (no console window)
 docs "$WORK/win/$TOP"
 WIN="$DIST/livelevels-$APP-windows-x64.zip"
 rm -f "$WIN"
@@ -58,9 +74,11 @@ rm -f "$WIN"
 # them; the executable's name, `livelevels`, is the one the entry must have)
 neu_build --embed-resources
 BIN="$WORK/gui/dist/livelevels/livelevels-linux_x64"
+backend linux "$WORK/livelevels-retroarch"
 linux_app() { # <folder> <the launcher's name>
   mkdir -p "$1/app"
   install -m 755 "$BIN" "$1/app/livelevels"
+  install -m 755 "$WORK/livelevels-retroarch" "$1/app/livelevels-retroarch"
   install -m 644 gui/packaging/register.sh "$1/app/register.sh"
   install -m 644 gui/resources/icon.png "$1/app/icon.png"
   install -m 755 gui/packaging/launcher.sh "$1/$2"

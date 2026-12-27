@@ -8,6 +8,13 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 ## Unreleased
 
 ### New
+- Desktop: **RetroArch without setup steps**: the app starts and closes the RetroArch backend by itself.
+  Settings, *Backend*: RetroArch, mGBA (the script, as before) or another one. If you already
+  changed the app's settings it stays on mGBA; otherwise, to use mGBA, choose it there.
+- Desktop: while nothing is connected, the steps to follow for the chosen backend.
+- Desktop: *Settings → Pair* shows the QR code that connects a phone, also with the mGBA script.
+- The app says when RetroArch isn't connected, and why a game can't be read.
+- Desktop: Settings says when another backend than the chosen one is using the port.
 - Works with **Pokémon White** (US), through the new RetroArch backend: physical or special
   decided by each move, hidden abilities, forms with their name, icon and stats, females that
   look different, and in the Details the day a Pokémon was met.
@@ -25,6 +32,7 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   goes through each one's team on its own side.
 
 ### Changed
+- Settings: *Apply* can be pressed only when something in *Connection* changed.
 - Phone, double battles: the arrow that turns a card is at the middle of its bottom, as in single
   battles.
 - Desktop: an empty PC says so at the middle of the page in narrower windows too.
@@ -51,8 +59,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - Desktop: the sections one under the other (narrower windows) are all equally tall.
 - On a computer (desktop app or browser, any window size) Settings no longer offers the lighter
   animations: they are for slower phones.
-- Settings: the connection's state after *Status:*, e.g. *Not connected* or *Using* the
-  backend's name and version.
+- Settings: the connection's state after *Status:*, e.g. *Not connected* or, on a computer,
+  *Connected to* the emulator.
 - Phone: the analysis writes → instead of ->, as on the desktop.
 
 ### Fixed

@@ -23,6 +23,8 @@
     "app.exit",
     "storage.*",
     "os.open",
+    "os.spawnProcess",
+    "os.updateSpawnedProcess",
     "debug.log"
   ],
   "modes": {

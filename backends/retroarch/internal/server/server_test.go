@@ -33,7 +33,7 @@ func (f *fake) Icon(name string) []byte {
 
 func TestEndpoints(t *testing.T) {
 	src := &fake{}
-	s := &Server{Source: src}
+	s := &Server{Source: src, Pair: func() []byte { return []byte("<html>") }}
 	ts := httptest.NewServer(s.Handler())
 	defer ts.Close()
 	check := func(path string, status int, body string) {
@@ -54,6 +54,7 @@ func TestEndpoints(t *testing.T) {
 	for _, p := range []string{"/snapshot", "/catalog", "/box/0", "/icon/1"} {
 		check(p, 503, "")
 	}
+	check("/pair", 200, "<html>") // needs no game
 	src.on = true
 	s.Publish([]byte(`{"seq":1}`), 1)
 	check("/snapshot", 200, `{"seq":1}`)

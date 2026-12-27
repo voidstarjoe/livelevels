@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"livelevels/retroarch/internal/contract"
 	"livelevels/retroarch/internal/nds"
 	"livelevels/retroarch/internal/retroarch"
 	"livelevels/retroarch/internal/server"
@@ -133,8 +134,15 @@ func TestStates(t *testing.T) {
 	f.status.Store("GET_STATUS CONTENTLESS")
 	_, ts := start(t, f, "/nowhere.nds")
 	waitFor(t, ts, "no game", func(m map[string]any) bool { return stateOf(m) == "no-game" })
+	reason := func(m map[string]any) any { return m["status"].(map[string]any)["reason"] }
+	waitFor(t, ts, "RetroArch open without a game", func(m map[string]any) bool { return reason(m) == nil })
+	message := func(m map[string]any) string { s, _ := m["status"].(map[string]any)["message"].(string); return s }
+	f.status.Store("GET_STATUS PLAYING nds,White,crc32=1") // (no memory yet: refused)
+	waitFor(t, ts, "a core that hides the memory", func(m map[string]any) bool {
+		return stateOf(m) == "unsupported" && strings.Contains(message(m), "melonDS DS")
+	})
 	f.status.Store("GET_STATUS PLAYING game_boy_advance,Emerald,crc32=1f1c08fb")
-	waitFor(t, ts, "a game of another system", func(m map[string]any) bool { return stateOf(m) == "unsupported" })
+	waitFor(t, ts, "a game of another system", func(m map[string]any) bool { return stateOf(m) == "unsupported" && message(m) == "Emerald" })
 	ram := make([]byte, 4<<20)
 	copy(ram[0x3FFE0C:], "ADAE")
 	f.ram.Store(ram)
@@ -153,7 +161,7 @@ func TestStates(t *testing.T) {
 		t.Error("catalog without a ROM: ", status)
 	}
 	f.mute.Store(true)
-	waitFor(t, ts, "silence", func(m map[string]any) bool { return stateOf(m) == "no-game" })
+	waitFor(t, ts, "silence", func(m map[string]any) bool { return stateOf(m) == "no-game" && reason(m) == contract.NoEmulator })
 	if f.bad.Load() != 0 {
 		t.Error("commands other than reading were sent")
 	}

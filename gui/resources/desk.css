@@ -42,12 +42,12 @@ html.desk main { grid-area: main; min-width: 0; min-height: 0; padding: 0; gap: 
 html.desk main > * { grid-row: 1; min-height: 0; }
 html.desk #dlist:not([hidden]) { display: flex; grid-column: 1; }
 html.desk #ddetail:not([hidden]) { display: block; grid-column: 2; }
-html.desk main > :is(#status, #loading, #connect, #nodata, #screen-games, #screen-settings) { grid-column: 1 / -1; }
+html.desk main > :is(#status, #loading, #connect, #guide, #nodata, #screen-games, #screen-settings) { grid-column: 1 / -1; }
 /* the PC's and the Day Care's lists (their screens) as the list column */
 html.desk :is(#screen-box, #screen-daycare):not([hidden]) { grid-column: 1; width: 27rem; display: flex; flex-direction: column; gap: 0.5rem;
   padding: 0.6rem 0.5rem 0; background: var(--panel2); border-right: 1px solid var(--border); overflow: hidden; touch-action: auto; }
 /* (a message in their place, e.g. no host connected: hidden, as every screen in styles.css) */
-html.desk main:has(> :is(#connect, #nodata, #status):not([hidden])) > :is(#screen-box, #screen-daycare) { display: none; }
+html.desk main:has(> :is(#connect, #guide, #nodata, #status):not([hidden])) > :is(#screen-box, #screen-daycare) { display: none; }
 html.desk #box, html.desk #daycare { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 0.6rem; }
 html.desk #daycare { display: grid; align-content: start; gap: 1rem; }
 html.desk :is(#screen-box, #screen-daycare).bare { grid-column: 1 / -1; width: auto; background: none; border: 0; }
@@ -75,7 +75,7 @@ html.desk #screen-settings section { background: none; border: 0; border-radius:
 html.desk #screen-settings h2 { padding-bottom: 0.45rem; margin-bottom: 0.3rem; border-bottom: 1px solid var(--border); font-size: 0.75rem;
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 400; }
 html.desk #screen-settings .set-group > label:not(.check) > span:first-child, html.desk #screen-settings form > label > span:first-child,
-html.desk #screen-settings .addr-row > label, html.desk #screen-settings label.check > span { color: var(--muted); }
+html.desk #screen-settings .addr-row > :is(label, span), html.desk #screen-settings label.check > span { color: var(--muted); }
 html.desk #screen-settings label:has(#drawer-side) { display: none; } /* (the phone's drawer) */
 html.desk .games { max-width: 52rem; }
 /* the detail's own resets (the app's global form and table styles) */

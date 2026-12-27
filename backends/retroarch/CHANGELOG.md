@@ -1,8 +1,8 @@
 # livelevels RetroArch backend: release notes
 
-What changed in each release of the RetroArch backend. The notes for the next release collect
-under "Unreleased"; at release time that heading becomes the version and its text goes into the
-GitHub release, with the app versions it works with.
+What changed in the RetroArch backend, which is released inside the desktop app with its version.
+The notes for the next release collect under "Unreleased"; at release time that heading becomes
+the app's version and its text goes into the app's GitHub release.
 
 ## Unreleased
 
@@ -15,4 +15,7 @@ First version, for **Pokémon White** (US) on the melonDS DS core (1.4.0 or late
 - The mark on the icon of a Pokémon that holds an item.
 - Names, moves, abilities, icons and the rest read from your own ROM file, found by itself
   through RetroArch's history.
-- One program for each system, nothing else to install. It only reads the game.
+- QR codes to connect a phone (*Settings → Pair* in the app).
+- Says when RetroArch doesn't answer, and why a game can't be read (e.g. a core that hides its
+  memory).
+- Comes with the desktop app, which starts and closes it: nothing else to install. It only reads the game.

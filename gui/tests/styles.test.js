@@ -36,5 +36,5 @@ test("the card's back (a scroll box): a sideways swipe on it still moves the car
 
 test("desktop: the PC and the Day Care are hidden behind a message (no host connected, no game...), their column's style doesn't bring them back", () => {
   const desk = readFileSync(new URL("../resources/desk.css", import.meta.url), "utf8");
-  assert.match(desk, /html\.desk main:has\(> :is\(#connect, #nodata, #status\):not\(\[hidden\]\)\) > :is\(#screen-box, #screen-daycare\) \{ display: none; \}/);
+  assert.match(desk, /html\.desk main:has\(> :is\(#connect, #guide, #nodata, #status\):not\(\[hidden\]\)\) > :is\(#screen-box, #screen-daycare\) \{ display: none; \}/);
 });

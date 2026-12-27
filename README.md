@@ -31,6 +31,7 @@ same app.
 
 | Backend | Games |
 |---|---|
+| [RetroArch](docs/backends/retroarch/README.md), started by the desktop app | Pokémon White (USA, Europe) |
 | [mGBA](docs/backends/mgba/README.md) 0.10.5 | Pokémon Emerald (USA, Europe), Pokémon FRLG+ ([exact ROMs](docs/backends/mgba/README.md)) |
 
 The app runs on Android 8.0 or newer, Linux, Windows (not tested), or in a browser (from the
@@ -39,7 +40,7 @@ source).
 ## Get started
 
 1. [Install the app](docs/app/README.md#install).
-2. Set up a backend: [mGBA](docs/backends/mgba/README.md).
+2. Set up a backend: [RetroArch](docs/backends/retroarch/README.md) or [mGBA](docs/backends/mgba/README.md).
 3. [Connect](docs/app/README.md#connect) the two (a QR code does it).
 
 ## Documentation
@@ -52,6 +53,7 @@ Using it:
 
 Backends:
 
+- [RetroArch](docs/backends/retroarch/README.md), with its supported games
 - [mGBA](docs/backends/mgba/README.md), with its supported games
 
 Development:
@@ -83,7 +85,8 @@ of the License, or (at your option) any later version. See [`LICENSE`](LICENSE).
 All versions of this project, including the commits made before the license file was
 added, are licensed under the same terms.
 
-Bundled third-party files keep their own licenses: the DejaVu fonts
-(`gui/resources/fonts/LICENSE-DejaVu.txt`), the QR code encoder
-(`backends/mgba/livelevels/vendor/`, BSD-3-Clause) and the QR code reader
+Third-party code keeps its own licenses: the DejaVu fonts
+(`gui/resources/fonts/LICENSE-DejaVu.txt`), the QR code encoders (mGBA backend:
+`backends/mgba/livelevels/vendor/`, BSD-3-Clause; RetroArch backend:
+[go-qrcode](https://github.com/skip2/go-qrcode), MIT) and the QR code reader
 (`gui/resources/js/vendor/`, Apache-2.0).

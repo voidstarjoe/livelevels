@@ -1,6 +1,8 @@
 // Preview: a fake backend (contract v2) for screenshots, from the dumped files.
 // Query: nobattle, trainer, down (backend unreachable), slowbox (the PC never
 // arrives), screen=<nav name>, openrow=<n> (open a Box row), filter (sections=<i,j> opens some) / sort (the sheets), search=<text>, drawer (open the party drawer), right (drawer on the right). games (seeds two more kept games, opens the Games page after the index is written; del=<n> then taps a bin). hpdrop (a second snapshot 1.5 s later: less HP, a level up). flip (turns the cards to their back). bopen (opens your Pokemon's card from the Battle screen). analysis (opens the Analysis).
+// noemu: the backend answers, RetroArch doesn't. backend=<retroarch|mgba|other>: the one chosen in
+// Settings. pair (with screen=settings): the pairing panel open.
 // app: as the Android app (a fake Capacitor; with a fresh profile no PC is set,
 // so the "Connect to the PC" panel shows). items, double: see below. hang: the
 // backend never answers nor fails; with press, Connect is pressed after the
@@ -10,12 +12,15 @@
   if (q.has("app")) window.Capacitor = { isNativePlatform: () => true, Plugins: {} };
   // host=<address>: the app's PC already set (with down: unreachable)
   if (q.has("host")) localStorage.setItem("livelevels.settings", JSON.stringify({ host: q.get("host") }));
+  if (q.has("backend")) localStorage.setItem("livelevels.settings", JSON.stringify({ backend: q.get("backend") }));
+  if (q.has("pair")) setTimeout(() => document.getElementById("pair-open").click(), 1500);
   const realFetch = window.fetch.bind(window);
   let icons = null;
   const json = (body) => ({ ok: true, status: 200, json: async () => body });
   window.fetch = async (url, o) => {
     const u = String(url);
     if (q.has("down") && u.startsWith("http://")) throw new TypeError("down");
+    if (u.endsWith("/pair")) return { ok: true, status: 200, text: async () => (await realFetch("/pair.html")).text() };
     if (u.endsWith("/catalog")) return realFetch("/catalog.json");
     const bx = u.match(/\/box\/(\d+)$/);
     if (bx) {
@@ -51,6 +56,7 @@
     async go() {
       const snap = await (await realFetch("/snap.json")).json();
       if (q.has("nobattle")) snap.battle = null;
+      if (q.has("noemu")) Object.assign(snap, { status: { state: "no-game", message: null, reason: "no-emulator" }, game: {}, save: null, party: [], battle: null, boxes: null });
       // status=<psn|par|slp|brn|frz>: every party Pokemon (and yours on the field) has it
       if (q.has("status")) for (const m of [...snap.party, ...(snap.battle?.active ?? []).filter((a) => a.side === "player")]) m.status = q.get("status");
       // daycare: the party's first two Pokemon left at the Day Cares (Route 5, Four Island)

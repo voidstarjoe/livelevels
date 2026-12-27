@@ -11,6 +11,7 @@ if [ ! -f "$OUT/data/snap.json" ] || [ "$ROOT/backends/mgba/tests/fixtures/ram.l
   (cd "$ROOT/backends/mgba" && lua "$HERE/dump.lua" tests/fixtures/ram.lua "$OUT/data")
 fi
 rm -rf "$OUT/pv"; cp -r "$ROOT/gui/resources" "$OUT/pv"; cp "$OUT"/data/*.json "$HERE/fake.js" "$OUT/pv/"
+(cd "$ROOT/backends/mgba" && lua -e 'io.write(require("livelevels.pair").page({ port = 8642, lan = true, addresses = { "192.168.1.20", "10.0.0.7" } }))') > "$OUT/pv/pair.html"
 sed -e 's#<script src="/js/neutralino.js"></script>#<script src="/fake.js"></script><img src="/slow?ms='"${5:-2500}"'" alt="" style="position:absolute;width:1px;height:1px">#' \
   "$ROOT/gui/resources/index.html" > "$OUT/pv/index.html"
 python3 "$HERE/srv.py" "$OUT/pv" 8655 & SRV=$!

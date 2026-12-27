@@ -176,7 +176,11 @@ type Game struct {
 type Status struct {
 	State   string  `json:"state"`
 	Message *string `json:"message"`
+	Reason  string  `json:"reason,omitempty"` // NoEmulator, or nothing
 }
+
+// NoEmulator: a "no-game" because the emulator doesn't answer (closed, or not set up).
+const NoEmulator = "no-emulator"
 
 type Save struct {
 	ID           string `json:"id"`

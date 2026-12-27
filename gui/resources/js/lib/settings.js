@@ -4,7 +4,9 @@
 
 const KEY = "settings";
 // drawerSide: the Party screen's drawer (list of icons) on the "left" or "right" edge.
-// host: the PC running the backend (phone app only: elsewhere the page knows it).
+// host: the PC running the backend ("": this computer; the phone app has none until it is told).
+// backend: on a computer, where the data come from: "retroarch" (the app starts its backend by itself,
+// lib/bridge.js), "mgba" or "other" (started by the user).
 // keepAwake: phone app, keep the screen on while connected (in the foreground only).
 // animations: "best" (smooth, heavier) or "normal" (lighter, for slower phones; styles.css)
 // (only on phones: a computer always has "best", main.js onPC).
@@ -14,7 +16,7 @@ const KEY = "settings";
 // (the desktop has no strip with them: 2 and 3 are the same there). wildChart: the same for a wild
 // Pokemon's card there: 0 the IVs, 2 damage taken
 // moveCategory: the moves' Cat column, per generation ({ 5: false }): only what the user chose, see showCategory
-export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left", host: "", keepAwake: true, animations: "best",
+export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left", host: "", backend: "retroarch", keepAwake: true, animations: "best",
   baseStats: false, battleChart: 0, wildChart: 0, moveCategory: {} };
 
 // The moves' category (physical or special): each move's own from Gen 4 on, so shown there; before,
@@ -37,7 +39,9 @@ export async function loadSettings() {
     const raw = hasNeutralino()
       ? await Neutralino.storage.getData(KEY)
       : localStorage.getItem("livelevels." + KEY);
-    return { ...DEFAULTS, ...(raw ? JSON.parse(raw) : {}) };
+    const saved = raw ? JSON.parse(raw) : null;
+    // (settings from before there was a choice: they were for the mGBA script)
+    return { ...DEFAULTS, ...(saved && !saved.backend ? { backend: "mgba" } : {}), ...saved };
   } catch {
     return { ...DEFAULTS }; // no data yet
   }

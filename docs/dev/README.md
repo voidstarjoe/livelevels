@@ -5,7 +5,7 @@
 | Folder | What |
 |---|---|
 | `backends/mgba/` | the mGBA backend: `livelevels.lua` (entry point), `livelevels/` (modules: game detection, one data-only profile per ROM, the Gen 3 decoding, the DTOs, the HTTP/SSE server), `tests/`, `tools/` |
-| `backends/retroarch/` | the RetroArch backend, in Go: `internal/retroarch` (the network commands), `internal/nds` (ROM files), `internal/gen5` (the Pokémon structures, the ROM's tables, the live state), `internal/contract` (the messages), `internal/server` (HTTP/SSE) |
+| `backends/retroarch/` | the RetroArch backend, in Go: `internal/retroarch` (the network commands), `internal/nds` (ROM files), `internal/gen5` (the Pokémon structures, the ROM's tables, the live state), `internal/contract` (the messages), `internal/server` (HTTP/SSE), `internal/pair` (the pairing page) |
 | `gui/` | the app's pages (`resources/`: HTML, CSS, JS modules, i18n), the Neutralinojs desktop shell, `tests/` |
 | `mobile/` | the Android app (Capacitor), wrapping `gui/resources` |
 | `docs/` | the [documentation](../README.md); `docs/dev/` the [contract](#the-contract-v2) between backend and app, with examples |
@@ -23,9 +23,9 @@ Everything goes through [mise](https://mise.jdx.dev/) and the project's `mise.to
 |---|---|
 | `mise run test` | all offline tests: the mGBA backend (Lua) and its script as mGBA loads it, the RetroArch backend (Go), the app (Node) |
 | `mise run fixture` | rebuild the backend's test data from a save and its ROM (`LIVELEVELS_SAV`, `LIVELEVELS_ROM`; kept out of git) |
-| `mise run retroarch` | run the RetroArch backend |
+| `mise run retroarch` | run the RetroArch backend alone (to use the app in a browser) |
 | `mise run gui-web` / `gui-lan` | serve the app to a browser on this computer / on the network |
-| `mise run gui-setup`, `gui` | the desktop shell |
+| `mise run gui-setup`, `gui` | the desktop shell (`gui` builds the RetroArch backend, which it starts) |
 | `mise run app-setup`, `app` | Android SDK, then build the APK and copy it to a phone (adb) |
 | `mise run explain` | the latest snapshot as text, with the app's own logic |
 
@@ -56,6 +56,9 @@ starting with `livelevels app `.
 
 `mise run release` (or `mise run release -- app` / `-- desktop` / `-- mgba`) runs the tests and
 writes the files into `dist/`. It refuses to run with uncommitted changes in the code.
+
+The RetroArch backend is released inside the desktop packages, with the app's version: no tag or
+file of its own (its `CHANGELOG.md` goes into the app's notes).
 
 The desktop packages are made by `tools/desktop.sh` (`-- app` includes them, `-- desktop` makes
 them alone) from Neutralinojs' prebuilt binaries (`mise run gui-setup`); the first run downloads
@@ -183,7 +186,9 @@ itself, so the GUI survives emulator restarts.
 ### Pairing
 
 A phone app finds the backend through a link, shown as a QR code by `GET /pair`
-(mGBA backend: type `pair()` in the scripting console to open it; the RetroArch one has no page yet):
+(mGBA backend: type `pair()` in the scripting console to open it; RetroArch one: its address is
+printed at the start, `-pair` opens it; the two pages look the same, and a test keeps them so;
+the desktop app shows them in a panel, *Settings → Pair*):
 
 ```
 livelevels://connect?host=<IPv4>&port=<port>
@@ -192,7 +197,9 @@ livelevels://connect?host=<IPv4>&port=<port>
 The phone's camera app opens the livelevels app with it (the app registers the `livelevels` scheme),
 and the app's own scanner reads the same text. Unknown query parameters are ignored, so
 more (e.g. a pairing token) can be added later. Example QR:
-[`examples/pair-qr.svg`](examples/pair-qr.svg) (`192.168.1.20`, port 8642).
+[`examples/pair-qr.svg`](examples/pair-qr.svg) (`192.168.1.20`, port 8642), or, with the same
+text drawn by the other backend's encoder,
+[`examples/pair-qr-retroarch.svg`](examples/pair-qr-retroarch.svg).
 
 ### Versioning
 
@@ -223,7 +230,7 @@ more (e.g. a pairing token) can be added later. Example QR:
 | `time` | string | ISO 8601 UTC |
 | `backend` | object | `name`, `version`, `emulator` (free text, for display/debug) |
 | `game` | object | which game and its rules, see below |
-| `status` | object | `state`: `"ok"`, `"no-game"`, `"unsupported"`, `"error"`, `"replay"` (the game is replaying past scenes, e.g. FRLG's recap when a save is loaded: the party and PC in memory are not the real ones, so none is sent); `message`: text or null |
+| `status` | object | `state`: `"ok"`, `"no-game"`, `"unsupported"`, `"error"`, `"replay"` (the game is replaying past scenes, e.g. FRLG's recap when a save is loaded: the party and PC in memory are not the real ones, so none is sent); `message`: text or null (`"unsupported"`: the game's name, or why it can't be read); `reason`: `"no-emulator"` with `"no-game"` when the backend runs but the emulator doesn't answer it, else missing |
 | `party` | Mon[] | the player's party |
 | `opponent` | object | `lastBattle` (bool: data from a finished battle), `party`: Mon[] |
 | `battle` | Battle or null | null when not in battle |

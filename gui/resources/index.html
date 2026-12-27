@@ -59,13 +59,16 @@
     </section>
     <div id="loading" class="loading-area" hidden></div>
 
+    <!-- on a computer, nothing connected: the steps for the backend chosen in Settings (main.js renderGuide) -->
+    <section id="guide" class="connect guide" hidden></section>
+
     <!-- nothing to show, nothing connected (browser, desktop and app alike):
          how to connect, the host's address and port; the QR scanner only in
          the app; after a failed attempt, which address failed -->
     <section id="connect" class="connect" hidden>
       <p class="wordmark big" aria-label="livelevels">l<span class="wm-iv">iv</span>el<span class="wm-ev">ev</span>els</p>
       <p class="hint-title" data-i18n="hint.title">No host connected</p>
-      <p class="muted" data-i18n="connect.first">Connect to a running backend.</p>
+      <p id="connect-first" class="muted" data-i18n="connect.first">Connect to a running backend.</p>
       <div id="connect-fail" class="connect-fail off"><!-- always there (.off = invisible): no jump when it shows -->
         <p id="connect-msg"></p>
       </div>
@@ -163,6 +166,14 @@
         <h2 data-i18n="settings.connection">Connection</h2>
         <p class="info-line"><span data-i18n="info.status">Status:</span> <span id="info"></span></p>
         <form id="settings-form">
+          <!-- on a computer: where the data come from, and what to do for it (main.js) -->
+          <label id="backend-row" hidden><span data-i18n="settings.backend">Backend</span>
+            <select id="backend">
+              <option value="retroarch">RetroArch</option>
+              <option value="mgba">mGBA</option>
+              <option value="other" data-i18n="settings.backendOther">Other</option>
+            </select></label>
+          <p id="backend-help" class="set-help" hidden></p>
           <!-- the PC's address (the backend's machine; outside the app empty = the
                page's own host), the QR icon next to it fills it by scanning (app only) -->
           <div class="addr-row">
@@ -189,6 +200,22 @@
           <p id="settings-error" class="notice" hidden></p>
           <button id="settings-apply" type="submit" data-i18n="settings.apply">Apply</button>
         </form>
+        <!-- on a computer, connected to a backend with a pairing page: that page in a panel -->
+        <div id="pair-row" class="addr-row" hidden>
+          <span data-i18n="settings.pair">Pair</span>
+          <button id="pair-open" type="button" class="icon-btn" data-i18n-label="pair.phone" data-i18n-title="pair.phone" aria-label="Pair a phone">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><!-- QR: three finder squares + a few modules -->
+                  <g fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+                  </g>
+                  <g fill="currentColor">
+                    <rect x="5.5" y="5.5" width="2" height="2"/><rect x="16.5" y="5.5" width="2" height="2"/><rect x="5.5" y="16.5" width="2" height="2"/>
+                    <rect x="13" y="13" width="3" height="3"/><rect x="18" y="13" width="3" height="3"/><rect x="15.5" y="15.5" width="3" height="3"/>
+                    <rect x="13" y="18" width="3" height="3"/><rect x="18" y="18" width="3" height="3"/>
+                  </g>
+                </svg>
+          </button>
+        </div>
       </section>
       <section class="set-group">
         <h2 data-i18n="settings.interface">Interface</h2>
@@ -226,6 +253,17 @@
       </section>
     </div>
   </main>
+
+  <!-- the backend's pairing page (QR codes), over Settings -->
+  <div id="pair-panel" class="pair-panel" hidden>
+    <div class="pair-box" role="dialog" aria-modal="true" data-i18n-label="pair.phone" aria-label="Pair a phone">
+      <iframe id="pair-frame" sandbox="" title="QR"></iframe>
+      <p id="pair-error" class="muted" hidden></p>
+      <button id="pair-close" type="button" class="icon-btn" data-i18n-label="pair.close" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
 
   <!-- a PC Pokemon's card over the Box screen (which stays as it was), in the
        same room as the party's cards (under the top bar and the nav bar): a

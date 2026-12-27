@@ -10,6 +10,7 @@
 
 A backend reads the game you are playing and serves it to the app.
 
+- [RetroArch](backends/retroarch/README.md): supported games, set up, connect, troubleshooting.
 - [mGBA 0.10.5 (script)](backends/mgba/README.md): supported games, install, connect, settings, troubleshooting.
 
 ## Development
@@ -18,4 +19,4 @@ A backend reads the game you are playing and serves it to the app.
 - [The contract](dev/README.md#the-contract-v2) between backends and the app, with [examples](dev/examples/).
 - [Writing a backend](dev/README.md#writing-a-backend).
 - [mGBA backend: developer notes](../backends/mgba/README.md): adding a game, mGBA 0.10.5's quirks.
-- [RetroArch backend: developer notes](../backends/retroarch/README.md) (in development): running it, its limits, tests.
+- [RetroArch backend: developer notes](../backends/retroarch/README.md): running it, its limits, tests.

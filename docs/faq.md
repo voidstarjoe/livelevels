@@ -24,7 +24,7 @@ Then the backend's own checklist: [mGBA](backends/mgba/README.md#troubleshooting
 The phone only needs to reach the host's address and port, so yes, through a **personal
 VPN** such as [Tailscale](https://tailscale.com/) or WireGuard on your home router: phone and
 host then see each other as if they were on the same network, encrypted, without opening
-anything to the internet. The mGBA backend's pairing page shows a QR code for the VPN's
+anything to the internet. The pairing page shows a QR code for the VPN's
 address too.
 
 **Don't** open the port on your router to reach it over the internet:

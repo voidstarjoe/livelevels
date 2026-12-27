@@ -11,6 +11,7 @@ import { isCompatible, battleSummary, fieldOrder, activeOnField, monOf, opponent
 import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon, chartClasses } from "./view.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
+import { createBridge, isLocalHost } from "./lib/bridge.js";
 import { loadSettings, saveSettings, showCategory, inNeutralino, inApp } from "./lib/settings.js";
 import { connect, backendBase } from "./lib/connection.js";
 import { parsePairLink, parseAddress } from "./lib/pairing.js";
@@ -199,6 +200,24 @@ function readAddress(typed, port) {
   if (appMode && !typed) return null;
   return Number.isInteger(port) && port >= 1 && port <= 65535 ? { host: "", port } : null;
 }
+// (on a computer an empty field is "This computer")
+const hostShown = () => (onPC ? settings.host : settings.host || defaultHost());
+// On a computer: the backend chosen in Settings. RetroArch's runs with the app when the host is this one
+const bridge = createBridge();
+const bridgePort = () => (onPC && settings.backend === "retroarch" && isLocalHost(settings.host) ? settings.port : null);
+// whose steps to show while there is nothing to show (null: none, the connect panel or the backend's message)
+const noEmulator = () => connState === "open" && live?.status?.reason === "no-emulator";
+function guideFor() {
+  if (!onPC || !isLocalHost(settings.host)) return null;
+  if (noEmulator()) return "retroarch";
+  return connState !== "open" && settings.backend !== "other" ? settings.backend : null;
+}
+// connected, but another backend than the one chosen holds the port: its name (null: all as chosen)
+const intruder = () => (onPC && connState === "open" && isLocalHost(settings.host) && settings.backend !== "other"
+  && live?.backend && live.backend.name !== `livelevels-${settings.backend}` ? live.backend.emulator ?? live.backend.name ?? "?" : null);
+const backendName = (b) => (b === "mgba" ? "mGBA" : "RetroArch");
+const REPO = "https://github.com/voidstarjoe/livelevels";
+const guideUrl = (b) => `${REPO}/blob/master/docs/${b === "other" ? "app/README.md#connect" : `backends/${b}/README.md`}`;
 const backend = () => backendBase(settings.port, globalThis.location, inNeutralino(), settings.host);
 // caches (lib/data.js): the ROM's catalog, icons and PC boxes are fetched once
 // and kept; the latest snapshot too, shown while the backend is not reachable
@@ -255,14 +274,15 @@ function showConn() {
     return;
   }
   // (connected with the game's data missing is live too: the backend answers)
-  const isLive = connState === "open" && (lastSnap ? offlineAt == null : catalogState === "failed");
+  const isLive = connState === "open" && !noEmulator() && (lastSnap ? offlineAt == null : catalogState === "failed");
   if (!isLive && lastSnap && offlineAt != null) {
     pill.textContent = t("conn.offline");
     pill.className = "pill wait";
     return;
   }
-  pill.textContent = isLive ? t("conn.live") : t("conn." + connState);
-  pill.className = "pill " + (isLive ? "live" : connState === "open" || connState === "connecting" ? "wait" : "bad");
+  const waiting = !lastSnap && connState !== "connecting" && !!guideFor(); // (the steps on the screen: not an error)
+  pill.textContent = isLive ? t("conn.live") : t(waiting ? "conn.open" : "conn." + connState);
+  pill.className = "pill " + (isLive ? "live" : waiting || connState === "open" || connState === "connecting" ? "wait" : "bad");
 }
 
 const navButton = (name) => [...$("nav").children].find((b) => b.dataset?.screen === name);
@@ -302,7 +322,13 @@ function showScreen(name) {
   updateMainButton();
   updateEggDot();
   // a message in place of the screen (nothing to show, an empty party…): it depends on the screen
-  if (i18n && (!lastSnap || !isCompatible(lastSnap) || lastSnap.status?.state !== "ok" || !lastSnap.party?.length)) render();
+  if (i18n && (!lastSnap || !isCompatible(lastSnap) || lastSnap.status?.state !== "ok" || !lastSnap.party?.length)) {
+    if (viewKey || !decided) { render(); return; }
+    // no game viewed (e.g. the Games page left without choosing one): the live one, or what the backend says
+    const key = name === "games" ? null : liveKey();
+    if (key) { viewKey = key; stored = { key, snap: live, savedAt: Date.now() }; }
+    pickView();
+  }
 }
 // An egg waiting at the Day Care that hasn't been looked at yet: a dot on the nav's PC button,
 // until the Day Care page shows (remembered per game: the dot comes back only for a new egg)
@@ -1390,18 +1416,25 @@ function renderPage() {
   // Settings → Connection: the backend answering now
   // (after Connect / Apply: which address failed, like the connect panel; meanwhile Apply spins)
   const failed = connectAsked && (connState === "retrying" || connState === "closed");
-  $("info").textContent = connState === "open" && live?.backend ? t("info.using", { name: live.backend.name ?? "?", version: live.backend.version ?? "" })
+  const other = intruder(), startError = bridgePort() && connState !== "open" ? bridge.error() : null;
+  $("info").textContent = other ? t("info.intruder", { other, chosen: backendName(settings.backend), port: settings.port })
+    : startError ? t("bridge." + startError, { port: settings.port })
+    : noEmulator() ? t("info.noEmulator")
+    : onPC && connState === "open" && live?.backend?.emulator ? t("info.connected", { name: live.backend.emulator })
+    : connState === "open" && live?.backend ? t("info.using", { name: live.backend.name ?? "?", version: live.backend.version ?? "" })
     : failed ? t("connect.failed", { addr: `${settings.host || defaultHost()}:${settings.port}` }) : t("info.none");
   // (a backend of another contract version: said here too, the pill's details can't be hovered on a phone)
   const odd = connState === "open" && live && !isCompatible(live);
   if (odd) $("info").textContent = t(mismatchKey(live));
-  $("info").classList.toggle("fail", (failed && connState !== "open") || !!odd);
+  $("info").classList.toggle("fail", (failed && connState !== "open") || !!odd || !!other || !!startError);
   $("settings-apply").classList.toggle("busy", connectAsked && connState === "connecting");
+  updateApply();
+  $("pair-row").hidden = !(onPC && connState === "open" && pairable);
   renderGames();
   const snap = lastSnap;
   const ids = ["party", "rows", "battle", "box"];
   if (screen === "games") { // a page of its own: no notices, no game data
-    for (const id of ["status", "loading", "connect", "nodata"]) $(id).hidden = true;
+    for (const id of ["status", "loading", "connect", "guide", "nodata"]) $(id).hidden = true;
     $("game").textContent = snap?.game?.name ?? "";
     return;
   }
@@ -1429,17 +1462,20 @@ function renderPage() {
     return;
   }
   $("connect").hidden = true;
+  const guide = noEmulator() && offlineAt == null && isDataScreen(screen) ? guideFor() : null;
+  renderGuide(guide);
   $("nodata").hidden = true;
   $("loading").hidden = true;
   $("game").textContent = snap.game?.name ?? snap.game?.code ?? "";
 
   const st = snap.status?.state;
+  const notice = snap.status?.reason === "no-emulator" ? "no-emulator" : st;
   // the backend answers but has nothing to show: a message in place of Party / Battle / PC
   // (Settings stays as it is); the recap ends by itself: a spinner under it
-  $("status").hidden = st === "ok" || !isDataScreen(screen);
+  $("status").hidden = st === "ok" || !!guide || !isDataScreen(screen);
   if (st !== "ok") {
-    $("status-title").textContent = t(`status.${st}.title`);
-    $("status-text").textContent = t(`status.${st}.text`, { message: snap.status?.message ?? "" });
+    $("status-title").textContent = t(`status.${notice}.title`);
+    $("status-text").textContent = t(`status.${notice}.text`, { message: snap.status?.message ?? "" });
     $("status").querySelector?.(".loading-area")?.remove();
     if (st === "replay") $("status").append(spinner(t("loading")));
     for (const id of ids) $(id).hidden = true;
@@ -1681,7 +1717,9 @@ function renderConnect(loading) {
   const { t } = i18n;
   const idle = !loading && connState !== "open"; // (connected but nothing to show, e.g. no catalog: not this panel)
   // Party / Battle / PC (in place of the PC's list and toolbar); not in Settings (it has the fields)
-  const show = idle && isDataScreen(screen);
+  const guide = idle && isDataScreen(screen) ? guideFor() : null;
+  renderGuide(guide);
+  const show = idle && !guide && isDataScreen(screen);
   $("connect").hidden = !show;
   if (!show) return;
   // which address failed: only after a connection asked for by hand (Connect,
@@ -1690,6 +1728,7 @@ function renderConnect(loading) {
   // (the line is always there, invisible until then: the form doesn't move when it shows)
   $("connect-fail").classList.toggle("off", !failed);
   $("connect-msg").textContent = t("connect.failed", { addr: `${settings.host || defaultHost()}:${settings.port}` });
+  $("connect-first").textContent = t(appMode ? "connect.firstPhone" : "connect.first");
   $("connect-scan").hidden = !appMode || !canScan();
   // a connection asked for by hand in progress: the button shows a spinner (same size) and ignores clicks
   const busy = connectAsked && connState === "connecting";
@@ -1698,14 +1737,77 @@ function renderConnect(loading) {
   else $("connect-go").removeAttribute("aria-label");
 }
 
+// On a computer, in place of Party / Battle / PC: the steps to connect the backend chosen in
+// Settings. Drawn again only when something changed (its spinner keeps turning).
+let guideDrawn = null;
+function renderGuide(which) {
+  const { t } = i18n;
+  $("guide").hidden = !which;
+  if (!which) return;
+  const name = backendName(which);
+  const error = which === "retroarch" && connState !== "open" ? bridge.error() : null;
+  const key = [which, i18n.lang, error, settings.port].join();
+  if (key === guideDrawn) return;
+  guideDrawn = key;
+  const link = (text, href) => externalLink(el("a", { href }, text));
+  const step = (n, ...text) => el("li", { class: text.length ? null : "bare" }, el("b", {}, t(`guide.${which}.${n}`)),
+    text.length ? el("span", {}, ...text) : null);
+  const steps = which === "mgba" ? [
+    step(1, link(t("guide.mgba.1.link"), `${REPO}/releases?q=mGBA+backend&expanded=true`), t("guide.mgba.1.text")),
+    step(2), step(3, t("guide.mgba.3.text"))]
+    : [step(1, t("guide.retroarch.1.text")), step(2, t("guide.retroarch.2.text")),
+      step(3, link(t("guide.retroarch.3.link"), guideUrl("retroarch") + "#supported-games"))];
+  const other = el("a", { href: "#" }, t("guide.other"));
+  other.addEventListener("click", (e) => { e.preventDefault(); showScreen("settings"); render(); $("backend").focus?.(); });
+  $("guide").replaceChildren(
+    el("p", { class: "wordmark big", "aria-label": "livelevels" }, "l", el("span", { class: "wm-iv" }, "iv"), "el", el("span", { class: "wm-ev" }, "ev"), "els"),
+    el("p", { class: "hint-title" }, t("guide.title", { name })),
+    el("ol", { class: "steps" }, ...steps),
+    el("p", { class: "wait-line" + (error ? " fail" : "") }, error ? t("bridge." + error, { port: settings.port }) : t("guide.waiting", { name })),
+    el("p", { class: "guide-links" }, link(t("guide.setup"), guideUrl(which)), other));
+}
+// Settings: Apply can be pressed only when a field of Connection differs from what is in use
+function updateApply() {
+  $("settings-apply").disabled = $("host").value.trim() === hostShown() && Number($("port").value) === settings.port
+    && (!onPC || $("backend").value === settings.backend);
+}
+// Settings: what to do for the backend picked (before Apply too)
+function showBackendHelp() {
+  const b = $("backend").value;
+  $("backend-help").replaceChildren(document.createTextNode(i18n.t("backend." + b) + " "), externalLink(el("a", { href: guideUrl(b) }, i18n.t("guide.setup"))));
+}
+
+// The backend's pairing page, in a panel. Asked on connecting: a backend may not have one.
+let pairable = false;
+const pairPage = async () => {
+  const res = await fetch(`${backend()}/pair`, { signal: AbortSignal.timeout(3000) });
+  return res.ok ? res.text() : null;
+};
+function checkPairable() {
+  pairable = false;
+  if (onPC) pairPage().then((page) => { pairable = !!page; render(); }, () => {});
+}
+async function openPair() {
+  let page = null;
+  try { page = await pairPage(); } catch { /* said in the panel */ }
+  $("pair-frame").hidden = !page;
+  $("pair-error").hidden = !!page;
+  $("pair-error").textContent = i18n.t("pair.failed");
+  // (its scrollbar in the page's colors: with several addresses it scrolls)
+  $("pair-frame").srcdoc = page ? page + "<style>html { background: #16181d; scrollbar-width: thin; scrollbar-color: #2d323c #16181d; }</style>" : "";
+  $("pair-panel").hidden = false;
+  $("pair-close").focus?.();
+}
+const closePair = () => { $("pair-panel").hidden = true; };
+
 // Use this PC from now on (connect panel, Settings, QR code, link).
 async function usePc({ host, port }) {
   connectAsked = true;
   settings = { ...settings, host, port };
   await saveSettings(settings);
-  $("host").value = host || defaultHost();
+  $("host").value = hostShown();
   $("port").value = port;
-  $("connect-host").value = host || defaultHost();
+  $("connect-host").value = hostShown();
   $("connect-port").value = port;
   showScreen("party");
   start();
@@ -1796,7 +1898,7 @@ function pickView() {
     const kept = stored?.key === viewKey ? stored : null;
     raw = kept?.snap ?? null;
     offlineAt = kept?.savedAt ?? null;
-  } else if (decided && screen !== "games") { raw = live; offlineAt = null; }
+  } else if (decided && !liveGone && screen !== "games") { raw = live; offlineAt = null; }
   else { raw = null; offlineAt = null; }
   updateView();
 }
@@ -1860,7 +1962,11 @@ function openConnection() {
   if (appMode && !settings.host) { connState = "closed"; updateKeepAwake(); decideOffline(); render(); return; } // no PC yet
   connection = connect(settings.port, {
     base: backend(),
-    onState: (s) => { if (s === "open") barsQuietNext = true; connState = s; watchLiveLoss(); updateKeepAwake(); render(); },
+    onState: (s) => {
+      if (s === "open") { barsQuietNext = true; checkPairable(); }
+      else if (s !== "connecting" && bridgePort()) bridge.ensure(bridgePort()).then(render); // (whoever answered there left)
+      connState = s; watchLiveLoss(); updateKeepAwake(); render();
+    },
     onSnapshot: (snap) => onSnapshot(snap),
   });
 }
@@ -1875,11 +1981,16 @@ function watchLiveLoss() {
   }
 }
 // (again after Settings → Apply or a new PC: reconnects, the game viewed stays)
+let starts = 0;
 function start() {
   icons.clear();
   live = null;
+  connection?.close();
+  connection = null;
+  connState = "connecting";
   pickView();
-  openConnection();
+  const mine = ++starts;
+  bridge.ensure(bridgePort()).then(() => { if (mine === starts) openConnection(); });
   if (!decided) setTimeout(decideOffline, STARTUP_WAIT_MS);
 }
 
@@ -1899,9 +2010,19 @@ async function main() {
   // phone app only: the PC's address, the QR scanner, keep the screen on
   for (const e of document.querySelectorAll(".app-only")) e.hidden = !appMode;
   $("settings-scan").hidden = !appMode || !canScan(); // (the app's scanner)
-  $("host").value = settings.host || defaultHost(); // (outside the app: the page's own host by default)
+  $("host").value = hostShown(); // (outside the app: the page's own host by default)
+  $("backend-row").hidden = $("backend-help").hidden = !onPC;
+  $("backend").value = settings.backend;
+  $("backend").addEventListener("change", () => { showBackendHelp(); updateApply(); });
+  for (const id of ["host", "port"]) $(id).addEventListener("input", updateApply);
+  const showPlaceholders = () => { if (onPC) $("host").placeholder = $("connect-host").placeholder = i18n.t("settings.hostHere"); };
+  showBackendHelp();
+  showPlaceholders();
+  $("pair-open").addEventListener("click", openPair);
+  $("pair-close").addEventListener("click", closePair);
+  $("pair-panel").addEventListener("click", (e) => { if (e.target === $("pair-panel")) closePair(); }); // the backdrop
   $("keep-awake").checked = settings.keepAwake;
-  $("connect-host").value = settings.host || defaultHost();
+  $("connect-host").value = hostShown();
   $("connect-port").value = settings.port;
   $("connect-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1978,6 +2099,8 @@ async function main() {
     document.documentElement.lang = i18n.lang;
     translatePage(document, i18n.t);
     setupBoxTools();
+    showBackendHelp();
+    showPlaceholders();
     render();
   });
   // Settings → About: links open in the system browser (Neutralino: os.open;
@@ -2028,6 +2151,7 @@ async function main() {
   // the back button: the entry is already gone; the sheet first, then the card
   globalThis.addEventListener?.("popstate", () => { if (!$("sheet").hidden) closeSheet(); else closeBoxCard(); });
   globalThis.addEventListener?.("keydown", (e) => {
+    if (e.key === "Escape" && !$("pair-panel").hidden) { closePair(); return; }
     if (e.key === "Escape" && !$("scanner").hidden) { closeScanner(); return; }
     if (e.key === "Escape" && !$("sheet").hidden) { closeSheet(); return; }
     if (isDesk() && (e.key === "ArrowDown" || e.key === "ArrowUp") && $("sheet").hidden && !e.target?.closest?.("input, select, textarea")) {
@@ -2058,13 +2182,10 @@ async function main() {
       : readAddress($("host").value, port);
     $("settings-error").hidden = !!pc;
     if (!pc) { $("settings-error").textContent = i18n.t("connect.badAddress"); return; }
-    const host = pc.host;
-    $("host").value = host || defaultHost();
-    $("port").value = pc.port;
-    $("connect-host").value = host || defaultHost();
-    $("connect-port").value = pc.port;
     connectAsked = true;
-    settings = { ...settings, host, port: pc.port };
+    settings = { ...settings, host: pc.host, port: pc.port, ...(onPC ? { backend: $("backend").value } : {}) };
+    $("host").value = $("connect-host").value = hostShown();
+    $("port").value = $("connect-port").value = pc.port;
     await saveSettings(settings);
     start();
   });

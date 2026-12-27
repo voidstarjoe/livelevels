@@ -1,15 +1,22 @@
-# RetroArch backend (in development)
+# RetroArch backend: developer notes
 
 Reads a game running in RetroArch through its network commands and serves it to the app
-([the contract](../../docs/dev/README.md)). One program, nothing else to install. It only
-ever sends reading commands.
+([the contract](../../docs/dev/README.md)). One program, nothing else to install; the
+desktop app ships it and starts it (`gui/resources/js/lib/bridge.js`). It only ever sends reading
+commands. For users: [docs/backends/retroarch](../../docs/backends/retroarch/README.md).
 
 Works on **Pokemon White (US)**, code `IRAO`, on the **melonDS DS** core 1.4.0 or later.
 
 ```
 mise run retroarch                  # go run .
-go run . -h                         # -port, -local, -retroarch, -rom
+go run . -h                         # -port, -local, -pair, -retroarch, -rom, -child
 ```
+
+`-child` is for the app: the program stops when its standard input closes, so it never outlives
+the app. Exit code 3: the port is taken.
+
+To connect a phone, open http://127.0.0.1:8642/pair (`-pair` does it at the start): a QR code
+for each network address of this computer. It works without a game too.
 
 RetroArch: Settings > Network > Network Commands on. With VSync on, on some systems (seen
 on KDE, Wayland) RetroArch stops while its window is hidden, and so do the data.

@@ -18,7 +18,7 @@ const IDS = ["dlist", "ddetail", "dwrap", "rail", "rail-menu", "conn", "info", "
   "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "screen-daycare", "page-dots", "daycare", "daycare-empty", "games", "games-btn", "view-title",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
-  "connect", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
+  "connect", "connect-first", "guide", "backend", "backend-row", "backend-help", "pair-row", "pair-open", "pair-panel", "pair-frame", "pair-error", "pair-close", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
   "host", "keep-awake", "base-stats", "category", "category-row", "category-gen", "battle-chart", "wild-chart", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
 // the nav buttons (index.html): one per screen
@@ -89,7 +89,7 @@ test("a snapshot draws the page (after fetching the ROM's catalog once)", async 
   assert.equal(dom.connect.hidden, true, "the connect panel must disappear");
   assert.equal(dom.party.hidden, false);
   assert.ok(dom.party.textContent.includes("PIDGEY") && dom.party.textContent.includes("Verdict"));
-  assert.ok(dom.info.textContent.startsWith("Using "), "backend name/version: in Settings");
+  assert.ok(dom.info.textContent.startsWith("Connected to mGBA, not RetroArch"), "what is connected: in Settings (the example is mGBA's, RetroArch is the default)");
   assert.equal(dom.game.textContent, snap.game.name, "ROM name under the connection chip");
   assert.equal(dom.rows.hidden, true, "no battle in the example");
   assert.equal(dom["screen-party"].className, "screen fill", "out of battle: the card fills the screen");
@@ -699,7 +699,8 @@ test("unsupported game and incompatible contract", async () => {
 });
 
 test("browser / desktop: the PC address shows the page's own host; another one is used, the default goes back to it", async () => {
-  assert.equal(dom.host.value, "127.0.0.1", "the default: this machine");
+  assert.equal(dom.host.value, "", "the default: this computer (the placeholder says it)");
+  assert.equal(dom.host.placeholder, "This computer");
   assert.equal(dom["settings-scan"].hidden, true, "no QR scanner outside the app");
   const apply = async () => { dom["settings-form"].listeners.submit[0]({ preventDefault() {} }); await settle(); };
   dom.host.value = "192.168.1.20";

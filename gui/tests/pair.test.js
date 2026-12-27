@@ -1,6 +1,7 @@
-// The backend's pairing QR (docs/dev/examples/pair-qr.svg, checked equal to the
-// Lua output by backends/mgba/tests/test_backend.lua) decodes, with the
-// scanner library the app uses, to the pairing link.
+// The backends' pairing QR codes (docs/dev/examples/: pair-qr.svg, checked equal to the
+// Lua output by backends/mgba/tests/test_backend.lua, and pair-qr-retroarch.svg, to the Go
+// output by backends/retroarch/internal/pair/pair_test.go) decode, with the scanner library
+// the app uses, to the pairing link.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -29,9 +30,9 @@ function rasterize(svg, scale = 4) {
   return { data, w };
 }
 
-test("the backend's pairing QR decodes to the pairing link", () => {
+for (const file of ["pair-qr.svg", "pair-qr-retroarch.svg"]) test(`${file} decodes to the pairing link`, () => {
   const jsQR = loadJsQR();
-  const svg = readFileSync(new URL("docs/dev/examples/pair-qr.svg", root), "utf8");
+  const svg = readFileSync(new URL(`docs/dev/examples/${file}`, root), "utf8");
   const { data, w } = rasterize(svg);
   const code = jsQR(data, w, w);
   assert.ok(code, "QR found");

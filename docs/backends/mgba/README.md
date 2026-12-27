@@ -51,7 +51,14 @@ cannot load a script by itself at startup: load it each time you open mGBA.
 game loaded, or the game paused, the script can't answer the app (the app shows the last
 data and reconnects when you play again).
 
+## Connect the desktop app
+
+In its *Settings → Connection*, choose *mGBA* as the backend and press *Apply*: otherwise it starts
+the RetroArch one, and the two can't use the same port.
+
 ## Connect a phone
+
+From the desktop app: *Settings → Pair*. Or without it:
 
 1. In mGBA's scripting window, type `pair()` in the field at the bottom and press Enter.
 2. A page opens in your browser with a QR code for each address of this computer. If the

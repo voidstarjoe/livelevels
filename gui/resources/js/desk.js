@@ -111,7 +111,8 @@ function dmgRadar(sp, catalog) {
     });
     // a dot under the pointer: bigger, with its factor beside it, written as in the moves table
     const tipText = s("text", { y: 4.3, "font-size": 12, "font-weight": 700, "text-anchor": "middle" });
-    const tip = s("g", { class: "mu-tip" }, s("rect", { x: -17, y: -10, width: 34, height: 20, rx: 4 }), tipText);
+    const tip = s("g", { class: "mu-tip", transform: `translate(${cx} ${cy})` }, // (hidden inside the drawing: its box is measured)
+      s("rect", { x: -17, y: -10, width: 34, height: 20, rx: 4 }), tipText);
     const dots = f.map((v, k) => {
       if (v === 1) return null;
       const [x, y] = pts[k], a = k * 2 * Math.PI / n, cls = tierClass(DAMAGE_TIERS[v]);
@@ -211,6 +212,7 @@ function drawPanes(animate, only = null) {
     const out = [];
     for (const d of p.querySelectorAll(".draw")) {
       d.replaceChildren();
+      d.style.alignContent = "";
       const r = d.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       const c = charts.get(d);
@@ -229,6 +231,46 @@ function drawPanes(animate, only = null) {
       if (animate) o.svgEl.classList.add("anim");
       o.d.append(el("div", { class: "pcap" }, o.c.cap));
     }
+    const line = p.querySelector(".with-ivs .iv-strip th")?.getBoundingClientRect();
+    const lineY = line?.height ? line.bottom - 0.5 : null; // (a low pane: no table)
+    // narrow pane, the histogram alone: up to the HP bar's top
+    const topY = out.length === 1 && out[0].c.kind === "ev" ? p.querySelector(".bars2 .gbar")?.getBoundingClientRect().top ?? null : null;
+    if (lineY != null || topY != null || out.some((o) => o.d.classList.contains("dmg"))) levelCharts(out, animate, lineY, topY);
+  }
+}
+// single battle: every drawing as tall as the tallest one, on the same foot; yours: the histogram's
+// line continues the one of the IVs' table beside it (lineY)
+const EV_FOOT = 20; // the histogram's line to the foot of the names under it
+function levelCharts(out, animate, lineY = null, topY = null) {
+  const was = out[0].svgEl.getBoundingClientRect();
+  const foot = lineY != null ? lineY + EV_FOOT : was.bottom - 2;
+  // drawn again until the drawing itself (not its margins) is as tall as wanted
+  const fit = (o, tall) => {
+    const W = Math.floor(o.d.clientWidth);
+    let H = tall;
+    for (let i = 0; i < 12; i++) { // (more turns when it is the width that holds a radar)
+      const svgEl = o.c.draw(W, H);
+      o.svgEl.replaceWith(svgEl);
+      o.svgEl = svgEl; o.bb = svgEl.getBBox();
+      const off = tall - o.bb.height;
+      if (Math.abs(off) < 0.5) break;
+      H += off;
+    }
+  };
+  const room = Math.min(...out.map((o) => foot - o.d.getBoundingClientRect().top - 2)); // (nothing cut at the top)
+  let tall = Math.min(room, topY != null ? foot - topY
+    : Math.max(...out.map((o) => o.bb.height)) + foot - (was.bottom - 2)); // (the top stays where it was)
+  for (const o of out) fit(o, tall);
+  // (a radar the width keeps lower: all as tall as it)
+  const low = Math.min(...out.map((o) => o.bb.height));
+  if (low < tall - 1) { tall = low; for (const o of out) fit(o, tall); }
+  for (const o of out) {
+    const h = Math.ceil(o.bb.height) + 4;
+    o.svgEl.setAttribute("viewBox", `${o.bb.x - 2} ${o.bb.y + o.bb.height + 2 - h} ${o.bb.width + 4} ${h}`);
+    o.svgEl.setAttribute("width", o.bb.width + 4); o.svgEl.setAttribute("height", h);
+    if (animate) o.svgEl.classList.add("anim");
+    o.d.style.alignContent = "start";
+    o.svgEl.style.marginTop = `${foot + 2 - h - o.d.getBoundingClientRect().top}px`;
   }
 }
 // in a battle, the list with both sides' teams, VS at its middle: the rows at their usual height if
@@ -297,7 +339,9 @@ function whoBlock(mon, ctx) {
   const names = [name, " ", genderOfMon(mon, sp),
     isShiny(mon.pid, mon.otId) ? el("span", { class: "dshiny", title: "Shiny" }, "★") : null];
   return el("div", { class: "who" },
-    dmonIcon(url, ctx.mark(mon), true, status ? el("span", { class: "icon-status" }, status) : null),
+    dmonIcon(url, ctx.mark(mon), true, [
+      ctx.onField && !ctx.pane ? el("span", { class: "dfield-dot" }) : null, // (as in the list; the VS view: all are)
+      status ? el("span", { class: "icon-status" }, status) : null]),
     el("div", { class: "id" },
       el("div", { class: "nm" }, form ? el("span", { class: "with-form" }, el("span", { class: "sp" }, names), el("span", { class: "form", title: form }, form)) : names,
         !mon.isEgg && mon.nickname && mon.nickname !== name ? el("span", { class: "nick muted" }, mon.nickname) : null),
@@ -459,7 +503,7 @@ function ownDetail(mon, ctx) {
   const parts = analysisParts(mon, result, ctx);
   const growth = growthRow(mon, ctx);
   wrapEl().replaceChildren(
-    el("div", { class: "head" }, whoBlock(mon, ctx), ctx.battle ? stagesBlock(ctx.battle, ctx) : null, result ? verdictBlock(result, ctx) : el("div", { class: "verdict" })),
+    el("div", { class: "head" }, whoBlock(mon, ctx), result ? verdictBlock(result, ctx) : el("div", { class: "verdict" })),
     el("div", { class: "cols" },
       col(t("desk.potential"), mon.ivs ? drawEl("iv", ivRadar(mon.ivs, rules?.ivMax ?? 31, ivGrade(result, mon), false), `${sum(mon.ivs)} / ${6 * (rules?.ivMax ?? 31)} IVs`) : el("div", { class: "draw" }),
         el("dl", { class: "an" }, parts.nature, parts.rest)),
@@ -475,7 +519,7 @@ function trainerDetail(mon, ctx) {
   const { snap, t } = ctx, sp = snap.catalog.species[String(mon.speciesId)];
   setType(mon, snap);
   wrapEl().replaceChildren(
-    el("div", { class: "head two" }, whoBlock(mon, ctx), ctx.battle ? stagesBlock(ctx.battle, ctx) : null),
+    el("div", { class: "head two" }, whoBlock(mon, ctx)),
     el("div", { class: "cols two" },
       col(t("desk.stats"), drawEl("iv", ivUnknown(), t("desk.ivsUnknown")),
         statsTable(mon, ctx), el("dl", { class: "an" }, el("dt", {}, t("an.l.nature")), el("dd", {}, el("b", {}, NATURES[mon.natureId])))),
@@ -532,7 +576,8 @@ function fieldView(env) {
       el("div", { class: "pane-in" },
         who,
         result && !dbl ? verdictBlock(result, ctx, "sverdict") : null, // (wide pane: beside the name, instead of over the charts)
-        stagesBlock(a, ctx, abilityOf(snap.catalog, m)?.id),
+        own && !dbl && m.ivs ? el("div", { class: "stg with-ivs" }, stagesBlock(a, ctx, abilityOf(snap.catalog, m)?.id).firstChild, ivStrip(m, rules ?? {}))
+          : stagesBlock(a, ctx, abilityOf(snap.catalog, m)?.id),
         strip,
         el("div", { class: "pcharts" },
           result && !dbl ? verdictBlock(result, ctx, "pverdict") : null,
@@ -659,7 +704,7 @@ export function deskStep(d) {
 // detail's size redraws its charts (no entrance).
 export function deskSetup({ onPick }) {
   $("dlist").addEventListener("click", (e) => {
-    const b = e.target.closest?.("[data-key]");
+    const b = e.target.closest?.(".drow, .dvs"); // (not [data-key]: the small bars have their own)
     if (b) { state.sel = b.dataset.key; onPick(); }
   });
   $("dwrap").addEventListener("click", (e) => {

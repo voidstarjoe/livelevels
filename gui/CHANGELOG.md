@@ -56,6 +56,12 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - Phone: the red dot of a Pokémon on the field is at its icon's top left, as on the desktop.
 - Desktop: a wild Pokémon's page is laid out as your own ones': Potential, Training (with the
   suggested EVs and its growth) and Battle.
+- Desktop: in a battle the page of a Pokémon on the field has the red dot at its icon, as in the list.
+- Desktop, single battles in wide windows: the charts are all equally tall.
+- Desktop, single battles: your Pokémon's IVs in a small table under its stat stages (where the
+  window is high enough), in line with the EV histogram.
+- Desktop, single battles: the stat stages are as wide as the moves table above them.
+- Desktop: in a battle a Pokémon's page no longer shows the stat stages: they are in the VS view.
 - Desktop: the sections one under the other (narrower windows) are all equally tall.
 - On a computer (desktop app or browser, any window size) Settings no longer offers the lighter
   animations: they are for slower phones.

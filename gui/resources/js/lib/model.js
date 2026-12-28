@@ -50,13 +50,16 @@ export function battleSummary(snap) {
 }
 
 // The ability a Pokemon has: the backend tells it (abilityId, Gen 5), or its species lists two
-// IDs and abilitySlot picks one, falling back to the first when the second is empty. { id, name, description } or null.
+// IDs and abilitySlot picks one, falling back to the first when the second is empty. { id, name, description, hidden } or null. hidden: the species'
+// Hidden Ability (Gen 5: abilitySlot 2), which it has in place of a normal one.
 export function abilityOf(catalog, mon) {
   const ids = catalog.species?.[String(mon.speciesId)]?.abilities ?? [0, 0];
   const id = mon.abilityId ? mon.abilityId : mon.abilitySlot === 1 && ids[1] !== 0 ? ids[1] : ids[0];
   const a = catalog.abilities?.[String(id)];
-  return a ? { id, ...a } : null;
+  return a ? { id, ...a, hidden: mon.abilitySlot === 2 } : null;
 }
+// Does the game have Hidden Abilities? (its species list a third one)
+export const hasHiddenAbilities = (catalog) => Object.values(catalog?.species ?? {}).some((s) => s.abilities?.[2]);
 
 // Everyone on the field: an ally's Pokemon too, with a side of their own ("ally": their slot is
 // in the ally's party).

@@ -7,7 +7,7 @@
 // starting while you are on Party opens Battle; a battle ending while you are
 // on Battle goes back to Party. Anywhere else the screen stays.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
-import { isCompatible, battleSummary, fieldOrder, activeOnField, monOf, opponentNames, opponentTeams, trainerName, speciesName, iconName, CONTRACT_VERSION } from "./lib/model.js";
+import { isCompatible, battleSummary, fieldOrder, activeOnField, monOf, opponentNames, opponentTeams, trainerName, speciesName, iconName, hasHiddenAbilities, CONTRACT_VERSION } from "./lib/model.js";
 import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon, chartClasses } from "./view.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
@@ -819,7 +819,7 @@ const daycareView = { list: [], key: null };
 // whose rows the card overlay shows: the PC's or the Day Care's
 let cardKind = "box";
 const cardList = () => (cardKind === "daycare" ? daycareView.list : boxView.list);
-const boxView = { filters: { text: "", types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [], holds: false },
+const boxView = { filters: { text: "", types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [], holds: false, hidden: false },
   sort: "position", reverse: false,
   list: [], index: -1, snap: null, key: null };
 let iconLoads = 0; // bumps when an icon arrives: the rows show icons too
@@ -916,7 +916,8 @@ function renderActiveFilters() {
     ...STAT_KEYS.filter((k) => f.stats[k] > 0).map((k) => chip(`${STAT_LABELS[k]} ≥ ${f.stats[k]}`, () => { delete f.stats[k]; })),
     ...f.hpTypes.map((id) => chip(["HP ", typeBadge(types[id])], () => { f.hpTypes = f.hpTypes.filter((x) => x !== id); })),
     ...f.boxes.map((i) => chip(`${t("box.colBox")} ${i + 1}`, () => { f.boxes = f.boxes.filter((x) => x !== i); })),
-    ...(f.holds ? [chip(t("box.holds"), () => { f.holds = false; })] : [])];
+    ...(f.holds ? [chip(t("box.holds"), () => { f.holds = false; })] : []),
+    ...(f.hidden ? [chip(t("box.hidden"), () => { f.hidden = false; })] : [])];
   $("box-active").replaceChildren(...chips);
   $("box-active-line").hidden = !chips.length;
   $("box-filter-count").hidden = !chips.length;
@@ -1088,12 +1089,14 @@ function renderFilterSheet() {
       el("span", {}, el("strong", {}, String(i + 1)), renamed(i) ? ` ${cached[i].name}` : ""),
       () => { f.boxes = toggleIn(f.boxes, i); change(); })));
 
-  // Items: one switch, "Holds an item"
-  const holds = el("input", { type: "checkbox", class: "toggle", role: "switch" });
-  holds.checked = f.holds;
-  holds.addEventListener("change", () => { f.holds = holds.checked; change(); });
-  sheetUpdaters.push(() => { holds.checked = f.holds; });
-  const items = el("label", { class: "switch-row" }, el("span", {}, t("box.holds")), holds);
+  // Items, Ability: one switch each ("Holds an item", "Hidden Ability")
+  const switchRow = (key) => {
+    const s = el("input", { type: "checkbox", class: "toggle", role: "switch" });
+    s.checked = f[key];
+    s.addEventListener("change", () => { f[key] = s.checked; change(); });
+    sheetUpdaters.push(() => { s.checked = f[key]; });
+    return el("label", { class: "switch-row" }, el("span", {}, t(`box.${key}`)), s);
+  };
 
   const body = $("sheet-body"), top = body.scrollTop;
   body.replaceChildren(
@@ -1103,7 +1106,8 @@ function renderFilterSheet() {
     sheetSection("stat", "box.sectionStat", () => STAT_KEYS.filter((k) => minOf(k) > 0).length,
       el("div", { class: "sec-stack" }, statKeys, sliderRow)),
     sheetSection("hp", "box.sectionHp", () => f.hpTypes.length, el("div", { class: "type-grid" }, hp)),
-    sheetSection("items", "box.sectionItems", () => (f.holds ? 1 : 0), items),
+    sheetSection("items", "box.sectionItems", () => (f.holds ? 1 : 0), switchRow("holds")),
+    ...(f.hidden || hasHiddenAbilities(snap?.catalog) ? [sheetSection("ability", "box.sectionAbility", () => (f.hidden ? 1 : 0), switchRow("hidden"))] : []),
     sheetSection("box", "box.sectionBox", () => f.boxes.length, boxes));
   body.scrollTop = top;
 }
@@ -1112,7 +1116,7 @@ function openFilterSheet() {
   openSheet();
 }
 function clearFilters() {
-  Object.assign(boxView.filters, { types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [], holds: false });
+  Object.assign(boxView.filters, { types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [], holds: false, hidden: false });
   refreshBox();
 }
 

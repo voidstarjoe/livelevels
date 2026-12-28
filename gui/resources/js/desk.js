@@ -3,7 +3,7 @@
 // lists, see main.js) and the detail of the Pokemon picked in it. The detail shows every
 // chart at once (no taps to cycle), sized to the room; picking VS shows the field: one pane
 // per Pokemon on the field with what changes turn by turn. Its CSS is desk.css.
-import { el, monIcon, hpBlock, expBlock, expPlace, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow, stageChart, evStrip, ivStrip, damageStrip } from "./view.js";
+import { el, monIcon, hpBlock, expBlock, expPlace, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow, stageChart, evStrip, ivStrip, damageStrip, hiddenTag } from "./view.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, slowedByParalysis,
   hpBar, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress, HP_BAR_PIXELS } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
@@ -475,7 +475,7 @@ const verdictBlock = (result, ctx, cls = "verdict") => {
 };
 const ability = (mon, ctx, full = true) => {
   const a = abilityOf(ctx.snap.catalog, mon);
-  return a ? [el("dt", {}, ctx.t("fact.ability")), el("dd", {}, el("b", {}, a.name), full ? [" ", el("span", { class: "muted" }, a.description)] : null)] : null;
+  return a ? [el("dt", {}, ctx.t("fact.ability")), el("dd", {}, el("b", {}, a.name), hiddenTag(a, ctx.t), full ? [" ", el("span", { class: "muted" }, a.description)] : null)] : null;
 };
 const col = (title, chart, ...body) => el("div", { class: "col" }, el("h2", {}, title), chart, el("div", { class: "col-body" }, body));
 // the Details line: OT, Met, Ball, Game, Friendship (yours)
@@ -619,7 +619,7 @@ function fieldView(env) {
           cyc),
         el("div", { class: "pmoves" }, movesTable(m, ctx, dbl, 4)),
         el("div", { class: "pfoot" },
-          (() => { const ab = abilityOf(snap.catalog, m); return el("div", {}, el("span", { class: "fl" }, t("fact.ability")), el("b", {}, ab?.name ?? "")); })(),
+          (() => { const ab = abilityOf(snap.catalog, m); return el("div", {}, el("span", { class: "fl" }, t("fact.ability")), el("b", {}, ab?.name ?? "", hiddenTag(ab, t))); })(),
           own || ctx.ally || !sp ? null : el("div", { class: "r" }, el("span", { class: "fl" }, t("battle.yield")), el("b", {}, evYieldText(sp.evYield, t))))));
     return p;
   };

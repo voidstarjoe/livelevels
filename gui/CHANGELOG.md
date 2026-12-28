@@ -18,8 +18,10 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - **Pokémon FRLG+ and Pokémon Emerald in RetroArch** (mGBA core), without loading a script; the mGBA
   script still works.
 - Works with **Pokémon White** (US), through the new RetroArch backend: physical or special
-  decided by each move, hidden abilities, forms with their name, icon and stats, females that
+  decided by each move, forms with their name, icon and stats, females that
   look different, and in the Details the day a Pokémon was met.
+- **Hidden Abilities** are marked *Hidden*, which the game itself doesn't say: in every card, and in battle
+  for a wild Pokémon too. The PC has a filter for them (games from Gen 5 on).
 - Settings, *Show attack category*: physical or special in every table of moves. On from Gen 4
   (each move has its own), off in Gen 3 (the type says it); your choice is kept per generation.
 - Double battles against wild Pokémon (White's dark grass): each one's overall grade at its top

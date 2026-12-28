@@ -53,6 +53,9 @@ test("filters: species text, types (OR: either slot), minimum grade; AND between
   const withItem = list.map((e) => (e.name === "SQUIRTLE" ? { ...e, mon: { ...e.mon, heldItemId: 13 } } : e));
   assert.deepEqual(names(filterEntries(withItem, { holds: true })), ["SQUIRTLE"], "holds an item");
   assert.equal(filterEntries(withItem, { holds: false }).length, 4, "switch off: no filter");
+  const withHidden = list.map((e) => (e.name === "PIDGEY" ? { ...e, mon: { ...e.mon, abilitySlot: 2 } } : e));
+  assert.deepEqual(names(filterEntries(withHidden, { hidden: true })), ["PIDGEY"], "with its Hidden Ability");
+  assert.equal(filterEntries(withHidden, { hidden: false }).length, 4);
 });
 
 test("sorting: PC order, best grade, IV total, Pokedex, level; ties keep the PC order", () => {

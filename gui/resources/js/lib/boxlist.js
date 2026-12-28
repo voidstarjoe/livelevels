@@ -44,7 +44,8 @@ export function boxEntries(boxes, snap) {
 // values: tiers } (any of them), natures: fits (any of them), stats: minimum
 // IV per stat key (0 or missing = no filter on that stat; all the others must
 // hold), hpTypes: Hidden Power type IDs
-// (any), boxes: box indexes (any), holds: only Pokemon holding an item }. Between different filters: all must
+// (any), boxes: box indexes (any), holds: only Pokemon holding an item,
+// hidden: only those with their Hidden Ability }. Between different filters: all must
 // match. Eggs match like any Pokemon (their IVs, nature and species are known).
 export const NATURE_FITS = ["ideal", "good", "neutral", "poor", "harmful"];
 // Hidden Power can be any type but Normal (0) and ??? (9)
@@ -59,7 +60,7 @@ export function gradeMatches(grade, filter) {
   return filter.op === "lte" ? g <= v : g >= v;
 }
 export function filterEntries(entries, { text = "", types = [], grade = null, natures = [], stats = {},
-  hpTypes = [], boxes = [], holds = false } = {}) {
+  hpTypes = [], boxes = [], holds = false, hidden = false } = {}) {
   const q = text.trim().toLowerCase();
   const mins = Object.entries(stats).filter(([, min]) => min > 0);
   return entries.filter((e) => (!q || e.name.toLowerCase().includes(q))
@@ -69,7 +70,8 @@ export function filterEntries(entries, { text = "", types = [], grade = null, na
     && (!mins.length || (!!e.mon.ivs && mins.every(([k, min]) => e.mon.ivs[k] >= min)))
     && (!hpTypes.length || hpTypes.includes(e.hpType))
     && (!boxes.length || boxes.includes(e.box))
-    && (!holds || e.mon.heldItemId > 0));
+    && (!holds || e.mon.heldItemId > 0)
+    && (!hidden || e.mon.abilitySlot === 2));
 }
 export { STAT_KEYS };
 

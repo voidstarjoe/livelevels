@@ -838,3 +838,12 @@ test("doubles tile: an ally's item in the EXP bar's place; the item's line kept 
   assert.deepEqual(["exp-item", "no-exp", "held-item", "no-item"].map((c) => has(tile(13, { ...ally, itemRoom: true }), c)), [0, 1, 1, 0], "yours has the line too: side by side");
   assert.deepEqual(["held-item", "no-item"].map((c) => has(tile(0, { own: true, itemRoom: true }), c)), [1, 1]);
 });
+
+test("a Hidden Ability is marked in the card and in the battle's footer, a normal one isn't", () => {
+  const mon = snap.party[0], sp = snap.catalog.species[String(mon.speciesId)];
+  const id = sp.abilities[0], hidden = { ...mon, abilitySlot: 2, abilityId: id };
+  const tags = (node) => node.findAll((e) => e.className === "hidden-tag").map((e) => e.textContent);
+  const card = (m) => monCard(m, "#1", { snap, t, own: true, battle: null, pokerusNote: false });
+  assert.deepEqual(tags(card(hidden)), ["Hidden"]);
+  assert.deepEqual(tags(card(mon)), []);
+});

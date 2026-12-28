@@ -122,6 +122,8 @@ test("games where each move has its own category (Gen 4+), and abilities told by
   const catalog = { species: { 1: { abilities: [5, 6, 7] } }, abilities: { 5: { name: "A" }, 6: { name: "B" }, 7: { name: "C" } } };
   assert.equal(abilityOf(catalog, { speciesId: 1, abilitySlot: 2, abilityId: 7 }).name, "C");
   assert.equal(abilityOf(catalog, { speciesId: 1, abilitySlot: 1 }).name, "B");
+  assert.equal(abilityOf(catalog, { speciesId: 1, abilitySlot: 2, abilityId: 7 }).hidden, true, "slot 2: the Hidden Ability");
+  assert.equal(abilityOf(catalog, { speciesId: 1, abilitySlot: 1 }).hidden, false);
 });
 
 test("forms: the name shown and the icon", async () => {

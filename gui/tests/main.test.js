@@ -323,7 +323,7 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   holds.listeners.change[0]();
   assert.equal(rowsNow(), 1);
   secs()[6].children[0].listeners.click[0]();
-  assert.equal(content(6).children.length, 14, "the 14 boxes");
+  assert.equal(content(6).children.length, 14, "the 14 boxes"); // (Gen 3: no Hidden Ability section before it)
   assert.equal(content(6).children[0].textContent, "1", "default names (BOX 1…) are left out");
   assert.equal(content(6).className, "box-grid numbers");
   content(6).children[1].listeners.click[0]();

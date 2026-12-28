@@ -780,6 +780,11 @@ dl.facts, .analysis dl { display: grid; grid-template-columns: max-content 1fr; 
 dl dt { color: var(--muted); }
 dl dd { margin: 0; min-width: 0; }
 .analysis { margin-top: 0.6rem; }
+/* beside a Hidden Ability's name (or its label), in the color of what is ideal */
+.hidden-tag { display: inline-block; padding: 0 0.35em; border: 1px solid; border-radius: 0.6em; color: hsl(280 80% 72%);
+  font-size: 0.75rem; line-height: 1.3; font-weight: 600; white-space: nowrap; vertical-align: 0.08em; }
+.bt-label .hidden-tag { font-size: 0.9em; line-height: 1.15; vertical-align: 0; }
+
 /* collapsible: the header is the toggle; the body animates its height
    (grid rows 0fr -> 1fr) */
 .an-header {

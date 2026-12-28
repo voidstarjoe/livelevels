@@ -499,7 +499,7 @@ function waitingCard(mon, label, ctx) {
   const details = originList(mon, ctx);
   details.append(
     el("dt", {}, t("origin.hatch")), el("dd", {}, t("hatch.about", { steps: hatchProgress(mon, snap).steps.toLocaleString("en-US") })),
-    ...(ability ? [el("dt", {}, t("fact.ability")), el("dd", {}, el("strong", {}, ability.name), ` — ${ability.description}`)] : []));
+    ...(ability ? [el("dt", {}, t("fact.ability")), el("dd", {}, el("strong", {}, ability.name), hiddenTag(ability, t), ` — ${ability.description}`)] : []));
   const firstType = sp ? snap.catalog.types[sp.types[0]] : null;
   return el("article", { class: "card waiting-egg" + (firstType ? ` type-${typeSlug(firstType)}` : ""), "aria-label": label },
     cardHeader(mon, ctx),
@@ -590,7 +590,7 @@ export function monCard(mon, label, ctx) {
   const ability = abilityOf(catalog, mon);
   const facts = el("dl", { class: "facts" },
     hp ? [el("dt", {}, t("fact.hiddenPower")), el("dd", {}, `${catalog.types[hp.typeId] ?? "#" + hp.typeId} ${hp.power}`)] : null,
-    ability ? [el("dt", {}, t("fact.ability")), el("dd", {}, el("strong", {}, ability.name), ` — ${ability.description}`)] : null,
+    ability ? [el("dt", {}, t("fact.ability")), el("dd", {}, el("strong", {}, ability.name), hiddenTag(ability, t), ` — ${ability.description}`)] : null,
     !ctx.own && !ctx.ally && sp ? [el("dt", {}, t("fact.yield")), el("dd", {}, evYieldText(sp.evYield, t),
       ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted" }, ` (${t("fact.yieldPokerus")})`) : null)] : null);
 
@@ -784,6 +784,9 @@ export function battleTile(mon, ctx, onOpen) {
   return b;
 }
 
+// "Hidden" beside a Hidden Ability: the game doesn't say it
+export const hiddenTag = (ability, t) => (ability?.hidden ? [" ", el("span", { class: "hidden-tag" }, t("ability.hidden"))] : null);
+
 // The footer of a Battle screen card or tile: the ability on the left, the
 // opponent's EV yield on the right, each with a small label above its value
 function tileFooter(mon, sp, ctx, flipBtn = null) {
@@ -794,7 +797,7 @@ function tileFooter(mon, sp, ctx, flipBtn = null) {
     ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted", title: t("fact.yieldPokerus") }, " (×2)") : null]) : null;
   if (!ability && !yieldEl && !flipBtn) return null;
   return el("div", { class: "bt-yield" },
-    ability ? block("bt-ability", t("fact.ability"), el("strong", {}, ability.name)) : el("span"), flipBtn,
+    ability ? block("bt-ability", [t("fact.ability"), hiddenTag(ability, t)], el("strong", {}, ability.name)) : el("span"), flipBtn,
     yieldEl ?? (flipBtn ? el("span") : null));
 }
 

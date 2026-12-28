@@ -27,7 +27,7 @@ local logs = require("livelevels.logs")
 local net = require("livelevels.net")
 local pair = require("livelevels.pair")
 
-local VERSION = "0.3.0"
+local VERSION = "0.3.1"
 local DEFAULT_PORT = 8642
 local REFRESH_FRAMES = 30 -- ~0.5 s at 60 fps
 

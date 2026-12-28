@@ -5,7 +5,7 @@ next release collect under "Unreleased"; at release time that heading becomes th
 its text goes into the GitHub release. Backends have their own notes (e.g.
 `backends/mgba/CHANGELOG.md`).
 
-## Unreleased
+## 0.4.0 (2026-12-28)
 
 **RetroArch, with no script to load**: open livelevels on your computer, open your game in
 RetroArch, play. Pokémon FRLG+, Emerald and, new, **Pokémon White**.

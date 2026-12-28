@@ -4,7 +4,9 @@ What changed in each release of the mGBA backend (`livelevels-mgba-<version>.zip
 the next release collect under "Unreleased"; at release time that heading becomes the version and
 its text goes into the GitHub release, with the app versions it works with.
 
-## Unreleased
+## 0.3.1 (2026-12-28)
+
+Works with app 0.1.0 and later (contract v2).
 
 ### Changed
 - When the port is already in use the scripting window says what to do, once: usually, choose mGBA

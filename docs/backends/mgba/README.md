@@ -43,7 +43,7 @@ sense) and will need their own analysis in the app.
 4. The scripting window says the script is loaded and, a moment later, which game it detected:
 
    ```
-   18:42:07 livelevels: 0.3.0 loaded. Ready for the app on port 8642.
+   18:42:07 livelevels: 0.3.1 loaded. Ready for the app on port 8642.
    18:42:07 livelevels: game detected: Pokemon Emerald (AGB-BPEE, profile emerald)
    ```
 

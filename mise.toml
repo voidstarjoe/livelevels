@@ -29,7 +29,7 @@ dir = "backends/mgba"
 run = 'python3 -I tools/sav2ram.py "$LIVELEVELS_SAV" tests/fixtures/ram.lua "$LIVELEVELS_ROM"'
 
 [tasks.test]
-description = "All offline tests: mGBA backend (Lua) + script in mGBA mode, GUI (incl. the frozen analysis reference), RetroArch backend (Go; more of them with LIVELEVELS_NDS and LIVELEVELS_RAM, see its rom_test.go)"
+description = "All offline tests: mGBA backend (Lua) + script in mGBA mode, GUI (incl. the frozen analysis reference), RetroArch backend (Go; more of them with the user's own ROMs, see its README)"
 run = [
   "cd backends/mgba && lua tests/test_backend.lua tests/fixtures/ram.lua",
   "cd backends/mgba && lua tests/test_script.lua tests/fixtures/ram.lua",
@@ -37,6 +37,11 @@ run = [
   "cd gui && node --test",
   "cd backends/retroarch && go vet ./... && go test ./...",
 ]
+
+[tasks.profiles]
+description = "Copy the Gen 3 profiles (backends/mgba/livelevels/profiles) into the RetroArch backend; run it after changing one"
+dir = "backends/mgba"
+run = "lua tools/profiles.lua > ../retroarch/internal/gen3/profiles.json"
 
 [tasks.retroarch]
 description = "Run the RetroArch backend (options after --, e.g. -- -port 8643)"

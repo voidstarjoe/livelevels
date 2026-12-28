@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"livelevels/retroarch/internal/contract"
+	"livelevels/retroarch/internal/gen3"
 	"livelevels/retroarch/internal/gen5"
 	"livelevels/retroarch/internal/nds"
 	"livelevels/retroarch/internal/pair"
@@ -30,7 +31,6 @@ const (
 	battleEvery = 50 * time.Millisecond
 	idleEvery   = 250 * time.Millisecond
 	statusEvery = 2 * time.Second // is it still the same game?
-	boxesAtOnce = 2
 )
 
 // the exit code when the port is taken: the app tells it from any other failure
@@ -39,38 +39,48 @@ const exitPortBusy = 3
 // without replies for this long the game is gone (shorter in the tests)
 var silence = 5 * time.Second
 
+// game is an engine (gen3, gen5) following the running game.
+type game interface {
+	Info() contract.Game
+	Catalog() []byte // JSON
+	Icon(name string) *contract.Icon
+	Box(n int) []byte // JSON
+	// Refresh reads the game (its PC too, when asked). It returns the state to publish and, when
+	// that is "ok", the live data.
+	Refresh(mem retroarch.Memory, boxes bool) (state, message string, live *contract.Live, err error)
+}
+
 // state is shared between the reading loop (the only writer) and the server.
 type state struct {
 	mu   sync.Mutex
-	data *gen5.Data
-	live *gen5.Live
+	game game
 }
 
 func (s *state) Catalog() []byte {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.data == nil {
+	if s.game == nil {
 		return nil
 	}
-	return s.data.Catalog
+	return s.game.Catalog()
 }
 
 func (s *state) Box(n int) []byte {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.live == nil {
+	if s.game == nil {
 		return nil
 	}
-	return s.live.Box(n)
+	return s.game.Box(n)
 }
 
 func (s *state) Icon(name string) []byte {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.data == nil {
+	if s.game == nil {
 		return nil
 	}
-	icon := s.data.Icon(name)
+	icon := s.game.Icon(name)
 	if icon == nil {
 		return nil
 	}
@@ -88,7 +98,7 @@ type app struct {
 	seq      int
 	last     string // the last snapshot, without seq and time
 	lastNote string
-	loaded   retroarch.Status // the content st.data belongs to
+	loaded   retroarch.Status // the content st.game belongs to
 	problem  string           // why that content can't be used
 	code     string
 }
@@ -112,12 +122,7 @@ func (a *app) publish(status, message string, live *contract.Live) {
 		snap.Status.Message = &message
 	}
 	if live != nil {
-		clock := "clock"
-		p := a.st.live.P
-		snap.Game = contract.Game{Code: p.Code, RomID: a.st.data.RomID, Profile: p.ID, Family: p.Family, Name: p.Name,
-			Generation: 5, Language: "en", Settings: &contract.Settings{},
-			Rules: &contract.Rules{IVMax: 31, EVCapStat: 255, EVCapTotal: 510, MaxLevel: 100, PhysicalSpecial: "by-move",
-				NatureBoost: [2]int{110, 90}, HatchAbilities: true, HatchLevel: 1, TimeEvolutions: &clock}}
+		snap.Game = a.st.game.Info()
 	}
 	key, err := json.Marshal(snap)
 	if err != nil {
@@ -136,7 +141,7 @@ func (a *app) publish(status, message string, live *contract.Live) {
 
 func (a *app) drop() {
 	a.st.mu.Lock()
-	a.st.data, a.st.live = nil, nil
+	a.st.game = nil
 	a.st.mu.Unlock()
 	a.loaded, a.problem, a.code = retroarch.Status{}, "", ""
 }
@@ -166,13 +171,57 @@ func (a *app) identify() (state, message string, err error) {
 		return "", "", nil
 	}
 	a.drop()
-	b, err := a.ra.Read(retroarch.Range{Addr: gen5.HeaderCode, Len: 4})
-	if st.System != "nds" && (err == nil || errors.Is(err, retroarch.ErrRefused)) {
-		a.note("%s: not a supported game", st.Name)
+	switch st.System {
+	case "game_boy_advance":
+		return a.openGBA(st)
+	case "nds":
+		return a.openDS(st)
+	}
+	a.note("%s: not a supported game", st.Name)
+	return "unsupported", st.Name, nil
+}
+
+// use starts following a game.
+func (a *app) use(g game, st retroarch.Status, from string) {
+	a.st.mu.Lock()
+	a.st.game = g
+	a.st.mu.Unlock()
+	i := g.Info()
+	a.code, a.loaded = i.Code, st
+	a.note("game detected: %s (%s), data read from %s", i.Name, i.Code, from)
+}
+
+// openGBA: the core gives the ROM too, no file is needed.
+func (a *app) openGBA(st retroarch.Status) (state, message string, err error) {
+	p, code, err := gen3.Detect(a.ra)
+	if errors.Is(err, retroarch.ErrRefused) {
+		if _, err := a.ra.Read(retroarch.Range{Addr: 0x134, Len: 1}); err == nil { // (a Game Boy game: its header)
+			a.note("%s: not a supported game", st.Name)
+			return "unsupported", st.Name, nil
+		}
+		a.note("%s: %s", st.Name, wrongGBACore)
+		return "unsupported", wrongGBACore, nil
+	} else if err != nil {
+		return "", "", err
+	}
+	if p == nil {
+		a.code = code
+		a.note("%s (%s): not a supported game", st.Name, code)
 		return "unsupported", st.Name, nil
-	} else if errors.Is(err, retroarch.ErrRefused) {
-		a.note("%s: %s", st.Name, wrongCore)
-		return "unsupported", wrongCore, nil
+	}
+	rom, err := gen3.ReadROM(a.ra, p, st.CRC32)
+	if err != nil {
+		return "", "", err
+	}
+	a.use(gen3.NewLive(rom), st, "the running game")
+	return "", "", nil
+}
+
+func (a *app) openDS(st retroarch.Status) (state, message string, err error) {
+	b, err := a.ra.Read(retroarch.Range{Addr: gen5.HeaderCode, Len: 4})
+	if errors.Is(err, retroarch.ErrRefused) {
+		a.note("%s: %s", st.Name, wrongDSCore)
+		return "unsupported", wrongDSCore, nil
 	} else if err != nil {
 		return "", "", err
 	}
@@ -200,14 +249,14 @@ func (a *app) identify() (state, message string, err error) {
 		a.note("%s", a.problem)
 		return "error", a.problem, nil
 	}
-	a.st.mu.Lock()
-	a.st.data, a.st.live = data, gen5.NewLive(p, data)
-	a.st.mu.Unlock()
-	a.note("game detected: %s (%s), data read from %s", p.Name, p.Code, path)
+	a.use(gen5.NewLive(p, data), st, path)
 	return "", "", nil
 }
 
-const wrongCore = "This core doesn't let livelevels read the game. For Nintendo DS games, use the melonDS DS core, 1.4.0 or later."
+const (
+	wrongDSCore  = "This core doesn't let livelevels read the game. For Nintendo DS games, use the melonDS DS core, 1.4.0 or later."
+	wrongGBACore = "This core doesn't let livelevels read the game. For Game Boy Advance games, use the mGBA core."
+)
 
 func printable(b []byte) string {
 	for _, c := range b {
@@ -224,7 +273,7 @@ func (a *app) run(ctx context.Context) {
 	for ctx.Err() == nil {
 		start, wait, state, message := time.Now(), idleEvery, "", ""
 		var err error
-		if a.st.live == nil || start.Sub(checked) > statusEvery {
+		if a.st.game == nil || start.Sub(checked) > statusEvery {
 			state, message, err = a.identify()
 			checked = start
 		}
@@ -235,18 +284,16 @@ func (a *app) run(ctx context.Context) {
 			wait = time.Second
 		default:
 			var live *contract.Live
-			a.st.mu.Lock() // (the server reads the boxes)
-			if start.Sub(boxed) > idleEvery {
-				_, err = a.st.live.UpdateBoxes(a.ra, boxesAtOnce)
+			boxes := start.Sub(boxed) > idleEvery
+			if boxes {
 				boxed = start
 			}
-			if err == nil {
-				live, err = a.st.live.Update(a.ra)
-			}
+			a.st.mu.Lock() // (the server reads the boxes)
+			state, message, live, err = a.st.game.Refresh(a.ra, boxes)
 			a.st.mu.Unlock()
 			if err == nil {
-				a.publish("ok", "", live)
-				if live.Battle != nil {
+				a.publish(state, message, live)
+				if live != nil && live.Battle != nil {
 					wait = battleEvery
 				}
 			}
@@ -271,7 +318,7 @@ func main() {
 	local := flag.Bool("local", false, "accept connections from this computer only")
 	showPair := flag.Bool("pair", false, "open the page that connects a phone (QR codes) in the browser")
 	raddr := flag.String("retroarch", "127.0.0.1:55355", "RetroArch's network commands")
-	rom := flag.String("rom", "", "the ROM file (.nds or .zip); found by itself when RetroArch opened it on this computer")
+	rom := flag.String("rom", "", "the ROM file of a DS game (.nds or .zip); found by itself when RetroArch opened it on this computer")
 	child := flag.Bool("child", false, "started by the app: stop when it closes this program's standard input")
 	version := flag.Bool("version", false, "print the version")
 	flag.Parse()

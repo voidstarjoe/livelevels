@@ -27,6 +27,11 @@ type Range struct {
 	Len  int
 }
 
+// Memory reads the game; all the ranges of a call come from the same moment.
+type Memory interface {
+	Read(...Range) ([][]byte, error)
+}
+
 type Client struct {
 	conn    net.Conn
 	Timeout time.Duration

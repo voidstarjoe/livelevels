@@ -15,6 +15,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - Desktop: *Settings → Pair* shows the QR code that connects a phone, also with the mGBA script.
 - The app says when RetroArch isn't connected, and why a game can't be read.
 - Desktop: Settings says when another backend than the chosen one is using the port.
+- **Pokémon FRLG+ and Pokémon Emerald in RetroArch** (mGBA core), without loading a script; the mGBA
+  script still works.
 - Works with **Pokémon White** (US), through the new RetroArch backend: physical or special
   decided by each move, hidden abilities, forms with their name, icon and stats, females that
   look different, and in the Details the day a Pokémon was met.

@@ -90,6 +90,9 @@ do
   end
   for crc in pairs(inProfiles) do assert(inDoc[crc], "docs/backends/mgba/README.md misses the verified ROM " .. crc) end
   for crc in pairs(inDoc) do assert(inProfiles[crc], "docs/backends/mgba/README.md lists " .. crc .. ", no profile has it") end
+  -- the RetroArch backend has a copy of the profiles
+  local copy = assert(io.open("../retroarch/internal/gen3/profiles.json")):read("a")
+  assert(copy == dofile("tools/profiles.lua"), "the RetroArch backend's copy of the profiles is old: `mise run profiles`")
   print("OK: game detection")
 end
 

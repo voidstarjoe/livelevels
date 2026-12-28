@@ -44,7 +44,8 @@ Set the same port in the app: *Settings → Connection → Backend port*, then *
 
 ### "Game not supported"
 
-Each backend lists the games it supports: [mGBA](backends/mgba/README.md#supported-games). Another game,
+Each backend lists the games it supports: [RetroArch](backends/retroarch/README.md#supported-games),
+[mGBA](backends/mgba/README.md#supported-games). Another game,
 another language or another ROM hack is not supported yet, even when it looks the same.
 
 ### My ROM has a different CRC32 from the list

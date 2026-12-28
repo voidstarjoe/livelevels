@@ -11,9 +11,19 @@ any.
 
 | Game | Edition | Core | Status |
 |---|---|---|---|
+| Pokémon FRLG+ | the latest FRLG+ patch applied to FireRed (USA) 1.0 (CRC32 `964763c0`) | mGBA | party, PC and single battles checked in the game; double battles and the Day Cares not checked in RetroArch yet |
+| Pokémon Emerald | USA, Europe (CRC32 `1f1c08fb`) | mGBA | not tried in RetroArch yet |
 | Pokémon White | USA, Europe (game code `IRAO`) | melonDS DS, 1.4.0 or later | party, PC, single battles, battles beside an ally and the Day Care checked in the game; triple and rotation battles and eggs not supported yet |
 
-For Pokémon Emerald and Pokémon FRLG+ use the [mGBA backend](../mgba/README.md).
+If you already play Pokémon FRLG+ or Emerald in the mGBA emulator, the
+[mGBA backend](../mgba/README.md) reads them there. To go on with the same game in RetroArch, copy
+your save (keep the original):
+
+1. Start the game once in RetroArch and close it: it creates the save's folder.
+2. Copy `<ROM name>.sav` from mGBA's folder over `<ROM name>.srm` in RetroArch's *saves* folder
+   (in its `mGBA` subfolder, if saves are sorted by core), with the game closed.
+
+From then on the two saves are separate.
 
 ## Set up
 
@@ -27,8 +37,8 @@ Once:
 
 Then, each time, in any order: open livelevels, open RetroArch, start your game.
 
-The app reads names, icons and tables from your ROM file, which it finds through RetroArch's
-history: RetroArch and the app must run on the same computer.
+RetroArch and the app must run on the same computer. For Pokémon White the app reads names, icons
+and tables from your ROM file, which it finds through RetroArch's history.
 
 ## Connect a phone
 

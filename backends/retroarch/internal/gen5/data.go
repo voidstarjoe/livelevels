@@ -190,7 +190,7 @@ func (d *Data) loadSpecies(names, formNames []string, learnsets, evolutions, egg
 	extra := speciesCount + 2 // the names of the forms after the first, species after species
 	for sp := 1; sp <= speciesCount; sp++ {
 		s := d.oneSpecies(sp, names[sp], learnsets[sp], evolutions[sp])
-		s.NationalDex = sp
+		s.NationalDex = &sp
 		if em := eggMoves[sp]; len(em) >= 2 {
 			for i := 1; i <= int(le.Uint16(em)); i++ {
 				s.EggMoves = append(s.EggMoves, int(le.Uint16(em[2*i:])))
@@ -212,7 +212,7 @@ func (d *Data) loadSpecies(names, formNames []string, learnsets, evolutions, egg
 		for f := 1; f < forms && own != 0; f++ {
 			id := own + f - 1
 			x := d.oneSpecies(id, names[sp], learnsets[id], evolutions[id])
-			x.NationalDex, x.BaseSpecies, x.Form, x.EggMoves = sp, sp, s.Forms[f], s.EggMoves
+			x.NationalDex, x.BaseSpecies, x.Form, x.EggMoves = &sp, sp, s.Forms[f], s.EggMoves
 			d.species[id] = x
 		}
 		d.species[sp] = s

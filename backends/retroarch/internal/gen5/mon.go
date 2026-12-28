@@ -129,14 +129,15 @@ func ballItem(ball int) int {
 
 // DTO builds the contract's Mon. d gives what the structure doesn't hold (EXP thresholds, PP, forms).
 func (m Mon) DTO(slot int, d *Data) contract.Mon {
-	species, icon := d.FormIDs(m.Species(), m.Form(), m.u8(0x40)>>1&1 != 0)
+	form := m.Form()
+	species, icon := d.FormIDs(m.Species(), form, m.u8(0x40)>>1&1 != 0)
 	level, exp := d.Exp(species, m.Exp())
 	if m.inParty() {
 		level = m.u8(0x8C)
 	}
 	out := contract.Mon{
 		Slot: slot, PID: m.PID(), OTID: m.u32(0x0C), Nickname: nds.UTF16(m[0x48:0x5E]),
-		SpeciesID: species, Form: m.Form(), Icon: icon, Level: level, Exp: exp,
+		SpeciesID: species, Form: &form, Icon: icon, Level: level, Exp: exp,
 		NatureID: m.u8(0x41), AbilityID: m.u8(0x15), AbilitySlot: int(m.PID() >> 16 & 1),
 		IVs:        m.IVs(),
 		EVs:        m.EVs(),

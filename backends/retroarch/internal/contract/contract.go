@@ -1,4 +1,5 @@
 // Package contract holds the messages sent to the app (docs/dev/README.md, contract v2).
+// A field left out (omitempty) means "this game doesn't have it", null "unknown".
 package contract
 
 const Version = 2
@@ -54,7 +55,7 @@ type Origin struct {
 	OTFemale    bool    `json:"otFemale"`
 	MetLocation int     `json:"metLocation"`
 	MetLevel    int     `json:"metLevel"`
-	MetDate     *string `json:"metDate"`
+	MetDate     *string `json:"metDate,omitempty"`
 	Game        int     `json:"game"`
 	Ball        int     `json:"ball"`
 }
@@ -71,13 +72,13 @@ type Mon struct {
 	OTID        uint32  `json:"otId"`
 	Nickname    string  `json:"nickname"`
 	SpeciesID   int     `json:"speciesId"`
-	Form        int     `json:"form"`
-	Icon        string  `json:"icon"`
+	Form        *int    `json:"form,omitempty"`
+	Icon        string  `json:"icon,omitempty"`
 	Level       int     `json:"level"`
 	Exp         Exp     `json:"exp"`
 	NatureID    int     `json:"natureId"`
 	AbilitySlot int     `json:"abilitySlot"`
-	AbilityID   int     `json:"abilityId"`
+	AbilityID   int     `json:"abilityId,omitempty"`
 	IVs         Stats   `json:"ivs"`
 	EVs         Stats   `json:"evs"`
 	Pokerus     Pokerus `json:"pokerus"`
@@ -106,6 +107,8 @@ type Active struct {
 	Stages   Stages      `json:"stages"`
 	Moves    []Move      `json:"moves"`
 	Status   *string     `json:"status"`
+	// SleepTurns left, where the battle tells them
+	SleepTurns *int `json:"sleepTurns,omitempty"`
 }
 
 type Battle struct {
@@ -114,8 +117,8 @@ type Battle struct {
 	Pending bool     `json:"pending"`
 	Active  []Active `json:"active"`
 	Trainer *Trainer `json:"trainer"`
-	Second  *Second  `json:"second"`
-	Ally    *Ally    `json:"ally"`
+	Second  *Second  `json:"second,omitempty"`
+	Ally    *Ally    `json:"ally,omitempty"`
 }
 
 // Second: another opponent beside the first; their Pokemon follow the first one's in the list.
@@ -152,7 +155,7 @@ type Rules struct {
 	PhysicalSpecial string  `json:"physicalSpecial"`
 	NatureBoost     [2]int  `json:"natureBoost"`
 	HatchAbilities  bool    `json:"hatchAbilities"`
-	HatchLevel      int     `json:"hatchLevel"`
+	HatchLevel      int     `json:"hatchLevel,omitempty"`
 	TimeEvolutions  *string `json:"timeEvolutions"`
 }
 
@@ -199,10 +202,17 @@ type Opponent struct {
 	Party      []any `json:"party"`
 }
 
-// Daycare: a Day Care holding Pokemon (DaycareMon or Invalid). Which egg is waiting is not known yet.
+// Daycare: a Day Care holding Pokemon (DaycareMon or Invalid).
 type Daycare struct {
 	Place string `json:"place"`
 	Mons  []any  `json:"mons"`
+	*WaitingEgg
+}
+
+// WaitingEgg: only for a Day Care that makes eggs, where the backend can read them.
+type WaitingEgg struct {
+	Ready bool    `json:"eggReady"`
+	PID   *uint32 `json:"eggPid"`
 }
 
 // DaycareMon is a Pokemon as it will be when taken back.
@@ -267,7 +277,7 @@ type Species struct {
 	Types       []int       `json:"types"`
 	GrowthRate  int         `json:"growthRate"`
 	GenderRatio int         `json:"genderRatio"`
-	NationalDex int         `json:"nationalDex"`
+	NationalDex *int        `json:"nationalDex"`
 	EVYield     Stats       `json:"evYield"`
 	Abilities   []int       `json:"abilities"`
 	Evolutions  []Evolution `json:"evolutions"`
@@ -286,7 +296,7 @@ type Ability struct {
 type MoveInfo struct {
 	Name     string `json:"name"`
 	Type     int    `json:"type"`
-	Category string `json:"category"` // "physical", "special", "status"
+	Category string `json:"category,omitempty"` // "physical", "special", "status"
 	Power    int    `json:"power"`
 	Accuracy int    `json:"accuracy"`
 	PP       int    `json:"pp"`

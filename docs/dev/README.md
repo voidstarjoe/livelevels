@@ -5,7 +5,7 @@
 | Folder | What |
 |---|---|
 | `backends/mgba/` | the mGBA backend: `livelevels.lua` (entry point), `livelevels/` (modules: game detection, one data-only profile per ROM, the Gen 3 decoding, the DTOs, the HTTP/SSE server), `tests/`, `tools/` |
-| `backends/retroarch/` | the RetroArch backend, in Go: `internal/retroarch` (the network commands), `internal/nds` (ROM files), `internal/gen5` (the Pokémon structures, the ROM's tables, the live state), `internal/contract` (the messages), `internal/server` (HTTP/SSE), `internal/pair` (the pairing page) |
+| `backends/retroarch/` | the RetroArch backend, in Go: `internal/retroarch` (the network commands), `internal/gen3` and `internal/gen5` (one engine each: the Pokémon structures, the ROM's tables, the live state), `internal/nds` (DS ROM files), `internal/contract` (the messages), `internal/server` (HTTP/SSE), `internal/pair` (the pairing page) |
 | `gui/` | the app's pages (`resources/`: HTML, CSS, JS modules, i18n), the Neutralinojs desktop shell, `tests/` |
 | `mobile/` | the Android app (Capacitor), wrapping `gui/resources` |
 | `docs/` | the [documentation](../README.md); `docs/dev/` the [contract](#the-contract-v2) between backend and app, with examples |
@@ -23,6 +23,7 @@ Everything goes through [mise](https://mise.jdx.dev/) and the project's `mise.to
 |---|---|
 | `mise run test` | all offline tests: the mGBA backend (Lua) and its script as mGBA loads it, the RetroArch backend (Go), the app (Node) |
 | `mise run fixture` | rebuild the backend's test data from a save and its ROM (`LIVELEVELS_SAV`, `LIVELEVELS_ROM`; kept out of git) |
+| `mise run profiles` | copy the Gen 3 profiles into the RetroArch backend, after changing one |
 | `mise run retroarch` | run the RetroArch backend alone (to use the app in a browser) |
 | `mise run gui-web` / `gui-lan` | serve the app to a browser on this computer / on the network |
 | `mise run gui-setup`, `gui` | the desktop shell (`gui` builds the RetroArch backend, which it starts) |

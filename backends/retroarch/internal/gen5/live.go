@@ -99,10 +99,7 @@ var teamID = [teams]int{0, 12, 6, 18} // the battleID of a team's first Pokemon
 
 var battleName = []byte("btl_pokeparam.c")
 
-// Memory reads the game; all the ranges of a call come from the same moment.
-type Memory interface {
-	Read(...retroarch.Range) ([][]byte, error)
-}
+type Memory = retroarch.Memory
 
 type rng = retroarch.Range
 

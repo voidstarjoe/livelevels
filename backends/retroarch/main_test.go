@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"livelevels/retroarch/internal/contract"
+	"livelevels/retroarch/internal/gen3"
 	"livelevels/retroarch/internal/nds"
 	"livelevels/retroarch/internal/retroarch"
 	"livelevels/retroarch/internal/server"
@@ -25,6 +27,7 @@ func init() { silence = 600 * time.Millisecond }
 type fakeRA struct {
 	status atomic.Value // string
 	ram    atomic.Value // []byte
+	gba    atomic.Value // func(addr, size int) []byte: a GBA game's memory (nil: refused)
 	mute   atomic.Bool
 	bad    atomic.Int32 // commands other than reading
 }
@@ -55,6 +58,12 @@ func (f *fakeRA) serve(t *testing.T) string {
 				if _, err := fmt.Sscanf(cmd, "READ_CORE_MEMORY %x %d", &addr, &size); err != nil {
 					f.bad.Add(1)
 					continue
+				}
+				if gba, _ := f.gba.Load().(func(int, int) []byte); gba != nil && addr < 0x0A000000 {
+					if b := gba(addr, size); b != nil {
+						fmt.Fprintf(&to{pc, from}, "READ_CORE_MEMORY %x % x\n", addr, b)
+						continue
+					}
 				}
 				ram, _ := f.ram.Load().([]byte)
 				at := addr & 0x3FFFFF
@@ -141,8 +150,12 @@ func TestStates(t *testing.T) {
 	waitFor(t, ts, "a core that hides the memory", func(m map[string]any) bool {
 		return stateOf(m) == "unsupported" && strings.Contains(message(m), "melonDS DS")
 	})
+	f.status.Store("GET_STATUS PLAYING super_nes,Terranigma,crc32=1")
+	waitFor(t, ts, "a game of another system", func(m map[string]any) bool { return stateOf(m) == "unsupported" && message(m) == "Terranigma" })
 	f.status.Store("GET_STATUS PLAYING game_boy_advance,Emerald,crc32=1f1c08fb")
-	waitFor(t, ts, "a game of another system", func(m map[string]any) bool { return stateOf(m) == "unsupported" && message(m) == "Emerald" })
+	waitFor(t, ts, "a GBA core that hides the memory", func(m map[string]any) bool {
+		return stateOf(m) == "unsupported" && strings.Contains(message(m), "the mGBA core")
+	})
 	ram := make([]byte, 4<<20)
 	copy(ram[0x3FFE0C:], "ADAE")
 	f.ram.Store(ram)
@@ -162,6 +175,65 @@ func TestStates(t *testing.T) {
 	}
 	f.mute.Store(true)
 	waitFor(t, ts, "silence", func(m map[string]any) bool { return stateOf(m) == "no-game" && reason(m) == contract.NoEmulator })
+	if f.bad.Load() != 0 {
+		t.Error("commands other than reading were sent")
+	}
+}
+
+// A GBA game, whose ROM comes from the core (what is read from it: internal/gen3).
+func TestGBA(t *testing.T) {
+	t.Parallel()
+	mem := map[int][]byte{2: make([]byte, 0x40000), 3: make([]byte, 0x8000), 8: make([]byte, 16<<20)}
+	at := func(a uint32) []byte { return mem[int(a>>24)][a&0xFFFFFF:] }
+	read := func(a, size int) []byte {
+		b := mem[a>>24]
+		if a &= 0xFFFFFF; a+size > len(b) {
+			return nil
+		}
+		return b[a : a+size]
+	}
+	p := gen3.Profiles[0]
+	copy(at(gen3.CodeAddr), p.GameCode[4:])
+	f := &fakeRA{}
+	f.gba.Store(func(a, size int) []byte { // (without the texts that tell FRLG+ apart)
+		if a == gen3.CodeAddr {
+			return []byte(p.GameCode[4:])
+		}
+		return make([]byte, size)
+	})
+	f.status.Store("GET_STATUS PLAYING game_boy_advance,FireRed,crc32=dd88761c")
+	_, ts := start(t, f, "")
+	waitFor(t, ts, "another ROM with the same code", func(m map[string]any) bool {
+		return stateOf(m) == "unsupported" && m["game"].(map[string]any)["code"] == "AGB-BPRE"
+	})
+	for _, x := range p.Fingerprint {
+		for i, c := range []byte(x.Text) {
+			at(x.Addr)[i] = c - 'A' + 0xBB
+		}
+		at(x.Addr)[len(x.Text)] = 0xFF
+	}
+	le := binary.LittleEndian
+	le.PutUint32(at(p.Addr.SaveBlock2Ptr), 0x02024500)
+	copy(at(0x02024500), []byte{0xBB, 0xBC, 0xFF, 0, 0, 0, 0, 0, 1, 0, 0x39, 0x30, 1, 0}) // "AB", a girl, 12345
+	le.PutUint32(at(p.Addr.PokemonStoragePtr), 0x02029300)
+	f.gba.Store(read)
+	f.status.Store("GET_STATUS PLAYING game_boy_advance,Pokemon FRLG Plus,crc32=964763c0")
+	m := waitFor(t, ts, "the game with its boxes", func(m map[string]any) bool { return stateOf(m) == "ok" && m["boxes"] != nil })
+	save, game := m["save"].(map[string]any), m["game"].(map[string]any)
+	if save["playerName"] != "AB" || save["trainerId"] != 12345. || save["playerFemale"] != true || save["id"] != "00013039" {
+		t.Error("save: ", save)
+	}
+	if game["romId"] != "964763c0" || game["family"] != "frlgplus" || game["generation"] != 3. {
+		t.Error("game: ", game)
+	}
+	for _, path := range []string{"/catalog", "/box/13"} {
+		if b, status := get(t, ts, path); status != 200 || !json.Valid(b) {
+			t.Error(path, status)
+		}
+	}
+	if _, status := get(t, ts, "/box/14"); status != 404 {
+		t.Error("box 14: ", status)
+	}
 	if f.bad.Load() != 0 {
 		t.Error("commands other than reading were sent")
 	}

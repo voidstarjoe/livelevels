@@ -13,6 +13,7 @@ import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATUR
 import { STAT_LABELS } from "./lib/mechanics.js";
 import { createBridge, isLocalHost } from "./lib/bridge.js";
 import { loadSettings, saveSettings, showCategory, inNeutralino, inApp } from "./lib/settings.js";
+import { sizeFirstWindow } from "./lib/window.js";
 import { connect, backendBase } from "./lib/connection.js";
 import { parsePairLink, parseAddress } from "./lib/pairing.js";
 import { canScan, startScan } from "./scanner.js";
@@ -2000,6 +2001,7 @@ async function main() {
   if (inNeutralino()) {
     Neutralino.init();
     Neutralino.events.on("windowClose", () => Neutralino.app.exit());
+    sizeFirstWindow(Neutralino);
   }
   settings = await loadSettings();
   const dicts = await loadDicts();

@@ -64,7 +64,9 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   the EVs, then the damage taken; in narrower windows under a wild one's too:
   the damage taken, a click for the IVs (where the window is high enough).
 - On a computer: the pointer is the arrow, a hand over what can be clicked, never the text cursor over
-  plain text.
+  plain text; a faint light shows what a click takes (a card, a chart, a small table, a button).
+- Desktop app: at its first start the window takes half the screen's width and its whole height,
+  instead of the whole screen; then it opens as you left it, as before.
 - Desktop: during a battle the sidebar's ball glows red, as on the phone.
 - Desktop, single battles: the opponent's card has the same layout as yours under the HP bar.
 - Desktop, single battles in narrower windows: the HP and EXP bars take the whole width; a wild

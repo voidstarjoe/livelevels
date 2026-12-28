@@ -679,6 +679,18 @@ html.desk #ddetail .pane .pverdict .v-role { display: none; }
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .pane-in {
     grid-template-rows: auto auto minmax(0.7em, 0.07fr) auto minmax(0.7em, 0.195fr) minmax(5.2em, 0.54fr) minmax(0.7em, 0.195fr) auto; }
 }
+/* a hint of what a click takes (as the lists' rows): a faint light on the innermost thing the pointer
+   is on: a chart or a small table that cycles, else its whole pane */
+html.desk #ddetail .dstrip.can { position: relative; }
+html.desk #ddetail .dstrip.can::before { content: ""; position: absolute; inset: -0.45em -0.6em; border-radius: 0.5em; transition: background-color 0.15s; }
+html.desk #ddetail .with-ivs .dstrip.can::before { bottom: -1.1em; } /* (the caption, lower: desk.js) */
+@media (hover: hover) {
+  html.desk #ddetail :is(.pane, .draw.cyc.can) { transition: box-shadow 0.15s; }
+  html.desk #ddetail .pane:hover { outline-color: transparent; }
+  html.desk #ddetail .pane:hover:not(:has(:is(.draw.cyc.can, .dstrip.can):hover)) { box-shadow: inset 0 0 0 100vmax rgb(255 255 255 / 0.025); }
+  html.desk #ddetail .draw.cyc.can:hover { border-radius: 0.5em; box-shadow: inset 0 0 0 100vmax rgb(255 255 255 / 0.035); }
+  html.desk #ddetail .dstrip.can:hover::before { background: rgb(255 255 255 / 0.035); }
+}
 /* the list's VS glows as the phone's battle button; picked, it looks as the sidebar's current item */
 html.desk #rail button.lit svg { color: #ff5a48; animation: lit-glow 2s ease-in-out infinite; } /* (in a battle the sidebar's ball too) */
 @media (prefers-reduced-motion: reduce) { html.desk #rail button.lit svg { animation: none; filter: drop-shadow(0 0 4px rgb(255 90 72 / 0.7)); } }
@@ -754,6 +766,7 @@ html.desk #ddetail .with-ivs .dstrip table { font-size: 1em; }
 html.desk #ddetail .with-ivs .ev-caption { position: relative; margin-top: 0.15rem; font-size: calc(1em * 0.8 / 0.85); } /* (as the charts': .pcap) */
 @container pane (max-height: 455px) {
   html.desk #ddetail .with-ivs .ev-caption { display: none; }
+  html.desk #ddetail .with-ivs .dstrip.can::before { bottom: -0.45em !important; }
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .stg.with-ivs { row-gap: 0.6em; }
   html.desk #ddetail .dwrap.field:not(.dbl) .with-ivs .stage-row { line-height: 1.1; }
 }

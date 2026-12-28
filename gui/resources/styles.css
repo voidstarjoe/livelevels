@@ -32,6 +32,9 @@ html { -webkit-tap-highlight-color: transparent; }
 html:is(.pc, .desk) { cursor: default; }
 html:is(.pc, .desk) :is(select, label.check, input:is([type="checkbox"], [type="range"], [type="radio"])):not(:disabled) { cursor: pointer; }
 html:is(.pc, .desk) :is(button, select, input):disabled { cursor: default; }
+@media (hover: hover) { /* (a faint light on the buttons under the pointer; the rows and the sidebar have their own) */
+  html:is(.pc, .desk) :is(button:not(#rail *, #rail-menu, .drow, .dvs, .box-row, .game-open), select):not(:disabled):hover { box-shadow: inset 0 0 0 100vmax rgb(255 255 255 / 0.05); }
+}
 [hidden] { display: none !important; }
 /* body = column: top bar, then main filling the rest, so the Party screen can
    center its card vertically (when it is shorter than the screen) */

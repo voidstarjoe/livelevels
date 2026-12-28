@@ -25,15 +25,18 @@
     "os.open",
     "os.spawnProcess",
     "os.updateSpawnedProcess",
+    "window.getSize",
+    "window.setSize",
+    "window.move",
     "debug.log"
   ],
   "modes": {
     "window": {
       "title": "livelevels",
       "icon": "/resources/icon.png",
-      "maximize": true,
-      "width": 1280,
-      "height": 860,
+      "maximize": false,
+      "width": 960,
+      "height": 1000,
       "minWidth": 560,
       "minHeight": 400,
       "center": true,

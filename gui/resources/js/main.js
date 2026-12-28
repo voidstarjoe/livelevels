@@ -1760,7 +1760,7 @@ function renderGuide(which) {
   const step = (n, ...text) => el("li", { class: text.length ? null : "bare" }, el("b", {}, t(`guide.${which}.${n}`)),
     text.length ? el("span", {}, ...text) : null);
   const steps = which === "mgba" ? [
-    step(1, link(t("guide.mgba.1.link"), `${REPO}/releases?q=mGBA+backend&expanded=true`), t("guide.mgba.1.text")),
+    step(1, link(t("guide.mgba.1.link"), `${REPO}/releases`), t("guide.mgba.1.text")),
     step(2), step(3, t("guide.mgba.3.text"))]
     : [step(1, t("guide.retroarch.1.text")), step(2, t("guide.retroarch.2.text")),
       step(3, link(t("guide.retroarch.3.link"), guideUrl("retroarch") + "#supported-games"))];

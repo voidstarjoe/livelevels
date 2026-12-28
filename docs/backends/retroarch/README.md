@@ -11,19 +11,12 @@ any.
 
 | Game | Edition | Core | Status |
 |---|---|---|---|
-| Pokémon FRLG+ | the latest FRLG+ patch applied to FireRed (USA) 1.0 (CRC32 `964763c0`) | mGBA | party, PC and single battles checked in the game; double battles and the Day Cares not checked in RetroArch yet |
-| Pokémon Emerald | USA, Europe (CRC32 `1f1c08fb`) | mGBA | not tried in RetroArch yet |
+| Pokémon FRLG+ | the latest FRLG+ patch applied to FireRed (USA) 1.0 (CRC32 `964763c0`) | mGBA | party, PC and single battles checked in the game; double battles and the Day Cares not yet |
+| Pokémon Emerald | USA, Europe (CRC32 `1f1c08fb`) | mGBA | party, PC and single battles checked in the game; double battles and the Day Care not yet |
 | Pokémon White | USA, Europe (game code `IRAO`) | melonDS DS, 1.4.0 or later | party, PC, single battles, battles beside an ally and the Day Care checked in the game; triple and rotation battles and eggs not supported yet |
 
-If you already play Pokémon FRLG+ or Emerald in the mGBA emulator, the
-[mGBA backend](../mgba/README.md) reads them there. To go on with the same game in RetroArch, copy
-your save (keep the original):
-
-1. Start the game once in RetroArch and close it: it creates the save's folder.
-2. Copy `<ROM name>.sav` from mGBA's folder over `<ROM name>.srm` in RetroArch's *saves* folder
-   (in its `mGBA` subfolder, if saves are sorted by core), with the game closed.
-
-From then on the two saves are separate.
+A ROM with another CRC32 is still read when it passes the same checks (e.g. a patch that only
+changes graphics), but it has not been tested. Zipped ROMs work.
 
 ## Set up
 
@@ -59,7 +52,20 @@ In the app, *Settings → Connection*:
 
 RetroArch's own port for the network commands (55355) must stay as it is.
 
-Anyone on the same network can read your game's data (read-only).
+## Security
+
+- **livelevels** only reads, but anyone on your network can read your game's data from it.
+- **RetroArch's Network Commands** are wider: RetroArch accepts them from the whole network, not only
+  from this computer, without a password, and some of them **change** the game (e.g. writing to its
+  memory). livelevels never sends those, but another device could.
+
+At home this is usually fine. Elsewhere, or to be safe, block RetroArch's port to other devices:
+livelevels keeps working, because it talks to RetroArch from the same computer.
+
+- **Linux** with ufw: `sudo ufw deny 55355/udp`.
+- **Windows**: when the firewall asks about RetroArch, don't allow it (allow livelevels, for the phone).
+
+On a network you don't trust, turn *Network Commands* off when you don't use livelevels.
 
 ## Troubleshooting
 

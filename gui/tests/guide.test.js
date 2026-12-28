@@ -1,5 +1,6 @@
 // The desktop app (a fake Neutralino) with nothing kept: the steps to connect the backend chosen
 // in Settings, the RetroArch backend started and stopped by the app, the pairing panel.
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { installFakeDom, FakeElement } from "./fakedom.js";
@@ -204,4 +205,21 @@ test("settings from before the choice: they were for mGBA", async () => {
   assert.equal((await loadSettings()).backend, "mgba");
   delete stored.settings;
   assert.equal((await loadSettings()).backend, "retroarch");
+});
+
+test("the links to the repository's pages: the page and its section exist here", () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+  const src = read("../resources/js/main.js"), html = read("../resources/index.html");
+  const pages = [...html.matchAll(/github\.com\/voidstarjoe\/livelevels(#[\w-]+)/g)].map((m) => "README.md" + m[1]);
+  // (as guideUrl builds them, and what is added to it)
+  assert.ok(src.includes('`${REPO}/blob/master/docs/${b === "other" ? "app/README.md#connect" : `backends/${b}/README.md`}`'), "guideUrl changed: update this test");
+  const added = [...src.matchAll(/guideUrl\("(\w+)"\) \+ "(#[\w-]+)"/g), ...src.matchAll(/\$\{guideUrl\("(\w+)"\)\}(#[\w-]+)/g)];
+  pages.push("docs/app/README.md#connect", "docs/backends/retroarch/README.md", "docs/backends/mgba/README.md",
+    ...added.map((m) => `docs/backends/${m[1]}/README.md${m[2]}`));
+  for (const page of pages) {
+    const [file, section] = page.split("#"), text = read("../../" + file);
+    const heads = [...text.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\w\- ]/g, "").replaceAll(" ", "-"));
+    assert.ok(!section || heads.includes(section), `${page}: no such section`);
+  }
+  assert.ok(pages.length >= 5);
 });

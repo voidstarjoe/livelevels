@@ -8,6 +8,9 @@ save.
   yet).
 - **Games**: see [supported games](#supported-games).
 
+The same games are read in [RetroArch](../retroarch/README.md) too, with no script to load: use this
+backend if you play in mGBA.
+
 You need your own copy of a supported game: livelevels contains no games and never
 downloads any.
 

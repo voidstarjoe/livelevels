@@ -31,8 +31,8 @@ same app.
 
 | Backend | Games |
 |---|---|
-| [RetroArch](docs/backends/retroarch/README.md), started by the desktop app | Pokémon FRLG+, Pokémon Emerald (USA, Europe), Pokémon White (USA, Europe) |
-| [mGBA](docs/backends/mgba/README.md) 0.10.5 | Pokémon Emerald (USA, Europe), Pokémon FRLG+ ([exact ROMs](docs/backends/mgba/README.md)) |
+| [RetroArch](docs/backends/retroarch/README.md), started by the desktop app (recommended) | Pokémon FRLG+, Pokémon Emerald (USA, Europe), Pokémon White (USA, Europe) |
+| [mGBA](docs/backends/mgba/README.md) 0.10.5, a script to load | Pokémon Emerald (USA, Europe), Pokémon FRLG+ ([exact ROMs](docs/backends/mgba/README.md)) |
 
 The app runs on Android 8.0 or newer, Linux, Windows (not tested), or in a browser (from the
 source).
@@ -40,8 +40,9 @@ source).
 ## Get started
 
 1. [Install the app](docs/app/README.md#install).
-2. Set up a backend: [RetroArch](docs/backends/retroarch/README.md) or [mGBA](docs/backends/mgba/README.md).
-3. [Connect](docs/app/README.md#connect) the two (a QR code does it).
+2. Set up a backend, on the computer where you play: [RetroArch](docs/backends/retroarch/README.md)
+   (recommended: the desktop app does the rest) or, if you play in mGBA, [its script](docs/backends/mgba/README.md).
+3. To see it on your phone, [connect it](docs/app/README.md#connect) with a QR code.
 
 ## Documentation
 

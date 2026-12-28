@@ -6,24 +6,16 @@ the app's version and its text goes into the app's GitHub release.
 
 ## Unreleased
 
-First version.
+First version. It comes with the desktop app: nothing else to install.
 
-**Pokémon FRLG+** and **Pokémon Emerald** (US) on the mGBA core: everything the mGBA script shows
-(party, PC, battles, Day Care, eggs), without loading a script. No ROM file to find: names,
-icons and tables are read from the running game.
+| Game | Core | What it reads |
+|---|---|---|
+| Pokémon FRLG+, Pokémon Emerald (US) | mGBA | everything the mGBA script does: party, PC, battles, Day Care, eggs |
+| Pokémon White (US) | melonDS DS, 1.4.0 or later | party, PC, single battles, double battles beside an ally, the Day Care on Route 3 |
 
-**Pokémon White** (US) on the melonDS DS core (1.4.0 or later):
-- Party and PC boxes, single battles against wild Pokémon and trainers (with their class and
-  name), with HP, status, PP, EXP, EVs, level and stat stages as the screen shows them.
-- Double battles beside an ally: only your own Pokémon count as yours, and both opponents'
-  Pokémon are there.
-- The Day Care on Route 3: the Pokémon left there with their steps, level and fee.
-- The mark on the icon of a Pokémon that holds an item.
-- Names, moves, abilities, icons and the rest read from your own ROM file, found by itself
-  through RetroArch's history.
-
-For every game:
-- QR codes to connect a phone (*Settings → Pair* in the app).
-- Says when RetroArch doesn't answer, and why a game can't be read (e.g. a core that hides its
-  memory).
-- Comes with the desktop app, which starts and closes it: nothing else to install. It only reads the game.
+- FRLG+ and Emerald: names, icons and tables come from the running game, zipped ROMs included.
+  White: from your ROM file, found through RetroArch's history.
+- Not checked in the game yet: double battles and Day Cares of FRLG+ and Emerald. Not supported yet
+  in White: eggs, triple and rotation battles.
+- It only reads the game. RetroArch's *Network Commands*, which it needs, are open to your network:
+  see [Security](https://github.com/voidstarjoe/livelevels/blob/master/docs/backends/retroarch/README.md#security).

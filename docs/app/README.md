@@ -58,8 +58,9 @@ when they speak the same version of the [contract](../dev/README.md#the-contract
 |---|---|---|
 | v2 | 0.1.0 and later | 0.3.0 and later |
 
-The RetroArch backend has no version of its own: it is inside the desktop app. A backend's release title says the oldest app it works with. When the two don't match, the
-app says which one to update.
+The RetroArch backend has no version of its own: it is inside the desktop app. For Pokémon White the
+phone's app must be 0.4.0 or later too. A backend's release title says the oldest app it works
+with. When the two don't match, the app says which one to update.
 
 ### Browser
 

@@ -7,92 +7,45 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 
 ## Unreleased
 
+**RetroArch, with no script to load**: open livelevels on your computer, open your game in
+RetroArch, play. Pokémon FRLG+, Emerald and, new, **Pokémon White**.
+
+Update the phone too: Pokémon White needs this version there.
+
 ### New
-- Desktop: **RetroArch without setup steps**: the app starts and closes the RetroArch backend by itself.
-  Settings, *Backend*: RetroArch, mGBA (the script, as before) or another one. If you already
-  changed the app's settings it stays on mGBA; otherwise, to use mGBA, choose it there.
-- Desktop: while nothing is connected, the steps to follow for the chosen backend.
-- Desktop: *Settings → Pair* shows the QR code that connects a phone, also with the mGBA script.
-- The app says when RetroArch isn't connected, and why a game can't be read.
-- Desktop: Settings says when another backend than the chosen one is using the port.
-- **Pokémon FRLG+ and Pokémon Emerald in RetroArch** (mGBA core), without loading a script; the mGBA
-  script still works.
-- Works with **Pokémon White** (US), through the new RetroArch backend: physical or special
-  decided by each move, forms with their name, icon and stats, females that
-  look different, and in the Details the day a Pokémon was met.
-- **Hidden Abilities** are marked *Hidden*, which the game itself doesn't say: in every card, and in battle
-  for a wild Pokémon too. The PC has a filter for them (games from Gen 5 on).
-- Settings, *Show attack category*: physical or special in every table of moves. On from Gen 4
-  (each move has its own), off in Gen 3 (the type says it); your choice is kept per generation.
-- Double battles against wild Pokémon (White's dark grass): each one's overall grade at its top
-  right, to pick which one to catch.
-- Double battles beside an ally (White): their Pokémon next to yours on the field, with moves,
-  stages and damage taken as a trainer's; their team in the desktop's list under their name,
-  on the phone a swipe away, on their side. Against two trainers, both teams.
-- Phone, double battles: a tap on the small table under the stages changes it, as on the desktop:
-  IVs, EVs and damage taken (yours), IVs and damage taken (wild ones), damage taken (a
-  trainer's, an ally's). The first one shown is Settings' *Default battle chart*.
-- Phone, a side with two teams (an ally, two trainers): a tab at each edge, one per team; a swipe
-  goes through each one's team on its own side.
+- **RetroArch backend**, inside the desktop app, which starts and closes it by itself. Turn on
+  RetroArch's *Network Commands* once ([set up](https://github.com/voidstarjoe/livelevels/blob/master/docs/backends/retroarch/README.md)).
+  The mGBA script still works: choose it in *Settings → Backend*. If you had already changed the
+  app's settings, it stays on mGBA until you choose RetroArch there.
+- **Pokémon White** (US), the first Gen 5 game: physical or special decided by each move, forms and
+  females with their own icon, the day a Pokémon was met.
+- **Hidden Abilities** are marked *Hidden*, which the game itself doesn't say, on wild Pokémon too.
+  The PC has a filter for them (Gen 5).
+- **Battles beside an ally** and against two trainers: every team is shown, your ally's next to yours.
+- **Pair a phone from the desktop app**: *Settings → Pair* shows the QR code, with any backend.
+- While nothing is connected, the desktop app shows the steps to follow; when a game can't be read, the
+  app says why.
+- Settings, *Show attack category*: physical or special in the tables of moves.
 
 ### Changed
-- Settings: *Apply* can be pressed only when something in *Connection* changed.
-- Phone, double battles: the arrow that turns a card is at the middle of its bottom, as in single
-  battles.
-- Desktop: an empty PC says so at the middle of the page in narrower windows too.
-- Desktop, the list in a battle: the opponent's team is under the trainer's name (or *Wild*), a
-  second trainer's under theirs; VS is the symbol alone, at the middle. Where
-  a side doesn't fit in its half, every team has two Pokémon per row and the list is wider.
-- Desktop: the small HP and EXP bars in the party's list move like the big ones; in a battle
-  its rows are as tall as out of it, unless both teams don't fit.
-- A paralyzed Pokémon on the field shows the Speed it really has (a quarter), in red.
-- Desktop: the mouse over a status badge (PAR, BRN…) says what the status does.
-- A fainted Pokémon is grey in the Battle screen on the desktop too; its full card in the Party
-  screen now keeps its colors, to be read easily.
-- Desktop: the stat stages are drawn as on the phone, a row per stat, the values of raised stats
-  green and of lowered ones red.
-- Desktop, double battles: under the moves the stages and a chart side by side, yours and wild
-  ones' change with a click as in single battles, a trainer's shows the damage taken.
-  In a window narrow and high (a tablet upright) the chart is a small table: IVs, EVs, or the
-  types it is weak to and resists.
-- Desktop: the *Damage taken* chart has a spoke for each type; the mouse over a point also names the
-  type, e.g. *ELE × .5*.
-- Desktop: *Damage taken* names the types without a background, the types' labels are all equally
-  wide, and in a battle the moves keep the room of four, so nothing under them shifts.
-- Phone: the red dot of a Pokémon on the field is at its icon's top left, as on the desktop.
-- Desktop: a wild Pokémon's page is laid out as your own ones': Potential, Training (with the
-  suggested EVs and its growth) and Battle.
-- Desktop: in a battle the page of a Pokémon on the field has the red dot at its icon, as in the list.
-- Desktop, single battles in wide windows: the charts are all equally tall.
-- Desktop, single battles: under your Pokémon's stat stages a small table with its IVs, a click for
-  the EVs, then the damage taken; in narrower windows under a wild one's too:
-  the damage taken, a click for the IVs (where the window is high enough).
-- On a computer: the pointer is the arrow, a hand over what can be clicked, never the text cursor over
-  plain text; a faint light shows what a click takes (a card, a chart, a small table, a button).
-- Desktop app: at its first start the window takes half the screen's width and its whole height,
-  instead of the whole screen; then it opens as you left it, as before.
-- Desktop: during a battle the sidebar's ball glows red, as on the phone.
-- Desktop, single battles: the opponent's card has the same layout as yours under the HP bar.
-- Desktop, single battles in narrower windows: the HP and EXP bars take the whole width; a wild
-  Pokémon's verdict is above them, its words at the left of the grade.
-- Desktop, single battles: the stat stages are as wide as the moves table above them.
-- Desktop: in a battle a Pokémon's page no longer shows the stat stages: they are in the VS view.
-- Desktop: the sections one under the other (narrower windows) are all equally tall.
-- On a computer (desktop app or browser, any window size) Settings no longer offers the lighter
-  animations: they are for slower phones.
-- Settings: the connection's state after *Status:*, e.g. *Not connected* or, on a computer,
-  *Connected to* the emulator.
-- Phone: the analysis writes → instead of ->, as on the desktop.
+- **Desktop battles**, tidied up: the opponent's card is laid out as yours; stat stages are drawn as on
+  the phone, and only in the VS view; under them a small table that a click changes (IVs, EVs,
+  damage taken); charts equally tall. In the list, each team is under its trainer's name.
+- **Phone, double battles**: a tap on the small table under the stages changes it (IVs, EVs, damage taken).
+- Double battles against wild Pokémon: each one's grade is at its top right.
+- A paralyzed Pokémon on the field shows the Speed it really has, in red. Desktop: the mouse over a status
+  badge says what it does.
+- Desktop: a wild Pokémon's page is laid out as your own ones'.
+- Desktop: *Damage taken* has a spoke for each type; the mouse over a point names the type.
+- Desktop: a hand and a faint light show what can be clicked. The first window takes half the screen, then
+  opens as you left it.
+- A fainted Pokémon keeps its colors in its full card, to be read easily.
 
 ### Fixed
-- Desktop: with no host connected (or no game running), the PC's search bar and the Day Care's
-  message no longer show together with the connection panel.
-- Desktop: Settings, *Default battle chart (you)* lists the charts that exist there: IVs, EVs,
-  Damage Taken.
-- Desktop: in a low window the growth's text no longer covers the Details; the names of moves are
-  no longer cut in narrower windows.
-- Windows between 760 and 900 px wide: the phone layout, whole (the bottom bar, one card at a time),
-  instead of a mix with the desktop one.
+- Windows between 760 and 900 px wide mixed the phone and the desktop layout: now they have the phone's.
+- Desktop: texts that covered each other or were cut in low or narrow windows.
+- Desktop: with nothing connected, the PC's search bar no longer shows with the connection panel.
+- Desktop: *Default battle chart (you)* lists only the charts that exist there.
 
 ## 0.3.0 (2026-12-23)
 

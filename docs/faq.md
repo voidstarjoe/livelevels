@@ -1,6 +1,7 @@
 # FAQ
 
-Questions about a specific backend are on its page too: [mGBA](backends/mgba/README.md#troubleshooting).
+Questions about a specific backend are on its page too:
+[RetroArch](backends/retroarch/README.md#troubleshooting), [mGBA](backends/mgba/README.md#troubleshooting).
 
 ## Connecting
 
@@ -8,8 +9,8 @@ Questions about a specific backend are on its page too: [mGBA](backends/mgba/REA
 
 Check, in this order:
 
-1. **The backend is running** on the host. Some can answer only while the game runs (the
-   mGBA script: not with the game paused).
+1. **The backend is running** on the host. RetroArch: the desktop app is open there, it is what runs the
+   backend. mGBA: the script is loaded and the game is running, not paused.
 2. **The address and port are right** (see [Connect the app](app/README.md#connect)): the port is
    8642 unless you changed it.
 3. **The phone can reach the host**: usually, both on the same Wi-Fi network. Guest
@@ -17,7 +18,8 @@ Check, in this order:
    even on the same network.
 4. **The host's firewall lets the port through.**
 
-Then the backend's own checklist: [mGBA](backends/mgba/README.md#troubleshooting).
+Then the backend's own checklist: [RetroArch](backends/retroarch/README.md#troubleshooting),
+[mGBA](backends/mgba/README.md#troubleshooting).
 
 ### Can I use it away from home?
 
@@ -55,7 +57,9 @@ were checked in the game. If something looks wrong, please open an issue with th
 
 ### Does it change my game or my save?
 
-No. Backends only read the game: they never write to it or to the save file.
+No. Backends only read the game: they never write to it or to the save file. (RetroArch's *Network
+Commands*, which its backend needs, let other devices on your network do more:
+[how to close them](backends/retroarch/README.md#security).)
 
 ## Data
 

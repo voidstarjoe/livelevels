@@ -654,7 +654,7 @@ html.desk.dbattle #dlist { grid-template-rows: minmax(max-content, 1fr) max-cont
 /* the field in a low window: everything closer, yours a little higher (its EXP bar); lower still,
    the page scrolls */
 html.desk #ddetail .dwrap.field { min-height: 49em; }
-@media (max-height: 780px) { html.desk #ddetail .dwrap.field { grid-template-rows: minmax(0, 0.98fr) auto minmax(0, 1.02fr); } }
+@media (max-height: 780px) { html.desk #ddetail .dwrap.field.dbl { grid-template-rows: minmax(0, 0.98fr) auto minmax(0, 1.02fr); } }
 @container pane (max-height: 350px) {
   html.desk #ddetail .dwrap.field .pane .pane-in { grid-template-rows: auto auto minmax(0.2em, 0.8fr) auto minmax(0.3em, 1fr) auto minmax(0.2em, 0.8fr) auto; }
   html.desk #ddetail .dwrap.field.dbl .pane .pane-in { grid-template-rows: auto auto minmax(0.3em, 1fr) auto auto; }
@@ -680,10 +680,26 @@ html.desk #ddetail .pane .pverdict .v-role { display: none; }
     grid-template-rows: auto auto minmax(0.7em, 0.07fr) auto minmax(0.7em, 0.195fr) minmax(5.2em, 0.54fr) minmax(0.7em, 0.195fr) auto; }
 }
 /* the list's VS glows as the phone's battle button; picked, it looks as the sidebar's current item */
+html.desk #rail button.lit svg { color: #ff5a48; animation: lit-glow 2s ease-in-out infinite; } /* (in a battle the sidebar's ball too) */
+@media (prefers-reduced-motion: reduce) { html.desk #rail button.lit svg { animation: none; filter: drop-shadow(0 0 4px rgb(255 90 72 / 0.7)); } }
 html.desk #dlist .dvs b { color: #ff5a48; animation: lit-glow 2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { html.desk #dlist .dvs b { animation: none; filter: drop-shadow(0 0 4px rgb(255 90 72 / 0.7)); } }
 /* a wide pane: the verdict as in the Party view, at the right of the name, the HP bar stopping before it */
 html.desk #ddetail .sverdict { display: none; }
+/* a narrow pane: the HP and EXP bars over the chart too, up to the right edge; the verdict above them:
+   the grade at the right, its words at its left */
+@container pane (max-width: 896px) {
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pane-in {
+    grid-template-areas: "who who" "pv charts" ". charts" "moves charts" ". charts" "stg charts" ". charts" "foot foot"; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane .sverdict { grid-area: who; justify-self: end; align-self: start;
+    display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto auto; column-gap: 1em; justify-items: end; text-align: right; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .sverdict .v-label { grid-area: 1 / 2; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .sverdict .v-grade { grid-area: 2 / 2 / span 2; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .sverdict .v-why { grid-area: 2 / 1; align-self: end; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .sverdict .v-role { grid-area: 3 / 1; align-self: start; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pcharts .pverdict { display: none; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .pcharts:has(.pverdict) { row-gap: 0; }
+}
 @container pane (min-width: 1240px) {
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .sverdict { grid-area: who; justify-self: end; align-self: center; width: 17em;
     display: grid; justify-items: end; text-align: right; gap: 0.1em; }
@@ -725,22 +741,29 @@ html.desk #ddetail .stg .stage-row { grid-template-columns: 2.6em minmax(0, 1fr)
 html.desk #ddetail .dwrap.field:not(.dbl) .pane .stg { width: 100%; }
 html.desk #ddetail .dwrap.field:not(.dbl) .stage-label { text-align: left; }
 html.desk #ddetail .dwrap.field:not(.dbl) .stage-value { text-align: right; }
-/* (yours: the IVs in a small table under the stages, as wide; a low pane: without the total, lower still not there) */
-html.desk #ddetail .dwrap.field:not(.dbl) .pane .stg.with-ivs { grid-template-rows: auto auto; align-content: center;
-  row-gap: clamp(1em, 1em + (100cqh - 430px) * 0.3, 2.8em); }
-html.desk #ddetail .with-ivs .iv-strip { margin-top: 0; font-size: 0.85em;
-  position: relative; top: clamp(0px, (100cqh - 430px) * 0.25, 16px); } /* (lower where there is room, the stages staying where they are) */
-html.desk #ddetail .with-ivs .iv-strip :is(th, td) { text-align: center; padding: 0.1em 0; border: 0; }
-html.desk #ddetail .with-ivs .iv-strip table { font-size: 1em; }
-html.desk #ddetail .with-ivs .iv-strip th { border-bottom: 1px solid var(--border); }
-@container pane (max-height: 430px) {
+/* (a small table under the stages, as wide; a click for the next: yours the IVs, the EVs, the damage
+   taken, a wild one's the damage taken, the IVs; a trainer's: the same room, empty; a low pane:
+   without the caption, lower still not there) */
+html.desk #ddetail .dwrap.field:not(.dbl) .pane .stg.with-ivs { grid-template-rows: max-content max-content; align-content: center;
+  row-gap: clamp(1em, 1em + (100cqh - 455px) * 0.4, 2.8em); }
+html.desk #ddetail .with-ivs .dstrip { display: grid; grid-area: auto; width: 100%; min-height: 0; align-items: start;
+  position: relative; top: clamp(0px, (100cqh - 455px) * 0.35, 16px); } /* (lower where there is room, the stages staying where they are) */
+/* (the damage taken never makes the place higher) */
+html.desk #ddetail .with-ivs .mu-strip { position: absolute; top: 0; left: 0; right: 0; }
+html.desk #ddetail .with-ivs .dstrip table { font-size: 1em; }
+html.desk #ddetail .with-ivs .ev-caption { position: relative; margin-top: 0.15rem; font-size: calc(1em * 0.8 / 0.85); } /* (as the charts': .pcap) */
+@container pane (max-height: 455px) {
   html.desk #ddetail .with-ivs .ev-caption { display: none; }
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .stg.with-ivs { row-gap: 0.6em; }
   html.desk #ddetail .dwrap.field:not(.dbl) .with-ivs .stage-row { line-height: 1.1; }
+}
+@container pane (min-height: 370.02px) and (max-height: 455px) {
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .pane-in:has(.with-ivs) {
     grid-template-rows: auto auto minmax(0.3em, 1fr) auto minmax(0.5em, 1fr) auto minmax(1.7em, 1fr) auto; } /* (the last: the charts' captions, beside) */
 }
-@container pane (max-height: 370px) { html.desk #ddetail .with-ivs .iv-strip { display: none; } }
+@container pane (max-height: 370px) { html.desk #ddetail .with-ivs .dstrip { display: none; } }
+/* (a wide pane has both of a wild one's charts: only the room of its table) */
+@container pane (min-width: 896.02px) { html.desk #ddetail .with-ivs .dstrip.foe { opacity: 0; pointer-events: none; } }
 /* a double, wide panes: the room under the moves in two halves, the stages | the chart (it cycles;
    a trainer's: the damage taken), each in the middle of its half */
 @container pane (min-width: 430px) and (min-height: 350.02px) {

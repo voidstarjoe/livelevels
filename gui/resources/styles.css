@@ -27,6 +27,11 @@
 /* Chrome / Android WebView flash a box over whatever is tapped: off (the
    controls show their own state) */
 html { -webkit-tap-highlight-color: transparent; }
+/* on a computer: the arrow everywhere (never the text cursor over a text), the hand on what can be
+   clicked; only the fields to write in keep theirs */
+html:is(.pc, .desk) { cursor: default; }
+html:is(.pc, .desk) :is(select, label.check, input:is([type="checkbox"], [type="range"], [type="radio"])):not(:disabled) { cursor: pointer; }
+html:is(.pc, .desk) :is(button, select, input):disabled { cursor: default; }
 [hidden] { display: none !important; }
 /* body = column: top bar, then main filling the rest, so the Party screen can
    center its card vertically (when it is shorter than the screen) */

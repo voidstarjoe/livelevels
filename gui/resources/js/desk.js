@@ -109,26 +109,32 @@ function dmgRadar(sp, catalog) {
       const [lx, ly] = pt(cx, cy, R + 1.2 * fs, a);
       return s("text", { class: cls + " tl", x: lx, y: ly + 0.36 * fs, "font-size": fs, "font-weight": 700, "text-anchor": "middle" }, lab);
     });
-    // a dot under the pointer: bigger, with its factor beside it, written as in the moves table
-    const tipText = s("text", { y: 4.3, "font-size": 12, "font-weight": 700, "text-anchor": "middle" });
-    const tip = s("g", { class: "mu-tip", transform: `translate(${cx} ${cy})` }, // (hidden inside the drawing: its box is measured)
-      s("rect", { x: -17, y: -10, width: 34, height: 20, rx: 4 }), tipText);
+    const spokes = types.map((_, k) => { const [x, y] = pt(cx, cy, R, k * 2 * Math.PI / n);
+      return s("line", { x1: cx, y1: cy, x2: x, y2: y, stroke: "#333944" }); });
+    // a dot under the pointer: bigger, with its type and factor beside it: "ELE × .5"
+    const tipText = s("text", { y: 4.3, "font-size": 12, "font-weight": 700, "text-anchor": "middle" }), tipBox = s("rect", { x: -17, y: -10, width: 34, height: 20, rx: 4 });
+    const tip = s("g", { class: "mu-tip", transform: `translate(${cx} ${cy})` }, tipBox, tipText); // (hidden inside the drawing: its box is measured)
     const dots = f.map((v, k) => {
       if (v === 1) return null;
       const [x, y] = pts[k], a = k * 2 * Math.PI / n, cls = tierClass(DAMAGE_TIERS[v]);
       const g = s("g", { class: "mu-pt " + cls }, s("circle", { class: "hit", cx: x, cy: y, r: 11 }),
         s("circle", { class: "fade dot", cx: x, cy: y, r: 3.5, fill: "currentColor" }));
       g.addEventListener("pointerenter", () => {
-        // (away from the types' names: toward the center from an outer dot, outward from an inner one)
-        const [tx, ty] = v === 0 ? [cx, cy - 20] : pt(cx, cy, r(v) + (v > 1 ? -1 : 1) * (20 + 9 * Math.abs(Math.sin(a))), a);
-        tipText.textContent = factorText(v);
+        // (the immunities are all at the center: named together)
+        const named = v === 0 ? types.filter((_, i) => f[i] === 0) : [types[k]];
+        const half = (4 * named.length + 2 + factorText(v).length) * 3.65 + 7;
+        tipText.replaceChildren(...named.map((x) => s("tspan", { class: `type-${typeSlug(x.name)}`, style: "fill: var(--type)" }, x.name.slice(0, 3).toUpperCase() + " ")),
+          s("tspan", {}, `× ${factorText(v)}`));
+        tipBox.setAttribute("x", -half); tipBox.setAttribute("width", 2 * half);
+        // (over or under the dot, on the center's side: away from the types' names, never out of the drawing)
+        const side = Math.max(0, R + fs - half), tx = Math.max(cx - side, Math.min(cx + side, x)), ty = y + (y < cy - 1 ? 22 : -22);
         tip.setAttribute("transform", `translate(${tx} ${ty})`); tip.setAttribute("class", "mu-tip on " + cls);
         g.classList.add("hot");
       });
       g.addEventListener("pointerleave", () => { tip.setAttribute("class", "mu-tip"); g.classList.remove("hot"); });
       return g;
     });
-    return svgOf(W, H, rings, s("polygon", { class: "grow", style: `transform-origin:${cx}px ${cy}px`, points: pts.map((p) => p.join(",")).join(" "),
+    return svgOf(W, H, rings, spokes, s("polygon", { class: "grow", style: `transform-origin:${cx}px ${cy}px`, points: pts.map((p) => p.join(",")).join(" "),
       fill: "#6aa9ff", "fill-opacity": 0.18, stroke: "#6aa9ff", "stroke-width": 1.5 }), labels, dots, tip);
   };
 }
@@ -233,9 +239,18 @@ function drawPanes(animate, only = null) {
     }
     const line = p.querySelector(".with-ivs .iv-strip th")?.getBoundingClientRect();
     const lineY = line?.height ? line.bottom - 0.5 : null; // (a low pane: no table)
-    // narrow pane, the histogram alone: up to the HP bar's top
-    const topY = out.length === 1 && out[0].c.kind === "ev" ? p.querySelector(".bars2 .gbar")?.getBoundingClientRect().top ?? null : null;
+    // narrow pane, one chart: in the room from the moves table's header down
+    let topY = null;
+    const th = out.length === 1 ? p.querySelector(".pane-in:has(.with-ivs) .dmoves th:nth-child(2)") : null;
+    if (th) { const text = document.createRange(); text.selectNodeContents(th); topY = text.getBoundingClientRect().top; }
     if (lineY != null || topY != null || out.some((o) => o.d.classList.contains("dmg"))) levelCharts(out, animate, lineY, topY);
+    // the small table's caption in line with the charts' (never up over its rows: many resistances)
+    const cap = out[0].d.querySelector(".pcap")?.getBoundingClientRect();
+    for (const c of lineY == null ? [] : p.querySelectorAll(".with-ivs .ev-caption")) {
+      c.style.top = "";
+      const r = c.getBoundingClientRect();
+      if (r.height && cap) c.style.top = `${Math.max(0, cap.top - r.top)}px`;
+    }
   }
 }
 // single battle: every drawing as tall as the tallest one, on the same foot; yours: the histogram's
@@ -258,7 +273,8 @@ function levelCharts(out, animate, lineY = null, topY = null) {
     }
   };
   const room = Math.min(...out.map((o) => foot - o.d.getBoundingClientRect().top - 2)); // (nothing cut at the top)
-  let tall = Math.min(room, topY != null ? foot - topY
+  const hist = out[0].c.kind === "ev";
+  let tall = Math.min(room, topY != null && hist ? foot - topY
     : Math.max(...out.map((o) => o.bb.height)) + foot - (was.bottom - 2)); // (the top stays where it was)
   for (const o of out) fit(o, tall);
   // (a radar the width keeps lower: all as tall as it)
@@ -271,6 +287,12 @@ function levelCharts(out, animate, lineY = null, topY = null) {
     if (animate) o.svgEl.classList.add("anim");
     o.d.style.alignContent = "start";
     o.svgEl.style.marginTop = `${foot + 2 - h - o.d.getBoundingClientRect().top}px`;
+    // (one chart, a radar: halfway between the header's line and its caption, which stays there)
+    const cap = o.d.querySelector(".pcap");
+    if (topY == null || hist || !cap) continue;
+    const up = Math.max(0, (cap.getBoundingClientRect().top - topY - o.bb.height) / 2 - (cap.getBoundingClientRect().top - foot));
+    o.svgEl.style.marginTop = `${parseFloat(o.svgEl.style.marginTop) - up}px`;
+    cap.style.marginTop = `${up}px`;
   }
 }
 // in a battle, the list with both sides' teams, VS at its middle: the rows at their usual height if
@@ -353,7 +375,7 @@ function whoBlock(mon, ctx) {
     el("div", { class: "bars2" },
       hp && !mon.isEgg && !ctx.box ? hpBlock(hp, ctx.barKey) : null,
       ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t, ctx.barKey ?? null, mon.level)
-        : ctx.pane && ctx.ally ? expPlace() : null, // (beside yours: the same room, so everything under them lines up)
+        : ctx.expRoom ? expPlace() : null, // (beside or facing yours: the same room, so everything under them lines up)
       mon.isEgg && !mon.waiting ? hatchBlock(mon, snap, t) : null),
     ctx.daycare && !mon.isEgg ? el("div", { class: "dcline" },
       el("span", {}, el("span", { class: "muted" }, t("daycare.steps")), " ", ctx.daycare.steps.toLocaleString("en-US")),
@@ -545,7 +567,7 @@ function fieldView(env) {
   const { snap, t } = env, rules = snap.game?.rules, dbl = !!snap.battle.double;
   wrapEl().className = "dwrap field" + (dbl ? " dbl" : "");
   const pane = (m, a) => {
-    const own = a.side === "player", ctx = { ...deskCtx(env, m, a.side), pane: true };
+    const own = a.side === "player", base = deskCtx(env, m, a.side), ctx = { ...base, pane: true, expRoom: base.ally || (!dbl && !own) };
     const sp = snap.catalog.species[String(m.speciesId)];
     const known = !own && !ctx.trainer && !!m.ivs;
     const result = known ? analyze(m, snap.catalog, rules) : null;
@@ -565,19 +587,30 @@ function fieldView(env) {
     if (cycle.length > 1) { cyc.classList.add("can"); cyc.title = t("desk.nextChart"); cyc.dataset.cycle = cycle.join(" "); cyc.dataset.key = key;
       makers.set(cyc, { lazy, caps }); }
     // a double in a narrow window: the same charts as small tables under the stages (a click: the next)
-    const strips = !dbl ? [] : Object.entries({ iv: own || known ? ivStrip(m, rules ?? {}) : null, ev: own ? evStrip(m, rules ?? {}) : null,
-      dmg: damageStrip(sp, snap.catalog, t) }).filter(([, e]) => e);
-    for (const [k, e] of strips) e.setAttribute("data-k", k);
-    const strip = strips.length ? el("div", { class: "dstrip" + (strips.length > 1 ? " can" : ""), "data-key": key, "data-show": pick,
-      title: strips.length > 1 ? t("desk.nextChart") : null }, strips.map(([, e]) => e)) : null;
+    // (a single battle, yours and a wild one's: under the stages in every window, on its own; a
+    // trainer's: only its room, for the same layout)
+    // (a wild one's: seen only in a narrow pane, with one chart beside; class "foe")
+    const stripOf = (k, first) => {
+      const strips = Object.entries({ iv: own || known ? ivStrip(m, rules ?? {}) : null, ev: own ? evStrip(m, rules ?? {}) : null,
+        dmg: damageStrip(sp, snap.catalog, t) }).filter(([, e]) => e);
+      for (const [x, e] of strips) e.setAttribute("data-k", x);
+      return strips.length ? el("div", { class: "dstrip" + (strips.length > 1 ? " can" : "") + (own ? "" : " foe"), "data-key": k, "data-show": state.chartPick[k] ?? first,
+        title: strips.length > 1 ? t("desk.nextChart") : null }, strips.map(([, e]) => e)) : null;
+    };
+    const strip = dbl ? stripOf(key, pick) : null;
+    const stages = stagesBlock(a, ctx, abilityOf(snap.catalog, m)?.id);
+    if (!dbl && (m.ivs || !own)) {
+      stages.className = "stg with-ivs";
+      stages.append(own || known ? stripOf(key + " strip", own ? "iv" : "dmg")
+        : el("div", { class: "dstrip" }, ivStrip({ ivs: Object.fromEntries(STAT_KEYS.map((k) => [k, 0])) }, rules ?? {})));
+    }
     const who = whoBlock(m, ctx);
     if (result && dbl) who.append(el("b", { class: "wgrade " + tierClass(result.verdict.tier) }, result.verdict.tier)); // (which one to catch)
     const p = el("div", { class: "pane" + (a.hp?.current === 0 ? " fainted" : "") + (ca ? "" : " no-ca") + (typeOf(m, snap) ? ` type-${typeSlug(typeOf(m, snap))}` : ""), "data-key": key },
       el("div", { class: "pane-in" },
         who,
         result && !dbl ? verdictBlock(result, ctx, "sverdict") : null, // (wide pane: beside the name, instead of over the charts)
-        own && !dbl && m.ivs ? el("div", { class: "stg with-ivs" }, stagesBlock(a, ctx, abilityOf(snap.catalog, m)?.id).firstChild, ivStrip(m, rules ?? {}))
-          : stagesBlock(a, ctx, abilityOf(snap.catalog, m)?.id),
+        stages,
         strip,
         el("div", { class: "pcharts" },
           result && !dbl ? verdictBlock(result, ctx, "pverdict") : null,

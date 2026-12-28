@@ -51,6 +51,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   ones' change with a click as in single battles, a trainer's shows the damage taken.
   In a window narrow and high (a tablet upright) the chart is a small table: IVs, EVs, or the
   types it is weak to and resists.
+- Desktop: the *Damage taken* chart has a spoke for each type; the mouse over a point also names the
+  type, e.g. *ELE × .5*.
 - Desktop: *Damage taken* names the types without a background, the types' labels are all equally
   wide, and in a battle the moves keep the room of four, so nothing under them shifts.
 - Phone: the red dot of a Pokémon on the field is at its icon's top left, as on the desktop.
@@ -58,8 +60,15 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   suggested EVs and its growth) and Battle.
 - Desktop: in a battle the page of a Pokémon on the field has the red dot at its icon, as in the list.
 - Desktop, single battles in wide windows: the charts are all equally tall.
-- Desktop, single battles: your Pokémon's IVs in a small table under its stat stages (where the
-  window is high enough), in line with the EV histogram.
+- Desktop, single battles: under your Pokémon's stat stages a small table with its IVs, a click for
+  the EVs, then the damage taken; in narrower windows under a wild one's too:
+  the damage taken, a click for the IVs (where the window is high enough).
+- On a computer: the pointer is the arrow, a hand over what can be clicked, never the text cursor over
+  plain text.
+- Desktop: during a battle the sidebar's ball glows red, as on the phone.
+- Desktop, single battles: the opponent's card has the same layout as yours under the HP bar.
+- Desktop, single battles in narrower windows: the HP and EXP bars take the whole width; a wild
+  Pokémon's verdict is above them, its words at the left of the grade.
 - Desktop, single battles: the stat stages are as wide as the moves table above them.
 - Desktop: in a battle a Pokémon's page no longer shows the stat stages: they are in the VS view.
 - Desktop: the sections one under the other (narrower windows) are all equally tall.

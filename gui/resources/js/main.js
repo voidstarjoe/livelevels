@@ -293,6 +293,8 @@ function updateMainButton() {
   if (!b) return;
   const target = mainTarget();
   b.className = wasInBattle ? "lit" : "";
+  // (the desktop: the sidebar's ball)
+  for (const r of $("rail")?.querySelectorAll?.("[data-rail]") ?? []) if (r.dataset.rail === "party") r.classList.toggle("lit", wasInBattle);
   for (const icon of b.children) { // SVGs: no .hidden property, use the attribute
     const hide = (icon.getAttribute?.("class") ?? icon.className) !== "ico-" + target;
     if (hide) icon.setAttribute("hidden", ""); else icon.removeAttribute("hidden");

@@ -44,13 +44,12 @@
 .tapme { justify-self: start; border-bottom: 1px dotted #6b7484; }
 .pct { font-weight: 700; font-size: 0.85rem; text-align: right; font-variant-numeric: tabular-nums; }
 .bst .pct { font-size: 0.95rem; }
-.profile { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1.1rem; align-items: center; margin-top: 1.1rem; }
-.profile > .big { grid-row: span 2; }
+/* (Hits and Resists share the columns: their middles stay one under the other whatever the language) */
+.profile { display: grid; grid-template-columns: auto max-content minmax(0, 1fr) 2.6rem; gap: 0.3rem 0.5rem; align-items: center; margin-top: 1.1rem; }
+.profile > .big { grid-row: span 2; margin-right: 0.6rem; }
 .profile .pair { font-size: 1.3rem; }
 .profile small { display: block; margin-top: 0.15rem; color: var(--muted); font-size: 0.75rem; }
-.meter { display: grid; grid-template-columns: max-content 1fr 2.6rem; gap: 0.5rem; align-items: center; padding: 0.15rem 0; font-size: 0.8rem; color: var(--muted); }
-.profile { --label: 4.4rem; }
-.meter > span:first-child { min-width: var(--label); }
+.meter { display: grid; grid-column: 2 / -1; grid-template-columns: subgrid; align-items: center; padding: 0.15rem 0; font-size: 0.8rem; color: var(--muted); }
 .meter.win { color: var(--text); }
 .track { position: relative; height: 0.55rem; border-radius: 3px; background: #262b35; }
 .fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: #5c6679; }

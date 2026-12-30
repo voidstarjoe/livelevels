@@ -48,6 +48,8 @@ The **second**:
 - after a defense: its attack, if it hits harder than half of the final forms; otherwise Spe, if it is its
   highest stat; otherwise the next stat that makes it resist.
 
+Two equal defenses (Hariyama in Gen 3) count as one stat and share its EVs.
+
 Some notes come with it: when the choice hangs on a TM or a tutor, when a specimen could do better on the
 other side, when its strength may be its support moves, which this analysis doesn't measure.
 

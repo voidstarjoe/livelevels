@@ -242,7 +242,6 @@ function section(key, hint, content) {
   return box;
 }
 
-const side = (attack) => t(attack === "atk" ? "atlas.physical" : "atlas.special");
 const kinds = { atk: "physical", spa: "special" };
 // where a move comes from: its own level first, else the level of an earlier or later stage
 function source(m, id) {
@@ -302,34 +301,39 @@ function aboutResists(id, f) {
 }
 const aboutPair = (id, f) => [pairText(index.profile(f)), [t("atlas.about.pair"), ...why(f, index.profile(f)), countedAs(id, f)]];
 
-// why those two stats
+// why those two stats: a title and a sentence for each
+const heading = (key) => el("div", { class: "sub" }, t(key));
+const strong = (text) => el("b", {}, text);
 function why(f, p) {
-  if (p.oddity) return [t("atlas.odd." + p.oddity)];
-  const first = p.first[0], out = [], label = (k) => STAT_LABELS[k], v = { hits: pct(p.hit), resists: pct(p.resist), second: label(p.second), n: n() };
-  if (first === "atk" || first === "spa") {
-    out.push(t("atlas.why.attack", { ...v, move: moveName(p.best[p.attack].id), side: side(p.attack), first: label(first) }));
-    out.push(t(p.second === "spe" ? "atlas.why.attackSpe" : "atlas.why.attackHp"));
-    // a defense can give more than the HP, against half of the attacks
-    const d = p.gain.def >= p.gain.spd ? "def" : "spd";
-    if (p.second === "hp" && p.gain[d] > p.gain.hp + 0.5) out.push(t("atlas.why.defense." + d, { gain: Math.round(2 * p.gain[d]), hp: Math.round(p.gain.hp) }));
-  } else {
-    out.push(t("atlas.why.resist", { ...v, first: p.first.map(label).join(", ") }));
-    if (p.second) out.push(t(p.second === p.attack ? "atlas.why.resistAttack" : p.second === "spe" ? "atlas.why.resistSpe" : "atlas.why.resistMore", v));
-  }
-  const other = p.attack === "atk" ? "spa" : "atk";
-  if (p.open && p.best[other]) out.push(t("atlas.why.open", { side: side(p.attack), other: label(other), move: moveName(p.best[other].id) }));
-  return out;
+  if (p.oddity) return [el("p", {}, t("atlas.odd." + p.oddity))];
+  const attacks = p.first[0] === "atk" || p.first[0] === "spa", m = p.attack && p.best[p.attack];
+  const parts = { hits: pctMark(p.hit), resists: pctMark(p.resist), stat: strong(STAT_LABELS[p.first[0]]), other: strong(STAT_LABELS[p.first[1]] ?? ""),
+    move: strong(m ? moveName(m.id) : ""), attack: strong(m ? STAT_LABELS[p.attack] : "") };
+  // (attack is also the choice of who stands out in neither: a wall has to resist more than half of the others)
+  const first = attacks ? (p.resist > p.hit ? "neither" : "attack") : p.first.length > 1 ? "resistBoth" : "resist";
+  const second = p.second === p.attack ? "attack" : p.second === "spe" && attacks ? "speAfter" : p.second;
+  return [heading("atlas.primary"), el("p", {}, rich("atlas.why." + first, parts)),
+    p.second ? [heading("atlas.secondary"), el("p", {}, strong(STAT_LABELS[p.second]), ": ", rich("atlas.second." + second, { stat: STAT_LABELS[p.first[0]], move: strong(m ? moveName(m.id) : "") }))] : null].flat().filter(Boolean);
+}
+// what else could be done, in the Training section only
+function otherWays(p) {
+  if (p.oddity) return [];
+  const out = [], d = p.gain.def >= p.gain.spd ? "def" : "spd", other = p.attack === "atk" ? "spa" : "atk";
+  // a defense can give more than the HP, against half of the attacks
+  if (p.first[0] === p.attack && p.second === "hp" && p.gain[d] > p.gain.hp + 0.5) out.push(rich("atlas.why.defense." + d, { stat: strong(STAT_LABELS[d]) }, { gain: Math.round(2 * p.gain[d]), hp: Math.round(p.gain.hp) }));
+  if (p.open && p.best[other]) out.push(rich("atlas.why.open", { stat: strong(STAT_LABELS[other]), move: strong(moveName(p.best[other].id)) }));
+  return out.length ? [heading("atlas.otherWays"), ...out.map((x) => el("p", {}, x))] : [];
 }
 function training(f, p) {
   const natures = index.natures(f), top = natures && Math.max(...natures);
   const row = (name, cell) => el("tr", {}, el("td", {}, name), ORDER.map((k) => el("td", { class: trains(p, k) ? "key" : null }, cell(k))));
-  const sub = (key) => el("div", { class: "sub" }, t(key));
   const lowered = [0, 1, 2, 3, 4].map((i) => natureEffect(((i + 1) % 5) * 5 + i).down), raised = [0, 1, 2, 3, 4].map((i) => natureEffect(i * 5 + ((i + 1) % 5)).up);
-  return [why(f, p).map((x) => el("p", {}, x)), sub("atlas.evsIvs"),
+  const evs = (k) => (!trains(p, k) ? "" : p.first.length > 1 && p.second && p.first.includes(k) ? "126" : "252"); // (two equal defenses share the first stat's)
+  return [why(f, p), otherWays(p), heading("atlas.evsIvs"),
     el("table", { class: "points" }, el("tbody", {}, el("tr", {}, el("th", {}), ORDER.map((k) => el("th", {}, STAT_LABELS[k]))),
-      row("EVs", (k) => (trains(p, k) ? "252" : "")), row("IVs", (k) => (p.weights[k] ? `×${+p.weights[k].toFixed(1)}` : "–")))),
+      row("EVs", evs), row("IVs", (k) => (p.weights[k] ? `×${+p.weights[k].toFixed(1)}` : "–")))),
     el("p", { class: "cap" }, t("atlas.pointsNote")),
-    natures ? [sub("atlas.natures"), el("div", { class: "natures" }, el("span", {}), lowered.map((k) => el("span", { class: "h" }, `-${STAT_LABELS[k]}`)),
+    natures ? [heading("atlas.natures"), el("div", { class: "natures" }, el("span", {}), lowered.map((k) => el("span", { class: "h" }, `-${STAT_LABELS[k]}`)),
       raised.map((k, i) => [el("span", { class: "h" }, `+${STAT_LABELS[k]}`), lowered.map((_, j) => { const x = natures[i * 5 + j];
         return el("span", { class: "nat" + (x >= top - 0.002 ? " best" : "") }, NATURES[i * 5 + j], el("b", { class: tierClass(rarityGrade(x)) }, pct(100 * x))); })])),
     el("p", { class: "cap" }, t("atlas.naturesNote", { name: nameOf(f) }))] : null];
@@ -339,7 +343,7 @@ const allMoves = new Set(); // the final forms whose list is open in full
 const SHOWN_MOVES = 9;
 function moves(id, f) {
   const all = index.moves(f), of = (kind) => all.filter((m) => m.kind === kind), attacks = of("attack"), top = attacks[0]?.force;
-  const full = allMoves.has(f) || attacks.length <= SHOWN_MOVES, sub = (key) => el("div", { class: "sub" }, t(key));
+  const full = allMoves.has(f) || attacks.length <= SHOWN_MOVES;
   const row = (m, best = false) => {
     const x = catalog.moves[m.id], recoil = m.recoil ? el("span", { class: "recoil" }, t("atlas.recoilTag")) : null;
     return el("div", { class: "mv" + (best ? " best-mv" : "") }, typeBadge(catalog.types[x.type]), el("span", { class: "nm" }, x.name),
@@ -350,9 +354,9 @@ function moves(id, f) {
       el("span", { class: "rk" + (m.rank === 1 ? " top" : "") }, m.rank ? t("atlas.rank", { rank: m.rank, n: m.of }) : ""));
   };
   const out = [];
-  if (attacks.length) out.push(sub("atlas.bestMove"), row(attacks[0], true), el("p", { class: "cap" }, t("atlas.movesNote", { name: nameOf(f) })),
+  if (attacks.length) out.push(heading("atlas.bestMove"), row(attacks[0], true), el("p", { class: "cap" }, t("atlas.movesNote", { name: nameOf(f) })),
     (full ? attacks : attacks.slice(0, SHOWN_MOVES)).slice(1).map((m) => row(m)));
-  if (full) for (const [kind, key] of [["unranked", "atlas.unranked"], ["status", "atlas.statusMoves"]]) if (of(kind).length) out.push(sub(key), of(kind).map((m) => row(m)));
+  if (full) for (const [kind, key] of [["unranked", "atlas.unranked"], ["status", "atlas.statusMoves"]]) if (of(kind).length) out.push(heading(key), of(kind).map((m) => row(m)));
   if (attacks.length > SHOWN_MOVES) out.push(button("show-all", full ? t("atlas.fewerMoves") : t("atlas.allMoves", { n: all.length }), () => {
     if (!allMoves.delete(f)) allMoves.add(f);
     refresh();

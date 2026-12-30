@@ -75,7 +75,7 @@
 #atlas-card .analysis.open .an-inner { overflow: hidden; touch-action: auto; }
 #atlas-card .sections .an-inner > :last-child { margin-bottom: 1.1rem; }
 #atlas-card .sections p { margin: 0 0 0.7rem; }
-#atlas-card .sub { margin: 1.1rem 0 0.4rem; color: var(--muted); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; }
+:is(#atlas-card, #atlas-pop) .sub { margin: 1.1rem 0 0.4rem; color: var(--muted); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; }
 #atlas-card .sub:first-child { margin-top: 0.2rem; }
 #atlas-card .sections .cap { color: var(--muted); font-size: 0.75rem; margin-top: 0.5rem; }
 #atlas-card table.points { font-size: 0.8rem; }

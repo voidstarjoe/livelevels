@@ -13,7 +13,7 @@ import (
 
 // CatalogData is the catalog's data version, the mGBA backend's (dto.lua CATALOG_DATA): the two
 // give the same catalog, so an app that kept one doesn't fetch the other.
-const CatalogData = 2
+const CatalogData = 3
 
 const (
 	romBase    = 0x08000000
@@ -187,6 +187,23 @@ func (r *ROM) machines(sp int) []int {
 	return out
 }
 
+// tutors: the moves people teach that a species can learn (indexes into the catalog's tutors)
+func (r *ROM) tutors(sp int) []int {
+	out, n := []int{}, r.p.TutorCount
+	mask := r.at(r.p.Addr.TutorLearnsets+uint32(sp*r.p.TutorBytes), r.p.TutorBytes)
+	for i := 0; i < n; i++ {
+		if mask[i/8]>>(i%8)&1 == 1 {
+			out = append(out, i)
+		}
+	}
+	for i, e := range r.p.TutorExtra {
+		if e.Species == sp {
+			out = append(out, n+i)
+		}
+	}
+	return out
+}
+
 // items: the unused ones are called "????????", with ID 0; the first entry that is neither
 // ends the table
 func (r *ROM) items() map[int]string {
@@ -220,7 +237,7 @@ func (r *ROM) typeChart() [][3]float64 {
 func (r *ROM) makeCatalog() contract.Catalog {
 	a := &r.p.Addr
 	c := contract.Catalog{V: contract.Version, DataVersion: CatalogData, RomID: r.id, Species: map[int]contract.Species{},
-		Abilities: map[int]contract.Ability{}, Types: typeNames, Machines: []int{}, Items: r.items(),
+		Abilities: map[int]contract.Ability{}, Types: typeNames, Machines: []int{}, Tutors: []int{}, Items: r.items(),
 		Moves: map[int]contract.MoveInfo{}, TypeChart: r.typeChart(), Locations: map[int]string{}}
 	eggs := r.eggMoves()
 	var add func(int)
@@ -232,7 +249,7 @@ func (r *ROM) makeCatalog() contract.Catalog {
 		s := contract.Species{Name: r.text(a.SpeciesNames+uint32(sp)*11, 11), BaseStats: stats(b), Types: []int{int(b[6])},
 			GrowthRate: int(b[19]), GenderRatio: int(b[16]), Abilities: []int{int(b[22]), int(b[23])},
 			Evolutions: r.evolutions(sp), EggCycles: int(b[17]), EggGroups: []int{int(b[20]), int(b[21])},
-			Learnset: r.learnset(sp), EggMoves: append([]int{}, eggs[sp]...), Machines: r.machines(sp)}
+			Learnset: r.learnset(sp), EggMoves: append([]int{}, eggs[sp]...), Machines: r.machines(sp), Tutors: r.tutors(sp)}
 		if b[7] != b[6] {
 			s.Types = append(s.Types, int(b[7]))
 		}
@@ -265,6 +282,12 @@ func (r *ROM) makeCatalog() contract.Catalog {
 	}
 	for i := 0; i < r.p.MachineCount; i++ {
 		c.Machines = append(c.Machines, r.u16(a.MachineMoves+uint32(i)*2))
+	}
+	for i := 0; i < r.p.TutorCount; i++ {
+		c.Tutors = append(c.Tutors, r.u16(a.TutorMoves+uint32(i)*2))
+	}
+	for _, e := range r.p.TutorExtra {
+		c.Tutors = append(c.Tutors, e.Move)
 	}
 	for id := 1; id < r.p.MoveCount; id++ {
 		e := r.at(a.BattleMoves+uint32(id)*12, 12)

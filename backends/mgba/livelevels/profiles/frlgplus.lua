@@ -42,6 +42,11 @@ return {
   moveCount = 355,     -- move IDs 1..354
   machineCount = 58,   -- TM01..TM50, HM01..HM08
   tmhmFormat = "list", -- FRLG+ change: a u8 list of machines per species (vanilla: a 64-bit mask)
+  tutorCount = 33,     -- moves taught by people: FRLG+ has more than FireRed's 15 (Emerald's and three more)
+  tutorBytes = 8,      -- a species' mask of them: u64 (FRLG+), u32 (Emerald)
+  -- three more in the game's code, not in its tables (party_menu.c CanLearnTutorMove): Frenzy Plant,
+  -- Blast Burn, Hydro Cannon, each for one species
+  tutorExtra = { { move = 338, species = 3 }, { move = 307, species = 6 }, { move = 308, species = 9 } },
   locationCount = 213, -- map sections with a name (the met location of a Pokemon)
   rules = {
     ivMax = 31,
@@ -110,5 +115,8 @@ return {
     machineMoves      = 0x084F14F0, -- sTMHMMoves, u16 move per machine (2 refs; Focus Punch, Dragon
                                     -- Claw, Water Pulse...; HMs Cut Fly Surf Strength Flash Rock Smash
                                     -- Waterfall Dive)
+    tutorMoves        = 0x084EFED4, -- sTutorMoves, u16 per tutor move (1 ref; Mega Punch, Swords Dance...)
+    tutorLearnsets    = 0x084EFF18, -- sTutorLearnsets, a mask per species (1 ref; the same as FRLG+'s
+                                    -- tutor_learnsets.h for all 386 species)
   },
 }

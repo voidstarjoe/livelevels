@@ -197,6 +197,31 @@ function R.machines(sp)
   return out
 end
 
+-- The moves people teach (tutors): { move, ... }; the last ones are the profile's
+-- extras, which the game keeps in its code.
+function R.tutorMoves()
+  local out, a = {}, ctx.addr
+  if not a.tutorMoves then return out end
+  for i = 0, ctx.profile.tutorCount - 1 do out[i + 1] = ctx.r16(a.tutorMoves + i * 2) end
+  for _, e in ipairs(ctx.profile.tutorExtra or {}) do out[#out + 1] = e.move end
+  return out
+end
+
+-- The tutor moves a species can learn: { index, ... } (0-based, in R.tutorMoves' order).
+function R.tutors(sp)
+  local out, a = {}, ctx.addr
+  if not R.validSpecies(sp) or not a.tutorLearnsets then return out end
+  local n, bytes = ctx.profile.tutorCount, ctx.profile.tutorBytes
+  for i = 0, n - 1 do
+    local word = ctx.r32(a.tutorLearnsets + sp * bytes + (i // 32) * 4)
+    if (word >> (i % 32)) & 1 == 1 then out[#out + 1] = i end
+  end
+  for i, e in ipairs(ctx.profile.tutorExtra or {}) do
+    if e.species == sp then out[#out + 1] = n + i - 1 end
+  end
+  return out
+end
+
 -- EXP needed to reach `level` for a growth rate (0-5)
 function R.expForLevel(growth, level)
   return ctx.r32(ctx.addr.expTables + (growth * 101 + level) * 4)

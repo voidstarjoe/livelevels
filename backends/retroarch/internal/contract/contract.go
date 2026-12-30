@@ -286,6 +286,7 @@ type Species struct {
 	Learnset    [][2]int    `json:"learnset"`
 	EggMoves    []int       `json:"eggMoves"`
 	Machines    []int       `json:"machines"`
+	Tutors      []int       `json:"tutors"`
 }
 
 type Ability struct {
@@ -310,6 +311,7 @@ type Catalog struct {
 	Abilities   map[int]Ability  `json:"abilities"`
 	Types       []string         `json:"types"`
 	Machines    []int            `json:"machines"`
+	Tutors      []int            `json:"tutors"`
 	Items       map[int]string   `json:"items"`
 	Moves       map[int]MoveInfo `json:"moves"`
 	TypeChart   [][3]float64     `json:"typeChart"`

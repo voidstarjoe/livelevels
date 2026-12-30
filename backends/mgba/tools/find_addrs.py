@@ -184,3 +184,10 @@ for off in find_all(bytes([5, 8, 9, 10, 16, 18, 20, 21, 26, 31, 35, 41, 42, 43, 
     for p in find_all(struct.pack("<I", 0x08000000 + off)):
         if refs(0x08000000 + p - 4):
             print(f"gTMHMLearnsets 0x{0x08000000 + p - 4:08X} ({refs(0x08000000 + p - 4)} refs; list format)")
+# sTutorMoves: Mega Punch, Swords Dance, Mega Kick, Body Slam (a u16 each); sTutorLearnsets (a mask per
+# species, u32 or u64) starts at the next word with references
+for off in find_all(u16s(5, 14, 25, 34)):
+    print(f"sTutorMoves 0x{0x08000000 + off:08X} ({refs(0x08000000 + off)} refs)")
+    for p in range(off + 30, off + 80):
+        if p % 4 == 0 and refs(0x08000000 + p):
+            print(f"sTutorLearnsets 0x{0x08000000 + p:08X} ({refs(0x08000000 + p)} refs)")

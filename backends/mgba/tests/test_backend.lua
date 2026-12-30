@@ -224,6 +224,13 @@ do
   assert(bulba.machines[1] == 5 and bulba.machines[2] == 8, "Bulbasaur's machines: TM06, TM09...")
   assert(#cat.machines == 58 and cat.machines[1] == 264 and cat.machines[51] == 15 and cat.machines[58] == 291,
     "machine moves: TM01 Focus Punch, HM01 Cut, HM08 Dive")
+  -- (tutor_learnsets.h; the three in the code only for their own species)
+  assert(#cat.tutors == 36 and cat.tutors[1] == 5 and cat.tutors[33] == 143 and cat.tutors[36] == 308,
+    "tutor moves: Mega Punch ... Sky Attack, then Frenzy Plant, Blast Burn, Hydro Cannon")
+  assert(#bulba.tutors == 12 and bulba.tutors[1] == 1 and bulba.tutors[2] == 3 and bulba.tutors[12] == 29,
+    "Bulbasaur's tutor moves: Swords Dance, Body Slam ... Fury Cutter")
+  local venusaur, blastoise = cat.species["3"].tutors, cat.species["9"].tutors
+  assert(venusaur[#venusaur] == 33 and blastoise[#blastoise] == 35, "Frenzy Plant for Venusaur, Hydro Cannon for Blastoise")
   assert(bulba.eggCycles == 20 and bulba.eggGroups[1] == 1 and bulba.eggGroups[2] == 7, "egg cycles, egg groups")
   local eggSpecies = 0
   for _, sp in pairs(cat.species) do if #sp.eggMoves > 0 then eggSpecies = eggSpecies + 1 end end

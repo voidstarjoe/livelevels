@@ -14,7 +14,7 @@ dto.VERSION = 2
 -- The catalog's data version: raised whenever what the catalog holds or how it is read from
 -- the ROM changes (a new field, a decoding fix), so a GUI keeping an older one fetches it again.
 -- 1: everything up to the breeding data; 2: the full western character set (NIDORAN♀...).
-dto.CATALOG_DATA = 2
+dto.CATALOG_DATA = 3
 local KEYS = { "hp", "atk", "def", "spe", "spa", "spd" }
 
 local function stats6(a)
@@ -162,6 +162,7 @@ local function buildCatalog(speciesIds)
       learnset = json.array(rom.learnset(sp)),
       eggMoves = json.array(eggMoves[sp] or {}),
       machines = json.array(rom.machines(sp)),
+      tutors = json.array(rom.tutors(sp)),
     }
     for _, id in ipairs(ab) do
       local name = rom.abilityName(id)
@@ -172,7 +173,8 @@ local function buildCatalog(speciesIds)
   for _, sp in ipairs(speciesIds) do add(sp) end
   local types = json.array()
   for id = 0, #rom.TYPE_NAMES do types[id + 1] = rom.TYPE_NAMES[id] end
-  return { species = species, abilities = abilities, types = types, machines = json.array(rom.machineMoves()) }
+  return { species = species, abilities = abilities, types = types, machines = json.array(rom.machineMoves()),
+    tutors = json.array(rom.tutorMoves()) }
 end
 
 -- The Pokemon on the field, found by personality (not by party index: while
@@ -338,7 +340,7 @@ local function fullCatalog()
     c.expMax = json.array()
     for g = 0, 5 do c.expMax[g + 1] = rom.expForLevel(g, 100) end
     full.text = json.encode({ v = dto.VERSION, dataVersion = dto.CATALOG_DATA, romId = id, species = c.species, abilities = c.abilities, types = c.types,
-      machines = c.machines, items = c.items, moves = c.moves, typeChart = c.typeChart, locations = c.locations, expMax = c.expMax })
+      machines = c.machines, tutors = c.tutors, items = c.items, moves = c.moves, typeChart = c.typeChart, locations = c.locations, expMax = c.expMax })
   end
   return full
 end

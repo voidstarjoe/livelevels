@@ -32,6 +32,8 @@ return {
   moveCount = 355,
   machineCount = 58,
   tmhmFormat = "mask", -- a 64-bit mask per species
+  tutorCount = 30,     -- moves taught by people
+  tutorBytes = 4,      -- a u32 mask of them per species
   locationCount = 213,
   mapNameStride = 8, mapNameOffset = 4, -- gRegionMapEntries: {x, y, width, height, name ptr}
   rules = {
@@ -82,5 +84,7 @@ return {
     eggMoves          = 0x0832ADD8, -- u16 list (2 refs)
     tmhmLearnsets     = 0x0831E898, -- u32[2] mask per species (4 refs)
     machineMoves      = 0x08616040, -- u16 per machine (2 refs)
+    tutorMoves        = 0x0861500C, -- gTutorMoves, u16 per tutor move (3 refs)
+    tutorLearnsets    = 0x08615048, -- sTutorLearnsets, a mask per species (1 ref; the same as pokeemerald's)
   },
 }

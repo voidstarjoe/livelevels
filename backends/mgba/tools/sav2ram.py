@@ -54,6 +54,8 @@ LEVEL_UP_LEARNSETS = 0x08288C50  # ROM gLevelUpLearnsets (u32 ptr per species to
 EGG_MOVES = 0x0828A4C4  # ROM gEggMoves (u16: 20000 + species, moves...; 0xFFFF end)
 TMHM_LEARNSETS = 0x0827E6D0  # ROM gTMHMLearnsets (FRLG+: u32 ptr per species to u8 lists, 0xFF end)
 MACHINE_MOVES = 0x084F14F0  # ROM sTMHMMoves (u16 per machine, 58)
+TUTOR_MOVES = 0x084EFED4  # ROM sTutorMoves (u16 each, 33)
+TUTOR_LEARNSETS = 0x084EFF18  # ROM sTutorLearnsets (u64 mask per species)
 SAVE_BLOCK2_PTR = 0x03005010  # gSaveBlock2Ptr (FRLG+); trainer ID at +0x0A
 FAKE_STORAGE = 0x02029000
 FAKE_SAVE_BLOCK2 = 0x02038000  # arbitrary EWRAM spot; only the name and trainer ID are filled
@@ -158,6 +160,8 @@ def main():
         regions[LEVEL_UP_LEARNSETS] = rom[LEVEL_UP_LEARNSETS - 0x08000000:LEVEL_UP_LEARNSETS - 0x08000000 + 412 * 4]
         regions[TMHM_LEARNSETS] = rom[TMHM_LEARNSETS - 0x08000000:TMHM_LEARNSETS - 0x08000000 + 412 * 4]
         regions[MACHINE_MOVES] = rom[MACHINE_MOVES - 0x08000000:MACHINE_MOVES - 0x08000000 + 58 * 2]
+        regions[TUTOR_MOVES] = rom[TUTOR_MOVES - 0x08000000:TUTOR_MOVES - 0x08000000 + 33 * 2]
+        regions[TUTOR_LEARNSETS] = rom[TUTOR_LEARNSETS - 0x08000000:TUTOR_LEARNSETS - 0x08000000 + 412 * 8]
         for sp in range(412):
             ptr = struct.unpack_from("<I", rom, LEVEL_UP_LEARNSETS - 0x08000000 + 4 * sp)[0] - 0x08000000
             end = ptr

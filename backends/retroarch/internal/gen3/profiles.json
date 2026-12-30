@@ -1,5 +1,5 @@
 [{
-  "addr": {"abilityDescs":136804276,"abilityNames":136804588,"baseStats":136838176,"battleMons":33700708,"battleMoves":136808624,"battleTypeFlags":33696460,"battlerPartyIdx":33700686,"battlersCount":33700684,"eggMoves":136881348,"enemyParty":33701804,"evolutions":136858608,"expTables":136834944,"gMainInBattle":50345257,"heldItemIcon":139399408,"heldItemPal":139399472,"items":138822728,"levelUpLearnsets":136875088,"machineMoves":139400432,"mapNames":138922252,"monIconPalIdx":138793288,"monIconPals":138793728,"monIcons":138791528,"moveNames":136768832,"nationalDex":136813722,"playerParty":33702404,"playerPartyCount":33701801,"pokemonStoragePtr":50352148,"questLogState":33795050,"saveBlock1Ptr":50352140,"saveBlock2Ptr":50352144,"speciesNames":136764300,"tmhmLearnsets":136832720,"trainerClassNames":136726188,"trainerOpponentA":33784590,"trainers":136727580,"typeEffectiveness":136801532},
+  "addr": {"abilityDescs":136804276,"abilityNames":136804588,"baseStats":136838176,"battleMons":33700708,"battleMoves":136808624,"battleTypeFlags":33696460,"battlerPartyIdx":33700686,"battlersCount":33700684,"eggMoves":136881348,"enemyParty":33701804,"evolutions":136858608,"expTables":136834944,"gMainInBattle":50345257,"heldItemIcon":139399408,"heldItemPal":139399472,"items":138822728,"levelUpLearnsets":136875088,"machineMoves":139400432,"mapNames":138922252,"monIconPalIdx":138793288,"monIconPals":138793728,"monIcons":138791528,"moveNames":136768832,"nationalDex":136813722,"playerParty":33702404,"playerPartyCount":33701801,"pokemonStoragePtr":50352148,"questLogState":33795050,"saveBlock1Ptr":50352140,"saveBlock2Ptr":50352144,"speciesNames":136764300,"tmhmLearnsets":136832720,"trainerClassNames":136726188,"trainerOpponentA":33784590,"trainers":136727580,"tutorLearnsets":139394840,"tutorMoves":139394772,"typeEffectiveness":136801532},
   "daycare": {"monSize":140,"places":[{"count":1,"id":"route5","offset":15512},{"count":2,"eggPid":280,"eggSteps":284,"id":"fourIsland","offset":12156}],"steps":136},
   "engine": "gen3",
   "family": "frlgplus",
@@ -16,10 +16,13 @@
   "rivalNameOffset": 14924,
   "rules": {"evCapStat":252,"evCapTotal":510,"hatchAbilities":true,"ivMax":31,"maxLevel":100,"natureBoost":[110,90],"physicalSpecial":"by-type","timeEvolutions":"location"},
   "tmhmFormat": "list",
+  "tutorBytes": 8,
+  "tutorCount": 33,
+  "tutorExtra": [{"move":338,"species":3},{"move":307,"species":6},{"move":308,"species":9}],
   "verified": [{"crc32":"964763c0","edition":"the latest FRLG+ patch on FireRed (USA) 1.0"}]
 },
 {
-  "addr": {"abilityDescs":137476820,"abilityNames":137475803,"baseStats":137495500,"battleMons":33702020,"battleMoves":137480344,"battleTypeFlags":33697772,"battlerPartyIdx":33701998,"battlersCount":33701996,"eggMoves":137539032,"enemyParty":33703748,"evolutions":137515804,"expTables":137492268,"gMainInBattle":50341625,"heldItemIcon":140598832,"heldItemPal":140598896,"items":139999648,"levelUpLearnsets":137532284,"machineMoves":140599360,"mapNames":140121212,"monIconPalIdx":139969416,"monIconPals":139969856,"monIcons":139967656,"moveNames":137467772,"nationalDex":137485442,"playerParty":33703148,"playerPartyCount":33703145,"pokemonStoragePtr":50355604,"saveBlock1Ptr":50355596,"saveBlock2Ptr":50355600,"speciesNames":137463240,"tmhmLearnsets":137488536,"trainerClassNames":137428180,"trainerOpponentA":33786826,"trainers":137429040,"typeEffectiveness":137473256},
+  "addr": {"abilityDescs":137476820,"abilityNames":137475803,"baseStats":137495500,"battleMons":33702020,"battleMoves":137480344,"battleTypeFlags":33697772,"battlerPartyIdx":33701998,"battlersCount":33701996,"eggMoves":137539032,"enemyParty":33703748,"evolutions":137515804,"expTables":137492268,"gMainInBattle":50341625,"heldItemIcon":140598832,"heldItemPal":140598896,"items":139999648,"levelUpLearnsets":137532284,"machineMoves":140599360,"mapNames":140121212,"monIconPalIdx":139969416,"monIconPals":139969856,"monIcons":139967656,"moveNames":137467772,"nationalDex":137485442,"playerParty":33703148,"playerPartyCount":33703145,"pokemonStoragePtr":50355604,"saveBlock1Ptr":50355596,"saveBlock2Ptr":50355600,"speciesNames":137463240,"tmhmLearnsets":137488536,"trainerClassNames":137428180,"trainerOpponentA":33786826,"trainers":137429040,"tutorLearnsets":140595272,"tutorMoves":140595212,"typeEffectiveness":137473256},
   "daycare": {"monSize":140,"places":[{"count":2,"eggPid":280,"eggSteps":284,"id":"route117","offset":12336}],"steps":136},
   "engine": "gen3",
   "family": "emerald",
@@ -36,5 +39,7 @@
   "name": "Pokemon Emerald",
   "rules": {"evCapStat":255,"evCapTotal":510,"hatchAbilities":true,"ivMax":31,"maxLevel":100,"natureBoost":[110,90],"physicalSpecial":"by-type","timeEvolutions":"clock"},
   "tmhmFormat": "mask",
+  "tutorBytes": 4,
+  "tutorCount": 30,
   "verified": [{"crc32":"1f1c08fb","edition":"Emerald (USA, Europe)"}]
 }]

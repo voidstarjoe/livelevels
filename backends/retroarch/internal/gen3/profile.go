@@ -37,6 +37,8 @@ type Profile struct {
 	}
 	MoveCount, MachineCount, LocationCount int
 	TMHMFormat                             string
+	TutorCount, TutorBytes                 int
+	TutorExtra                             []struct{ Move, Species int } // in the game's code, not in its tables
 	MapNameStride, MapNameOffset           uint32
 	Rules                                  contract.Rules
 	Addr                                   struct {
@@ -54,6 +56,7 @@ type Profile struct {
 		BattleMoves, MoveNames, TypeEffectiveness, MapNames uint32
 		LevelUpLearnsets, EggMoves                          uint32
 		TMHMLearnsets, MachineMoves                         uint32
+		TutorMoves, TutorLearnsets                          uint32
 	}
 }
 

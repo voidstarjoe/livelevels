@@ -4,6 +4,11 @@ What changed in each release of the mGBA backend (`livelevels-mgba-<version>.zip
 the next release collect under "Unreleased"; at release time that heading becomes the version and
 its text goes into the GitHub release, with the app versions it works with.
 
+## Unreleased
+
+### New
+- The game's data include the moves taught by people (move tutors), for the app's species analysis.
+
 ## 0.3.1 (2026-12-28)
 
 Works with app 0.1.0 and later (contract v2).

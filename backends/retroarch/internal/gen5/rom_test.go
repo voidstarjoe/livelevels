@@ -86,6 +86,14 @@ func TestCatalog(t *testing.T) {
 		return false
 	}
 	eq("who learns what", []bool{can(18, "Fly"), can(7, "Surf"), can(498, "Wild Charge"), can(498, "Fly"), can(68, "Rock Smash")}, []bool{true, true, true, false, true})
+	taught := func(sp int) (out []string) {
+		for _, i := range c.Species[sp].Tutors {
+			out = append(out, c.Moves[c.Tutors[i]].Name)
+		}
+		return out
+	}
+	eq("tutors", [][]string{taught(497), taught(6), taught(445), taught(506)},
+		[][]string{{"Grass Pledge", "Frenzy Plant"}, {"Fire Pledge", "Blast Burn"}, {"Draco Meteor"}, nil})
 	eq("places", []string{c.Locations[4], c.Locations[16], c.Locations[30001], c.Locations[60002]}, []string{"Nuvema Town", "Route 3", "Link Trade", "Day-Care Couple"})
 	eq("items", []string{c.Items[4], c.Items[17], c.Items[576]}, []string{"Poké Ball", "Potion", "Dream Ball"})
 	eq("EXP", c.ExpMax, []int{1000000, 600000, 1640000, 1059860, 800000, 1250000})

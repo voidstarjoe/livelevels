@@ -30,7 +30,7 @@ function gameEntry(snap, key, seenAt) {
 }
 
 // the catalog's data version this GUI expects (contract: catalog.dataVersion)
-export const CATALOG_DATA = 2;
+export const CATALOG_DATA = 3;
 
 export function createData({ store, fetchJson, base, onChange = () => {}, now = () => Date.now(), saveDelayMs = 2000 }) {
   const catalogs = new Map(), catalogLoads = new Map();

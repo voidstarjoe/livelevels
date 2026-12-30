@@ -15,7 +15,7 @@ import (
 // CatalogData is the catalog's data version: raise it whenever what the catalog holds or
 // how it is read changes, so an app that kept an older one fetches it again. (Not below
 // the mGBA backend's: the app compares it with one number for every backend.)
-const CatalogData = 2
+const CatalogData = 3
 
 const speciesCount = 649
 
@@ -110,7 +110,7 @@ func Load(rom *nds.ROM) (d *Data, err error) {
 
 	cat := contract.Catalog{V: contract.Version, DataVersion: CatalogData, RomID: d.RomID, Species: d.species,
 		Moves: d.moves, Abilities: map[int]contract.Ability{}, Items: map[int]string{}, Locations: map[int]string{},
-		ExpMax: []int{}, TypeChart: [][3]float64{}}
+		ExpMax: []int{}, TypeChart: [][3]float64{}, Tutors: tutors}
 	for _, g := range d.growth[:6] {
 		cat.ExpMax = append(cat.ExpMax, g[100])
 	}
@@ -230,7 +230,7 @@ func (d *Data) oneSpecies(id int, name string, learnset, evolutions []byte) cont
 		GrowthRate: int(p[0x15]), GenderRatio: int(p[0x12]), EggCycles: int(p[0x13]),
 		EggGroups:  []int{int(p[0x16]), int(p[0x17])},
 		Abilities:  []int{int(p[0x18]), int(p[0x19]), int(p[0x1A])},
-		Evolutions: []contract.Evolution{}, Learnset: [][2]int{}, EggMoves: []int{}, Machines: []int{}}
+		Evolutions: []contract.Evolution{}, Learnset: [][2]int{}, EggMoves: []int{}, Machines: []int{}, Tutors: []int{}}
 	if p[7] != p[6] {
 		s.Types = append(s.Types, typeID(p[7]))
 	}
@@ -249,8 +249,17 @@ func (d *Data) oneSpecies(id int, name string, learnset, evolutions []byte) cont
 			s.Machines = append(s.Machines, i)
 		}
 	}
+	for i := range tutors {
+		if p[0x38]>>i&1 != 0 {
+			s.Tutors = append(s.Tutors, i)
+		}
+	}
 	return s
 }
+
+// tutors: the moves people teach, in the order of a species' flags: the three Pledges (Grass, Fire,
+// Water), Frenzy Plant, Blast Burn, Hydro Cannon, Draco Meteor
+var tutors = []int{520, 519, 518, 338, 307, 308, 434}
 
 // FormIDs: the catalog's entry of a Pokemon (its form's, when it has data of its own) and
 // its icon, a name for /icon/<name>: "585", "585-2" (form 2), "521-f" (a female that looks different).

@@ -6,6 +6,9 @@ the app's version and its text goes into the app's GitHub release.
 
 ## Unreleased
 
+### New
+- The game's data include the moves taught by people (move tutors), for the app's species analysis.
+
 ### Fixed
 - Pokémon White: at the end of a battle the party could show for a moment the HP and EXP from before
   it, so the bars moved again on the Party screen.

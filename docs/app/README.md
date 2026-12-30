@@ -102,6 +102,8 @@ backend's address and port. (Without the desktop app, the mGBA script shows it w
 
 ### By hand
 
+On a phone, *Settings* is in the menu under the three dots, at the top right.
+
 Type the host's address in *Host address* and tap *Connect* (or *Apply* in *Settings →
 Connection*). The port is *Backend port* in the same place.
 

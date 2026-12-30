@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>livelevels</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/atlas.css">
   <link rel="stylesheet" href="/desk.css">
 </head>
 <body>
@@ -23,23 +24,21 @@
       <span id="conn" class="pill"></span>
       <span class="game-line">
         <span id="game" class="muted"></span>
-        <!-- the Games page: every game seen, live or kept -->
-        <button type="button" id="games-btn" data-i18n-label="games.open" aria-label="Games">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><!-- switch: two opposite arrows -->
-            <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+        <!-- the rest: Games (every game seen, live or kept) and Settings, in a menu under the dots -->
+        <button type="button" id="more-btn" data-i18n-label="nav.more" aria-label="Games and settings" aria-haspopup="menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></g></svg>
         </button>
       </span>
     </div>
   </header>
 
-  <!-- desktop: the sidebar (in place of the bottom nav): Party, PC, Day Care, Games; Settings and
+  <!-- desktop: the sidebar (in place of the bottom nav): Party, PC, Day Care, Atlas, Games; Settings and
        "Hide sidebar" at the bottom -->
   <nav id="rail">
     <button type="button" data-rail="party" data-i18n-title="nav.party"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 18 0h-5.2a3.8 3.8 0 0 0-7.6 0z" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="label" data-i18n="nav.party">Party</span></button>
     <button type="button" data-rail="box" data-i18n-title="view.box"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 20h6M12 16v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="label" data-i18n="view.box">PC</span></button>
     <button type="button" data-rail="daycare" data-i18n-title="view.daycare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M6 9.5V20h12V9.5M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="label" data-i18n="view.daycare">Day Care</span></button>
+    <button type="button" data-rail="atlas" data-i18n-title="view.atlas"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.9" cy="7" r="1.9" fill="currentColor"/><path d="M13.6 6.2h2.6M4.5 11h15M8.3 14.6h7.4M8.3 17.9h4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="label" data-i18n="view.atlas">Atlas</span></button>
     <button type="button" data-rail="games" data-i18n-title="view.games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label" data-i18n="view.games">Games</span></button>
     <div class="sep"></div>
     <button type="button" data-rail="settings" data-i18n-title="view.settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M19.42 10.37 L22.12 10.72 L22.12 13.28 L19.42 13.63 L18.40 16.10 L20.06 18.25 L18.25 20.06 L16.10 18.40 L13.63 19.42 L13.28 22.12 L10.72 22.12 L10.37 19.42 L7.90 18.40 L5.75 20.06 L3.94 18.25 L5.60 16.10 L4.58 13.63 L1.88 13.28 L1.88 10.72 L4.58 10.37 L5.60 7.90 L3.94 5.75 L5.75 3.94 L7.90 5.60 L10.37 4.58 L10.72 1.88 L13.28 1.88 L13.63 4.58 L16.10 5.60 L18.25 3.94 L20.06 5.75 L18.40 7.90Z M12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/></svg><span class="label" data-i18n="view.settings">Settings</span></button>
@@ -156,6 +155,27 @@
         <p class="hint-title" data-i18n="daycare.emptyTitle">Nobody at the Day Care</p>
         <p class="muted" data-i18n="daycare.empty">Pokémon you leave at a Day Care show up here.</p>
       </section>
+    </div>
+    <!-- every species of the game (atlas.js): search, order, filters; a row opens its card -->
+    <div id="screen-atlas" class="screen" hidden>
+      <div id="atlas" class="atlas">
+        <div class="box-tools atlas-tools">
+          <div class="bx-line">
+            <span class="search-wrap">
+              <input id="atlas-search" type="search" autocomplete="off" data-i18n-placeholder="atlas.search">
+              <button id="atlas-search-clear" type="button" class="search-clear" data-i18n-label="box.clearSearch" hidden>×</button>
+            </span>
+            <button id="atlas-sort" type="button" class="chip" data-i18n-label="box.sortLabel"></button>
+            <button id="atlas-filter" type="button" class="chip"><span data-i18n="box.filter">Filter</span><span id="atlas-filter-count" class="count-badge" hidden></span></button>
+          </div>
+          <div id="atlas-active-line" class="bx-line active-line" hidden>
+            <div id="atlas-active" class="box-active"></div>
+            <button id="atlas-clear" type="button" class="text-btn" data-i18n="box.clearAll">Clear all</button>
+          </div>
+        </div>
+        <div id="atlas-list" class="box-list"></div>
+        <p id="atlas-none" class="atlas-none muted" data-i18n="atlas.noMatch" hidden>No matches</p>
+      </div>
     </div>
     <div id="screen-games" class="screen" hidden>
       <div id="games" class="games"></div>
@@ -274,6 +294,26 @@
     <div id="overlay-track" class="carousel"></div>
   </div>
 
+  <!-- a species' card (atlas.js), over the Atlas or a Pokemon's card: like the PC's, but it scrolls and
+       only the strip with the bar closes it -->
+  <div id="atlas-card" class="overlay" hidden>
+    <div id="atlas-track" class="carousel"></div>
+  </div>
+  <!-- what a number of it means -->
+  <div id="atlas-pop" class="pop-back" hidden></div>
+  <!-- the menu under the three dots -->
+  <div id="more-back" class="menu-back" hidden></div>
+  <div id="more-menu" class="menu" role="menu" hidden>
+    <button type="button" class="more-row" role="menuitem" data-more="games">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span><span data-i18n="view.games">Games</span><small id="more-game"></small></span>
+    </button>
+    <button type="button" class="more-row" role="menuitem" data-more="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M19.42 10.37 L22.12 10.72 L22.12 13.28 L19.42 13.63 L18.40 16.10 L20.06 18.25 L18.25 20.06 L16.10 18.40 L13.63 19.42 L13.28 22.12 L10.72 22.12 L10.37 19.42 L7.90 18.40 L5.75 20.06 L3.94 18.25 L5.60 16.10 L4.58 13.63 L1.88 13.28 L1.88 10.72 L4.58 10.37 L5.60 7.90 L3.94 5.75 L5.75 3.94 L7.90 5.60 L10.37 4.58 L10.72 1.88 L13.28 1.88 L13.63 4.58 L16.10 5.60 L18.25 3.94 L20.06 5.75 L18.40 7.90Z M12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/></svg>
+      <span><span data-i18n="view.settings">Settings</span><small data-i18n="more.settings">Connection, interface, about</small></span>
+    </button>
+  </div>
+
   <!-- bottom sheet for filter choices (types, grade): a swipe down, a tap on
        the backdrop or the back button closes it; the bar hints at the swipe -->
   <div id="sheet" class="sheet" hidden>
@@ -292,7 +332,7 @@
     <button id="scanner-cancel" type="button" data-i18n="scan.cancel">Cancel</button>
   </div>
 
-  <!-- bottom navigation (phones) -->
+  <!-- bottom navigation (phones); Games and Settings: the three dots of the top bar -->
   <nav id="nav">
     <button type="button" data-screen="box" data-i18n-label="nav.box" aria-label="Box">
       <svg viewBox="0 0 24 24" aria-hidden="true"><!-- PC: monitor on a stand -->
@@ -316,9 +356,9 @@
         </g>
       </svg>
     </button>
-    <button type="button" data-screen="settings" data-i18n-label="nav.settings" aria-label="Settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><!-- gear -->
-        <path fill="currentColor" fill-rule="evenodd" d="M19.42 10.37 L22.12 10.72 L22.12 13.28 L19.42 13.63 L18.40 16.10 L20.06 18.25 L18.25 20.06 L16.10 18.40 L13.63 19.42 L13.28 22.12 L10.72 22.12 L10.37 19.42 L7.90 18.40 L5.75 20.06 L3.94 18.25 L5.60 16.10 L4.58 13.63 L1.88 13.28 L1.88 10.72 L4.58 10.37 L5.60 7.90 L3.94 5.75 L5.75 3.94 L7.90 5.60 L10.37 4.58 L10.72 1.88 L13.28 1.88 L13.63 4.58 L16.10 5.60 L18.25 3.94 L20.06 5.75 L18.40 7.90Z M12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/>
+    <button type="button" data-screen="atlas" data-i18n-label="view.atlas" aria-label="Atlas">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><!-- a hand-held guide: lens, lights, a screen -->
+        <rect x="4.5" y="2.5" width="15" height="19" rx="2.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.9" cy="7" r="1.9" fill="currentColor"/><path d="M13.6 6.2h2.6M4.5 11h15M8.3 14.6h7.4M8.3 17.9h4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       </svg>
     </button>
   </nav>

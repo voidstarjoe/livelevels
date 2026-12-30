@@ -22,7 +22,7 @@ export function el(tag, attrs = {}, ...children) {
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-function svg(tag, attrs = {}, ...children) {
+export function svg(tag, attrs = {}, ...children) {
   const e = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
   for (const c of children.flat(Infinity)) {
@@ -295,7 +295,7 @@ function cardHeader(mon, ctx) {
     mon.pokerus?.strain > 0 && mon.pokerus?.daysLeft === 0 && t("tag.pokerusCured")].filter(Boolean);
   const eff = natureEffect(mon.natureId);
   const form = formName(snap.catalog, mon);
-  const who = [el("strong", {}, name), genderMark(genderOf(mon.pid, sp?.genderRatio)),
+  const who = [el("strong", { "data-species": sp ? mon.speciesId : null }, name), genderMark(genderOf(mon.pid, sp?.genderRatio)),
     isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null];
   return el("header", { class: "card-head" },
     el("div", { class: "icon-col" },
@@ -349,8 +349,8 @@ export const CARD_SECTIONS = 5;
 // and where the Pokemon comes from.
 const HIDDEN_POWER = 237, RETURN = 216, FRUSTRATION = 218;
 // growth rates by a species' growthRate (the game's order); their i18n key
-const GROWTH = ["Medium Fast", "Erratic", "Fluctuating", "Medium Slow", "Fast", "Slow"];
-const GROWTH_KEY = ["mediumFast", "erratic", "fluctuating", "mediumSlow", "fast", "slow"];
+export const GROWTH = ["Medium Fast", "Erratic", "Fluctuating", "Medium Slow", "Fast", "Slow"];
+export const GROWTH_KEY = ["mediumFast", "erratic", "fluctuating", "mediumSlow", "fast", "slow"];
 const GAMES = { 1: "Sapphire", 2: "Ruby", 3: "Emerald", 4: "FireRed", 5: "LeafGreen", 15: "Colosseum/XD",
   7: "HeartGold", 8: "SoulSilver", 10: "Diamond", 11: "Pearl", 12: "Platinum", 20: "White", 21: "Black" };
 // met locations that aren't map sections (Gen 3)

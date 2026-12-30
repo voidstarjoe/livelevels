@@ -27,7 +27,7 @@ test("every translation key exists in the default language", () => {
 });
 
 test("every key used by the page exists in the default language", () => {
-  const files = ["../resources/index.html", "../resources/js/main.js", "../resources/js/view.js",
+  const files = ["../resources/index.html", "../resources/js/main.js", "../resources/js/atlas.js", "../resources/js/view.js",
     "../resources/js/lib/format.js"];
   const used = new Set();
   for (const f of files) {
@@ -48,6 +48,18 @@ test("every key used by the page exists in the default language", () => {
     "box.op.gte", "box.op.eq", "box.op.lte"]) used.add(k);
   for (const key of used) assert.ok(key in dicts[DEFAULT_LANG], `missing en key: ${key}`);
   assert.ok(used.size > 20);
+});
+
+test("every text of the Atlas is in every language, with the same places to fill", () => {
+  const src = readFileSync(new URL("../resources/js/atlas.js", import.meta.url), "utf8"), keys = Object.keys(dicts.en).filter((k) => k.startsWith("atlas."));
+  for (const lang of LANGUAGES) for (const k of keys) {
+    assert.ok(k in dicts[lang], `${lang}: ${k}`);
+    const places = (s) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort().join();
+    assert.equal(places(dicts[lang][k]), places(dicts.en[k]), `${lang}: ${k}`);
+  }
+  // the ways to evolve named in the code (built keys: "atlas.evo." + kind)
+  const table = src.slice(src.indexOf("const EVOLUTION"), src.indexOf("const PIC"));
+  for (const [, kind] of table.matchAll(/"(\w+)"/g)) assert.ok(`atlas.evo.${kind}` in dicts.en, kind);
 });
 
 test("color marks [[kind:text]] are well formed in every language", () => {

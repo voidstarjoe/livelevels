@@ -48,7 +48,7 @@
       else {
         setTimeout(() => this.onerror?.(), 300); // unreachable: an error, then retrying
         const scr = q.get("screen"); // (no snapshot to wait for: after the startup wait)
-        if (scr) setTimeout(() => (scr === "games" ? document.getElementById("games-btn") : document.querySelector(`#nav [data-screen="${scr}"], #page-dots [data-page="${scr}"]`))?.click(), 2300);
+        if (scr) setTimeout(() => document.querySelector(`#nav [data-screen="${scr}"], #page-dots [data-page="${scr}"], #more-menu [data-more="${scr}"]`)?.click(), 2300);
       }
     }
     addEventListener(e, f) { this.h[e] = f; }
@@ -88,11 +88,11 @@
       // goto=N: at 1.7 s the party carousel jumps to card N (a swipe right after a change)
       if (q.has("goto")) setTimeout(() => { const tr = document.querySelector("#party .carousel");
         tr.scrollTo({ left: tr.clientWidth * Number(q.get("goto")), behavior: "instant" }); }, 1700);
-      if (q.has("games")) setTimeout(() => document.getElementById("games-btn")?.click(), 2600);
+      if (q.has("games")) setTimeout(() => document.querySelector('#more-menu [data-more="games"]')?.click(), 2600);
       // del=<n> (with games): the bin of the n-th row with one (0-based) is tapped: the confirmation
       if (q.has("del")) setTimeout(() => document.querySelectorAll("#games .game-delete")[Number(q.get("del")) || 0]?.click(), 2800);
       const scr = q.get("screen");
-      if (scr) setTimeout(() => (scr === "games" ? document.getElementById("games-btn") : document.querySelector(`#nav [data-screen="${scr}"], #page-dots [data-page="${scr}"]`))?.click(), 100);
+      if (scr) setTimeout(() => document.querySelector(`#nav [data-screen="${scr}"], #page-dots [data-page="${scr}"], #more-menu [data-more="${scr}"]`)?.click(), 100);
       // page=daycare (with screen=box): the PC section's other page, by a swipe left
       if (q.get("page") === "daycare") setTimeout(() => { const e = document.getElementById("screen-box");
         e.dispatchEvent(new PointerEvent("pointerdown", { clientX: 300, clientY: 300 }));

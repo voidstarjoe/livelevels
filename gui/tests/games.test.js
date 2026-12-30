@@ -8,13 +8,21 @@ import { installFakeDom, FakeElement } from "./fakedom.js";
 import { rawSnap, fakeFetch } from "./example.js";
 
 const IDS = ["dlist", "ddetail", "dwrap", "rail", "rail-menu", "conn", "info", "game", "settings-form", "settings-apply", "port", "lang", "status", "party", "rows",
-  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "screen-daycare", "page-dots", "daycare", "daycare-empty", "games", "games-btn", "view-title",
+  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "screen-daycare", "page-dots", "daycare", "daycare-empty", "games", "more-btn", "more-menu", "more-back", "more-game", "screen-atlas", "atlas", "atlas-list", "atlas-none", "atlas-search", "atlas-search-clear",
+  "atlas-sort", "atlas-filter", "atlas-filter-count", "atlas-active", "atlas-active-line", "atlas-clear", "atlas-card", "atlas-track", "atlas-pop", "view-title",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
   "connect", "connect-first", "guide", "backend", "backend-row", "backend-help", "pair-row", "pair-open", "pair-panel", "pair-frame", "pair-error", "pair-close", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
   "host", "keep-awake", "base-stats", "category", "category-row", "category-gen", "battle-chart", "wild-chart", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
-for (const name of ["box", "main", "settings"]) {
+// the two pages in the menu under the top bar's three dots
+for (const name of ["games", "settings"]) {
+  const b = new FakeElement("button");
+  b.dataset.more = name;
+  dom["more-menu"].append(b);
+}
+const fromMenu = (name) => dom["more-menu"].children.find((b) => b.dataset.more === name).listeners.click[0]();
+for (const name of ["box", "main", "atlas"]) {
   const b = new FakeElement("button");
   b.dataset.screen = name;
   dom.nav.append(b);
@@ -98,13 +106,13 @@ test("the Games page left without choosing: what the backend says, or the steps;
   go("main");
   assert.equal(dom.guide.hidden, false);
   assert.ok(text(dom.guide).includes("Open RetroArch"));
-  dom["games-btn"].listeners.click[0]();
+  fromMenu("games");
   assert.equal(dom.guide.hidden, true);
   says({ state: "no-game", message: null });
   go("box");
   assert.equal(dom.status.hidden, false);
   assert.equal(text(dom["status-title"]), "No game running");
-  dom["games-btn"].listeners.click[0]();
+  fromMenu("games");
 });
 
 test("a row views that game offline, on Party", async () => {
@@ -123,7 +131,7 @@ test("another game going live doesn't move you; it shows live on the Games page"
   await settle();
   assert.equal(dom["screen-party"].hidden, false, "still on ASH's game");
   assert.equal(dom.conn.textContent, "offline", "the pill is about the game viewed");
-  dom["games-btn"].listeners.click[0]();
+  fromMenu("games");
   const misty = rows().find((r) => text(r).includes("MISTY"));
   assert.ok(misty.children.some((c) => c.className.includes("pill live")), "the live pill");
   assert.ok(!misty.children.some((c) => c.className?.includes("game-delete")), "the live game can't be deleted");
@@ -136,7 +144,7 @@ test("another game going live doesn't move you; it shows live on the Games page"
 });
 
 test("delete: asks in the row, then removes the game's kept data", async () => {
-  dom["games-btn"].listeners.click[0]();
+  fromMenu("games");
   const ash = () => rows().find((r) => text(r).includes("ASH"));
   ash().children.find((c) => c.className?.includes("game-delete")).listeners.click[0]();
   assert.ok(ash().className.includes("confirm"));
@@ -156,7 +164,7 @@ test("live, but the PC isn't readable yet (title screen): the boxes kept for the
   // the example save (the fake backend's boxes belong to it) goes live: its boxes are fetched and kept
   source.handlers.snapshot({ data: JSON.stringify({ ...rawSnap, seq: 20 }) });
   await settle(2200); // (the games index is written at most every 2 s)
-  dom["games-btn"].listeners.click[0]();
+  fromMenu("games");
   rows().find((r) => text(r).includes(rawSnap.save.playerName)).children.find((c) => c.className === "game-open").listeners.click[0]();
   await settle(50);
   // then the title screen: same save, PC not readable

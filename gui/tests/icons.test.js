@@ -82,3 +82,25 @@ test("store: the centered variant is drawn from the same fetched icon", async ()
   assert.equal(store.get("g", 1), "data:plain");
   assert.equal(calls, 1, "one request for both");
 });
+
+test("the Atlas' icons: loaded without a redraw each, kept all once, stopping when the game goes", async () => {
+  const kept = new Map(), store = { get: async (k) => kept.get(k) ?? null, put: async (k, v) => { kept.set(k, v); } };
+  let asked = [], redraws = 0, down = false;
+  const icons = createIconStore({ base: () => "http://x", store, onLoad: () => { redraws++; }, toUrl: (icon, centered) => icon.n + (centered ? "c" : ""),
+    fetchFn: async (u) => { asked.push(u.split("/").at(-1)); if (down) throw new Error("down"); return { ok: true, json: async () => ({ n: u.split("/").at(-1) }) }; } });
+  assert.equal(icons.kept("rom", 5), null);
+  assert.equal((await icons.load("rom", 5)).centered, "5c");
+  assert.deepEqual([icons.kept("rom", 5), icons.get("rom", 5), redraws], ["5c", "5", 0]);
+  asked = [];
+  let left = 2;
+  assert.equal(await icons.keepAll("rom", [5, 6, 7, 8], () => left-- > 0), false, "the game went");
+  assert.deepEqual(asked, ["6"], "the one kept already not asked again");
+  down = true;
+  assert.equal(await icons.keepAll("rom", [5, 6, 7, 8]), false, "a failure: to be asked again");
+  down = false; asked = [];
+  assert.equal(await icons.keepAll("rom", [5, 6, 7, 8]), true);
+  assert.deepEqual(asked, ["7", "8"]);
+  asked = [];
+  assert.equal(await icons.keepAll("rom", [5, 6, 7, 8, 9]), true);
+  assert.deepEqual(asked, [], "done once per ROM");
+});

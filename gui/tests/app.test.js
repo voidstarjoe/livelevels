@@ -6,13 +6,21 @@ import { installFakeDom, FakeElement } from "./fakedom.js";
 import { rawSnap as snap, fakeFetch } from "./example.js";
 
 const IDS = ["dlist", "ddetail", "dwrap", "rail", "rail-menu", "conn", "info", "game", "settings-form", "settings-apply", "port", "lang", "status", "party", "rows",
-  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "screen-daycare", "page-dots", "daycare", "daycare-empty", "games", "games-btn", "view-title",
+  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "screen-daycare", "page-dots", "daycare", "daycare-empty", "games", "more-btn", "more-menu", "more-back", "more-game", "screen-atlas", "atlas", "atlas-list", "atlas-none", "atlas-search", "atlas-search-clear",
+  "atlas-sort", "atlas-filter", "atlas-filter-count", "atlas-active", "atlas-active-line", "atlas-clear", "atlas-card", "atlas-track", "atlas-pop", "view-title",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
   "connect", "connect-first", "guide", "backend", "backend-row", "backend-help", "pair-row", "pair-open", "pair-panel", "pair-frame", "pair-error", "pair-close", "nodata", "nodata-retry", "status-title", "status-text", "connect-msg", "connect-fail", "connect-error", "connect-scan", "connect-form", "connect-go", "connect-host", "connect-port",
   "host", "keep-awake", "base-stats", "category", "category-row", "category-gen", "battle-chart", "wild-chart", "settings-error", "settings-scan", "scanner", "scanner-video", "scanner-msg", "scanner-cancel"];
 const dom = installFakeDom(IDS);
-for (const name of ["box", "main", "settings"]) {
+// the two pages in the menu under the top bar's three dots
+for (const name of ["games", "settings"]) {
+  const b = new FakeElement("button");
+  b.dataset.more = name;
+  dom["more-menu"].append(b);
+}
+const fromMenu = (name) => dom["more-menu"].children.find((b) => b.dataset.more === name).listeners.click[0]();
+for (const name of ["box", "main", "atlas"]) {
   const b = new FakeElement("button");
   b.dataset.screen = name;
   dom.nav.append(b);
@@ -100,7 +108,7 @@ test("a backend error or another contract version, nothing kept: the message on 
   assert.equal(dom.status.hidden, false);
   assert.equal(dom["status-title"].textContent, "Backend Error");
   assert.equal(dom["status-text"].textContent, "boom");
-  nav("settings");
+  fromMenu("settings");
   assert.equal(dom.status.hidden, true, "Settings stays usable");
   assert.equal(dom["screen-settings"].hidden, false);
   nav("box");
@@ -112,7 +120,7 @@ test("a backend error or another contract version, nothing kept: the message on 
   assert.equal(dom.status.hidden, false);
   assert.equal(dom["status-title"].textContent, "Backend Mismatch");
   assert.equal(dom["status-text"].textContent, "The app's version is too old for this backend. Please update it.");
-  nav("settings");
+  fromMenu("settings");
   assert.equal(dom.status.hidden, true);
   assert.equal(dom.info.textContent, "The app's version is too old for this backend. Please update it.");
   assert.ok(dom.info.classList.contains("fail"));
@@ -240,7 +248,7 @@ test("the back button closes the sheet; no history entries in the app", () => {
 
 test("the back button with nothing open: first the Party screen, then out of the app", () => {
   const nav = (name) => dom.nav.children.find((b) => b.dataset.screen === name).listeners.click[0]();
-  nav("settings");
+  fromMenu("settings");
   const before = exits;
   appListeners.backButton({ canGoBack: false });
   assert.equal(dom["screen-party"].hidden, false, "Settings → the Party screen");

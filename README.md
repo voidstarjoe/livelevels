@@ -50,6 +50,7 @@ Using it:
 
 - [Install and connect the app](docs/app/README.md)
 - [Grades and analysis](docs/app/grading.md)
+- [The Atlas](docs/app/atlas.md)
 - [FAQ](docs/faq.md)
 
 Backends:

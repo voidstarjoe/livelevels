@@ -1,6 +1,7 @@
 // livelevels GUI: connects to the backend and shows every Pokemon (cards from view.js).
-// Four screens: Box, Party (every card; in battle your row and the opponent's),
-// Battle (only in a battle: the Pokemon on the field), Settings. The nav bar
+// The screens: Box (and Day Care), Party (every card; in battle your row and the opponent's),
+// Battle (only in a battle: the Pokemon on the field), Atlas (every species, atlas.js), and in the
+// menu under the top bar's three dots Games and Settings. The nav bar
 // has three buttons: the middle one is Party out of battle; in a battle it is
 // lit and goes to the other of Party/Battle (Battle from Box/Settings), with
 // that screen's icon. Party at start. Automatic changes: a battle
@@ -23,12 +24,13 @@ import { createData, gameKey } from "./lib/data.js";
 import { barAnimation } from "./lib/bars.js";
 import { waitingEgg } from "./lib/eggs.js";
 import { deskParty, deskEntry, deskStep, deskSetup } from "./desk.js";
+import { atlasSetup, renderAtlas, atlasEnter, atlasLeave, atlasOpen, atlasBack, atlasPopState, atlasStep, openSpecies, closeSpecies } from "./atlas.js";
 
 const $ = (id) => document.getElementById(id);
 let i18n, settings, connection, lastSnap = null, connState = "connecting";
-const SCREENS = ["box", "daycare", "party", "battle", "settings", "games"];
+const SCREENS = ["box", "daycare", "party", "battle", "settings", "games", "atlas"];
 // the screens showing the game's data (the messages for "nothing to show" take their place)
-const isDataScreen = (s) => s === "party" || s === "battle" || s === "box" || s === "daycare";
+const isDataScreen = (s) => s === "party" || s === "battle" || s === "box" || s === "daycare" || s === "atlas";
 // PC and Day Care: two pages of one section (the nav's PC button), side by side
 const PAGES = ["box", "daycare"];
 let lastPage = "box"; // the PC section's page shown last: the PC button goes back there
@@ -303,7 +305,10 @@ function updateMainButton() {
   if (i18n) b.setAttribute("aria-label", i18n.t("nav." + target));
 }
 function showScreen(name) {
-  if (name !== screen) closeBoxCard(false); // the Box card belongs to the Box screen
+  const moved = name !== screen;
+  if (moved && screen === "atlas") atlasLeave();
+  if (moved) { closeSpecies(false); closeBoxCard(false); } // a card belongs to its screen
+  closeMore();
   screen = name;
   if (PAGES.includes(name)) lastPage = name;
   showTitle();
@@ -322,6 +327,12 @@ function showScreen(name) {
   for (const b of $("nav").children) b.setAttribute?.("aria-current", b.dataset?.screen === navOf(name) ? "page" : "false");
   const railOf = (n) => (n === "battle" ? "party" : n);
   for (const b of $("rail")?.querySelectorAll?.("[data-rail]") ?? []) b.setAttribute("aria-current", b.dataset.rail === railOf(name) ? "page" : "false");
+  $("more-btn").classList.toggle("on", name === "games" || name === "settings");
+  if (name === "atlas" && moved) {
+    placeOverlay();
+    if (lastSnap?.catalog && isCompatible(lastSnap)) renderAtlas(lastSnap);
+    atlasEnter();
+  }
   updateMainButton();
   updateEggDot();
   // a message in place of the screen (nothing to show, an empty party…): it depends on the screen
@@ -373,6 +384,23 @@ function showTitle() {
 }
 function onNav(name) {
   showScreen(name === "main" ? mainTarget() : name === "box" ? lastPage : name);
+}
+// the top bar's three dots: a menu under them with the two pages out of the nav bar
+function openMore() {
+  const bar = $("topbar")?.getBoundingClientRect?.();
+  $("more-menu").style.top = `${(bar?.bottom ?? 0) + 4}px`;
+  $("more-game").textContent = lastSnap?.game?.name ? i18n.t("more.games", { name: lastSnap.game.name }) : "";
+  $("more-menu").hidden = $("more-back").hidden = false;
+  $("more-btn").setAttribute("aria-expanded", "true");
+}
+function closeMore() {
+  $("more-menu").hidden = $("more-back").hidden = true;
+  $("more-btn").setAttribute("aria-expanded", "false");
+}
+function onMore(name) {
+  if (name === "games") gameToDelete = null;
+  showScreen(name);
+  render();
 }
 // the PC section: to the other page, sliding in from the side it lies on
 function showPage(name) {
@@ -1130,7 +1158,7 @@ function setSheetPull(dy, fade) {
 }
 // html.modal (styles.css): no pull-to-refresh while a card or a sheet is open
 function updateModal() {
-  document.documentElement?.classList?.toggle("modal", !$("overlay").hidden || !$("sheet").hidden);
+  document.documentElement?.classList?.toggle("modal", !$("overlay").hidden || !$("sheet").hidden || atlasOpen());
 }
 // In a browser the phone's back button closes a card or sheet through a
 // history entry (popstate). Not in the Android app: there the WebView ignored
@@ -1252,7 +1280,9 @@ function onOverlayScroll() {
 // on top of it): its top padding follows the top bar's height, the rest is CSS.
 function placeOverlay() {
   const bar = $("topbar")?.getBoundingClientRect?.();
-  if (bar) $("overlay").style.setProperty("--top", `${bar.bottom}px`);
+  if (!bar) return;
+  for (const id of ["overlay", "atlas-card"]) $(id).style.setProperty("--top", `${bar.bottom}px`);
+  $("atlas").style.setProperty("--bar", `${bar.height}px`);
 }
 // Only the cards move (swipe down, closing); the overlay's background fades
 // with them (--fade, 1 = opaque), uncovering the list.
@@ -1439,7 +1469,7 @@ function renderPage() {
   $("pair-row").hidden = !(onPC && connState === "open" && pairable);
   renderGames();
   const snap = lastSnap;
-  const ids = ["party", "rows", "battle", "box"];
+  const ids = ["party", "rows", "battle", "box", "atlas"];
   if (screen === "games") { // a page of its own: no notices, no game data
     for (const id of ["status", "loading", "connect", "guide", "nodata"]) $(id).hidden = true;
     $("game").textContent = snap?.game?.name ?? "";
@@ -1468,6 +1498,7 @@ function renderPage() {
     renderConnect(loading);
     return;
   }
+  if (snap.catalog && (screen === "atlas" || atlasOpen())) renderAtlas(snap);
   $("connect").hidden = true;
   const guide = noEmulator() && offlineAt == null && isDataScreen(screen) ? guideFor() : null;
   renderGuide(guide);
@@ -1487,6 +1518,7 @@ function renderPage() {
     if (st === "replay") $("status").append(spinner(t("loading")));
     for (const id of ids) $(id).hidden = true;
   } else {
+    $("atlas").hidden = false;
     const party = snap.party ?? [], foes = snap.opponent?.party ?? [];
     const allies = snap.battle?.ally?.party ?? []; // (someone fighting beside you, with Pokemon of their own)
     const pokerusNote = party.some((m) => m.pokerus?.daysLeft > 0);
@@ -1932,6 +1964,17 @@ async function decideOffline() {
   else if (games.length > 1) showScreen("games");
   pickView();
 }
+// Every species' icon, kept for the Atlas away from the host: once per ROM, one at a time, when the
+// first things to show have arrived
+const ICONS_WAIT_MS = globalThis.livelevelsIconsWaitMs ?? 4000; // (previews: sooner)
+const iconsAsked = new Set();
+function keepIcons(rom, catalog) {
+  if (iconsAsked.has(rom) || !Number.isFinite(ICONS_WAIT_MS)) return;
+  iconsAsked.add(rom);
+  const ids = Object.keys(catalog.species).filter((id) => catalog.species[id].nationalDex && !catalog.species[id].baseSpecies);
+  // (the game gone, or a failure: asked again with the next connection)
+  setTimeout(() => icons.keepAll(rom, ids, () => live?.game?.romId === rom && connState === "open").then((all) => { if (!all) iconsAsked.delete(rom); }), ICONS_WAIT_MS);
+}
 function updateView() {
   const s = raw;
   if (!s || !isCompatible(s) || s.status?.state !== "ok" || !s.game?.romId) {
@@ -1952,6 +1995,7 @@ function updateView() {
   catalogState = null;
   // live: a kept catalog older than this GUI is replaced (once), the page redrawn with it
   if (offlineAt == null) data.refreshCatalog(s.game.romId).then((done) => { if (done) updateView(); });
+  if (offlineAt == null) keepIcons(s.game.romId, catalog);
   // no boxes in a live snapshot: the PC isn't readable yet (title screen,
   // reset); the boxes kept for this game show meanwhile
   const key = gameKey(s);
@@ -2130,6 +2174,14 @@ async function main() {
   $("box-filter").addEventListener("click", () => { sheetAnchor = $("box-filter"); openFilterSheet(); });
   $("box-clear").addEventListener("click", clearFilters);
   $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeSheet(); }); // the backdrop
+  atlasSetup({ t: () => i18n.t, lang: () => i18n.lang, snap: () => lastSnap, generation: () => lastSnap?.game?.generation ?? 3, rules: () => lastSnap?.game?.rules,
+    icons, onScreen: () => screen === "atlas", isDesk, closeSheet, pushBack: pushBackEntry, place: placeOverlay, updateModal,
+    openSheet: (content, anchor) => { sheetAnchor = anchor; $("sheet-body").replaceChildren(...[content].flat()); openSheet(); } });
+  // a Pokemon's name on its card: its species
+  document.addEventListener?.("click", (e) => {
+    const name = e.target?.closest?.("[data-species]");
+    if (name && !isDesk() && !name.closest(".bcard")) openSpecies(Number(name.dataset.species));
+  });
   $("sheet-panel").addEventListener("pointerdown", onSheetDown);
   $("sheet-panel").addEventListener("pointermove", onSheetMove);
   $("sheet-panel").addEventListener("pointerup", onSheetUp);
@@ -2157,11 +2209,18 @@ async function main() {
   }, { passive: false });
   globalThis.addEventListener?.("resize", placeOverlay);
   // the back button: the entry is already gone; the sheet first, then the card
-  globalThis.addEventListener?.("popstate", () => { if (!$("sheet").hidden) closeSheet(); else closeBoxCard(); });
+  // (a species' card can lie over a Pokemon's: that one stays while the history says it is still open)
+  globalThis.addEventListener?.("popstate", (e) => {
+    if (!$("sheet").hidden) closeSheet();
+    else if (!atlasPopState(e?.state) && !e?.state?.livelevelsCard) closeBoxCard();
+  });
   globalThis.addEventListener?.("keydown", (e) => {
     if (e.key === "Escape" && !$("pair-panel").hidden) { closePair(); return; }
     if (e.key === "Escape" && !$("scanner").hidden) { closeScanner(); return; }
     if (e.key === "Escape" && !$("sheet").hidden) { closeSheet(); return; }
+    if (e.key === "Escape" && !$("more-menu").hidden) { closeMore(); return; }
+    if (e.key === "Escape" && atlasBack()) return;
+    if (atlasOpen()) { if (e.key === "ArrowRight" || e.key === "ArrowLeft") atlasStep(e.key === "ArrowRight" ? 1 : -1); return; }
     if (isDesk() && (e.key === "ArrowDown" || e.key === "ArrowUp") && $("sheet").hidden && !e.target?.closest?.("input, select, textarea")) {
       const d = e.key === "ArrowDown" ? 1 : -1;
       if (screen === "party" || screen === "battle") { deskStep(d); updateDesk(); e.preventDefault(); return; }
@@ -2198,7 +2257,9 @@ async function main() {
     start();
   });
   if (appMode) setupApp();
-  $("games-btn").addEventListener("click", () => { gameToDelete = null; showScreen("games"); render(); });
+  $("more-btn").addEventListener("click", () => { if ($("more-menu").hidden) openMore(); else closeMore(); });
+  $("more-back").addEventListener("click", closeMore);
+  for (const b of $("more-menu").children) b.addEventListener("click", () => onMore(b.dataset.more));
   for (const b of $("page-dots").children) b.addEventListener("click", () => showPage(b.dataset.page));
   setupPageSwipe();
   data.dropOldKeys();
@@ -2224,6 +2285,8 @@ function setupApp() {
   app.addListener?.("backButton", ({ canGoBack }) => {
     if (!$("scanner").hidden) closeScanner();
     else if (!$("sheet").hidden) closeSheet();
+    else if (!$("more-menu").hidden) closeMore();
+    else if (atlasBack()) { /* a species' card, or its popup: one step back */ }
     else if (!$("overlay").hidden) closeBoxCard();
     else if (closeOpenDrawers()) { /* a party bar was open: closed */ }
     else if (screen === "games" && viewKey) { showScreen("party"); render(); }

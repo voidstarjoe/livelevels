@@ -4,7 +4,7 @@
 html.desk { font-size: 14px; --panel2: #1a1d23; --exp: #3890e8; --rail-c: 3.6rem; --rail-e: 13rem; }
 html.desk body { height: 100vh; min-height: 0; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "top top" "rail main"; }
-html.desk :is(#screen-party, #screen-battle, #nav, #page-dots, #overlay, #games-btn) { display: none !important; }
+html.desk :is(#screen-party, #screen-battle, #nav, #page-dots, #overlay, #more-btn, #more-menu, #more-back) { display: none !important; }
 /* top bar: ☰, the logo and the page's title; at the right the game and the pill on one line */
 html.desk #topbar { grid-area: top; position: static; height: 3rem; padding: 0 0.8rem 0 0.4rem; justify-content: flex-start; gap: 0.7rem; }
 html.desk #rail-menu { display: grid; place-items: center; width: 2.8rem; height: 2.4rem; min-height: 0; padding: 0; border: 0;
@@ -42,12 +42,12 @@ html.desk main { grid-area: main; min-width: 0; min-height: 0; padding: 0; gap: 
 html.desk main > * { grid-row: 1; min-height: 0; }
 html.desk #dlist:not([hidden]) { display: flex; grid-column: 1; }
 html.desk #ddetail:not([hidden]) { display: block; grid-column: 2; }
-html.desk main > :is(#status, #loading, #connect, #guide, #nodata, #screen-games, #screen-settings) { grid-column: 1 / -1; }
+html.desk main > :is(#status, #loading, #connect, #guide, #nodata, #screen-games, #screen-settings, #screen-atlas) { grid-column: 1 / -1; }
 /* the PC's and the Day Care's lists (their screens) as the list column */
 html.desk :is(#screen-box, #screen-daycare):not([hidden]) { grid-column: 1; width: 27rem; display: flex; flex-direction: column; gap: 0.5rem;
   padding: 0.6rem 0.5rem 0; background: var(--panel2); border-right: 1px solid var(--border); overflow: hidden; touch-action: auto; }
 /* (a message in their place, e.g. no host connected: hidden, as every screen in styles.css) */
-html.desk main:has(> :is(#connect, #guide, #nodata, #status):not([hidden])) > :is(#screen-box, #screen-daycare) { display: none; }
+html.desk main:has(> :is(#connect, #guide, #nodata, #status):not([hidden])) > :is(#screen-box, #screen-daycare, #screen-atlas) { display: none; }
 html.desk #box, html.desk #daycare { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 0.6rem; }
 html.desk #daycare { display: grid; align-content: start; gap: 1rem; }
 html.desk :is(#screen-box, #screen-daycare).bare { grid-column: 1 / -1; width: auto; background: none; border: 0; }

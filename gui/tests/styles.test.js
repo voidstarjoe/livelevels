@@ -36,5 +36,11 @@ test("the card's back (a scroll box): a sideways swipe on it still moves the car
 
 test("desktop: the PC and the Day Care are hidden behind a message (no host connected, no game...), their column's style doesn't bring them back", () => {
   const desk = readFileSync(new URL("../resources/desk.css", import.meta.url), "utf8");
-  assert.match(desk, /html\.desk main:has\(> :is\(#connect, #guide, #nodata, #status\):not\(\[hidden\]\)\) > :is\(#screen-box, #screen-daycare\) \{ display: none; \}/);
+  assert.match(desk, /html\.desk main:has\(> :is\(#connect, #guide, #nodata, #status\):not\(\[hidden\]\)\) > :is\(#screen-box, #screen-daycare, #screen-atlas\) \{ display: none; \}/);
+});
+
+test("a species' card scrolls by itself; only the strip with its bar is the code's (it closes the card)", () => {
+  const atlas = readFileSync(new URL("../resources/atlas.css", import.meta.url), "utf8");
+  assert.match(atlas, /\.grab \{[^}]*touch-action: none/);
+  assert.match(atlas, /\.sp-body \{[^}]*overscroll-behavior-y: contain[^}]*touch-action: pan-x pan-y/);
 });

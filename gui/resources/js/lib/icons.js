@@ -56,7 +56,48 @@ export function canvasUrl(icon, centered = false) {
 export function createIconStore({ base, onLoad = () => {}, fetchFn = (u) => fetch(u), toUrl = canvasUrl,
   retryMs = 10000, now = () => Date.now(), store = null }) {
   const cache = new Map();
+  const storeKey = (game, id) => `icon-${game}-${id}`;
+  // the icon's data: the kept ones, else the backend's (kept then)
+  const find = async (game, id) => {
+    const kept = store ? await store.get(storeKey(game, id)) : null;
+    if (kept) return kept;
+    const res = await fetchFn(`${base()}/icon/${id}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const icon = await res.json();
+    store?.put(storeKey(game, id), icon);
+    return icon;
+  };
+  const drawn = (key, icon) => {
+    const url = toUrl(icon, false);
+    if (!url) throw new Error("cannot draw the icon");
+    const e = { icon, url };
+    cache.set(key, e);
+    return e;
+  };
   return {
+    // For long lists (the Atlas): no onLoad, so nothing is redrawn for each icon.
+    // kept(): the centered variant's URL if it is here already; load(): a promise of { centered }.
+    kept(game, id) {
+      const e = cache.get(`${game}/${id}`);
+      return e?.icon ? (e.centered ??= toUrl(e.icon, true)) : null;
+    },
+    async load(game, id) {
+      const key = `${game}/${id}`, e = cache.get(key)?.icon ? cache.get(key) : drawn(key, await find(game, id));
+      e.centered ??= toUrl(e.icon, true);
+      return e;
+    },
+    // Keeps every icon of a list in the store, one request at a time while going() holds; true when
+    // all of them are there (remembered: the next time nothing is read).
+    async keepAll(game, ids, going = () => true) {
+      const done = `icons-${game}`;
+      if (!store || await store.get(done)) return true;
+      for (const id of ids) {
+        if (!going()) return false;
+        try { await find(game, id); } catch { return false; }
+      }
+      store.put(done, true);
+      return true;
+    },
     // centered: the variant with the drawn part in the middle (lists)
     get(game, id, centered = false) {
       const key = `${game}/${id}`;
@@ -64,17 +105,7 @@ export function createIconStore({ base, onLoad = () => {}, fetchFn = (u) => fetc
       if (e?.icon) return centered ? (e.centered ??= toUrl(e.icon, true)) : e.url;
       if (e?.pending || (e && now() - e.failedAt < retryMs)) return null;
       cache.set(key, { pending: true });
-      const storeKey = `icon-${game}-${id}`;
-      Promise.resolve(store ? store.get(storeKey) : null)
-        .then((kept) => kept ?? fetchFn(`${base()}/icon/${id}`)
-          .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
-          .then((icon) => { store?.put(storeKey, icon); return icon; }))
-        .then((icon) => {
-          const url = toUrl(icon, false);
-          if (!url) throw new Error("cannot draw the icon");
-          cache.set(key, { icon, url });
-          onLoad();
-        })
+      find(game, id).then((icon) => { drawn(key, icon); onLoad(); })
         .catch(() => cache.set(key, { failedAt: now() }));
       return null;
     },

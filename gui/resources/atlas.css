@@ -78,9 +78,8 @@
 :is(#atlas-card, #atlas-pop) .sub { margin: 1.1rem 0 0.4rem; color: var(--muted); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; }
 #atlas-card .sub:first-child { margin-top: 0.2rem; }
 #atlas-card .sections .cap { color: var(--muted); font-size: 0.75rem; margin-top: 0.5rem; }
-#atlas-card table.points { font-size: 0.8rem; }
+#atlas-card table.points { table-layout: fixed; font-size: 0.8rem; }
 #atlas-card table.points :is(th, td) { padding: 0.3rem 0.1rem; text-align: center; }
-#atlas-card table.points :is(th, td):first-child { text-align: left; color: var(--muted); }
 #atlas-card table.points .key { color: var(--accent); font-weight: 700; }
 /* the natures: the stat raised by row, the one lowered by column */
 #atlas-card .natures { display: grid; grid-template-columns: 2.4rem repeat(5, minmax(0, 1fr)); gap: 3px; text-align: center; font-size: 0.66rem; }

@@ -349,11 +349,11 @@ function weightsNote(p) {
 }
 function training(f, p) {
   const natures = index.natures(f), top = natures && Math.max(...natures);
-  const row = (name, cell) => el("tr", {}, el("td", {}, name), ORDER.map((k) => el("td", { class: trains(p, k) ? "key" : null }, cell(k))));
+  const table = (cell) => el("table", { class: "points" }, el("tbody", {}, el("tr", {}, ORDER.map((k) => el("th", {}, STAT_LABELS[k]))),
+    el("tr", {}, ORDER.map((k) => el("td", { class: trains(p, k) ? "key" : null }, cell(k))))));
   const lowered = [0, 1, 2, 3, 4].map((i) => natureEffect(((i + 1) % 5) * 5 + i).down), raised = [0, 1, 2, 3, 4].map((i) => natureEffect(i * 5 + ((i + 1) % 5)).up);
-  return [why(f, p), otherWays(p), heading("atlas.weights"),
-    el("table", { class: "points" }, el("tbody", {}, el("tr", {}, el("th", {}), ORDER.map((k) => el("th", {}, STAT_LABELS[k]))),
-      row("", (k) => (p.weights[k] ? `×${+p.weights[k].toFixed(1)}` : "–")))),
+  return [why(f, p), otherWays(p), heading("atlas.evs"), table((k) => String(p.evs[k] || "–")), el("p", { class: "cap" }, t("atlas.evsNote")),
+    heading("atlas.weights"), table((k) => (p.weights[k] ? `×${+p.weights[k].toFixed(1)}` : "–")),
     el("p", { class: "cap" }, weightsNote(p)),
     natures ? [heading("atlas.natures"), el("div", { class: "natures" }, el("span", {}), lowered.map((k) => el("span", { class: "h" }, `-${STAT_LABELS[k]}`)),
       raised.map((k, i) => [el("span", { class: "h" }, `+${STAT_LABELS[k]}`), lowered.map((_, j) => { const x = natures[i * 5 + j];

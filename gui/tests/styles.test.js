@@ -44,3 +44,18 @@ test("a species' card scrolls by itself; only the strip with its bar is the code
   assert.match(atlas, /\.grab \{[^}]*touch-action: none/);
   assert.match(atlas, /\.sp-body \{[^}]*overscroll-behavior-y: contain[^}]*touch-action: pan-x pan-y/);
 });
+
+// (its ".fill" once hit the Party screen's class of the same name and broke its layout)
+test("the Atlas' styles touch only the Atlas: every rule names one of its elements", () => {
+  const atlas = readFileSync(new URL("../resources/atlas.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const own = /#(screen-)?atlas|\.atlas|#sheet|\.(opt-list\.two|grade-grid\.three)|\[data-species\]/;
+  for (const [, list] of atlas.matchAll(/(?:^|[{}])\s*([^{}@]+?)\s*\{/g)) {
+    let depth = 0, one = "";
+    for (const ch of list + ",") {
+      depth += (ch === "(") - (ch === ")");
+      if (ch !== "," || depth) { one += ch; continue; }
+      assert.match(one, own, `"${one.trim()}" reaches the whole page`);
+      one = "";
+    }
+  }
+});

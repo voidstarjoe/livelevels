@@ -38,6 +38,9 @@ Each letter is twice as rare as the one before it:
 |---|---|---|---|---|---|---|---|---|
 | Better than at least | 50% | 75% | 87.5% | 93.8% | 96.9% | 98.4% | 99.2% | 99.6% |
 
+The PC's list shows the same letter. Its Nature filter: *best* (no other suits it better), *helps* (a better
+grade than with a neutral nature), *doesn't help* (the same, or a worse one).
+
 Under the half it is the same the other way round, from C (25% to 50%) down to E- (the worst 0.4%).
 
 ## Quick Analysis, and the card's back
@@ -56,7 +59,7 @@ The back has the rest:
 
 ## The previous grade
 
-The list of the PC, its filters and the computer's layout still show this one: the two can disagree.
+The computer's layout still shows this one: the two can disagree.
 
 The verdict says how good **this** Pokémon is compared with every other possible specimen of
 its species. It weighs its IVs and its nature together, in the same unit: stat points.

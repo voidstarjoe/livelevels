@@ -940,7 +940,7 @@ function renderActiveFilters() {
   const chips = [
     ...f.types.map((id) => chip(typeBadge(types[id]), () => { f.types = f.types.filter((x) => x !== id); })),
     ...(f.grade ? [chip(gradeLabel(f.grade), () => { f.grade = null; })] : []),
-    ...f.natures.map((v) => chip(`${t("box.sectionNature")}: ${t("verdict." + v)}`, () => { f.natures = f.natures.filter((x) => x !== v); })),
+    ...f.natures.map((v) => chip(`${t("box.sectionNature")}: ${t("fit." + v)}`, () => { f.natures = f.natures.filter((x) => x !== v); })),
     ...STAT_KEYS.filter((k) => f.stats[k] > 0).map((k) => chip(`${STAT_LABELS[k]} ≥ ${f.stats[k]}`, () => { delete f.stats[k]; })),
     ...f.hpTypes.map((id) => chip(["HP ", typeBadge(types[id])], () => { f.hpTypes = f.hpTypes.filter((x) => x !== id); })),
     ...f.boxes.map((i) => chip(`${t("box.colBox")} ${i + 1}`, () => { f.boxes = f.boxes.filter((x) => x !== i); })),
@@ -1069,9 +1069,9 @@ function renderFilterSheet() {
       change();
     })));
   // Nature
-  const FIT_CLASS = { ideal: "an-best", good: "an-good", neutral: "", poor: "an-warn", harmful: "an-bad" };
+  const FIT_CLASS = { best: "an-best", helps: "an-good", no: "" };
   const natures = el("div", { class: "fit-grid" }, NATURE_FITS.map((v) => pickButton("grade-pick", () => f.natures.includes(v),
-    el("span", { class: FIT_CLASS[v] }, t("verdict." + v)), () => { f.natures = toggleIn(f.natures, v); change(); })));
+    el("span", { class: FIT_CLASS[v] }, t("fit." + v)), () => { f.natures = toggleIn(f.natures, v); change(); })));
   // Minimum IVs: one threshold per stat; the picked stat is the one the slider sets
   const minOf = (k) => f.stats[k] ?? 0;
   const statValue = (k) => (minOf(k) > 0 ? `≥ ${minOf(k)}` : "–");

@@ -15,8 +15,9 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - Phones: a **new grade** on the cards of your Pokémon and of the wild ones: how many of its species it is
   better than (92% of Golem: B). Quick Analysis says which two stats to train, what its nature does for the
   grade and which IV costs it most. On the card's back: what each IV counts, and how hard it hits and how much
-  it resists, now and once trained. How it is worked out: docs/app/grading.md. The PC's list and the computer's
-  layout still show the previous grade, so the two can disagree.
+  it resists, now and once trained. How it is worked out: docs/app/grading.md. The PC's
+  list orders and filters by it; its Nature filter is now best, helps, doesn't help. The computer's layout
+  still shows the previous grade, so the two can disagree.
 - Phones: a tap on a Pokémon's name, on its card, opens its species in the Atlas.
 - Desktop: the gender beside the name in the list of Pokémon on the left.
 

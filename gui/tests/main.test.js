@@ -6,12 +6,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { installFakeDom, FakeElement } from "./fakedom.js";
 import { rawSnap as snap, fakeFetch, catalog, boxExample } from "./example.js";
-import { analyze } from "../resources/js/lib/analysis.js";
+import { judge, natureEffectOn } from "../resources/js/lib/judge.js";
 import { hiddenPower } from "../resources/js/lib/mechanics.js";
 // the example box's Pokemon: its nature fit, IVs and Hidden Power type name
 function boxExampleMon() {
   const m = boxExample.mons[0];
-  return { fit: analyze(m, catalog, snap.game.rules).nature.verdict, ivs: m.ivs, hp: catalog.types[hiddenPower(m.ivs).typeId] };
+  return { fit: { best: "best", tie: "best", helps: "helps", none: "doesn't help", costs: "doesn't help" }[natureEffectOn(judge(m, catalog, snap.game), m.natureId)], ivs: m.ivs, hp: catalog.types[hiddenPower(m.ivs).typeId] };
 }
 
 const IDS = ["dlist", "ddetail", "dwrap", "rail", "rail-menu", "conn", "info", "game", "settings-form", "settings-apply", "port", "lang", "status", "party", "rows",
@@ -273,7 +273,7 @@ test("Box screen: filters, then a row opens the card over the list; a swipe down
   // nature fit, a stat's IV, Hidden Power, box
   const mon = boxExampleMon();
   secs()[2].children[0].listeners.click[0]();
-  assert.deepEqual(content(2).children.map((b) => b.textContent), ["ideal", "good", "neutral", "poor", "harmful"]);
+  assert.deepEqual(content(2).children.map((b) => b.textContent), ["best", "helps", "doesn't help"]);
   content(2).children.find((b) => b.textContent !== mon.fit).listeners.click[0]();
   assert.equal(rowsNow(), 0, "another nature fit");
   content(2).children.find((b) => b.textContent === mon.fit).listeners.click[0]();

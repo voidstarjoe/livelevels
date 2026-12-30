@@ -11,7 +11,7 @@ export function judge(mon, catalog, game) {
   if (!kept.has(catalog)) kept.set(catalog, new Map());
   const done = kept.get(catalog), key = JSON.stringify([mon.speciesId, mon.abilitySlot, mon.abilityId, mon.natureId, mon.ivs, mon.evs]);
   if (!done.has(key)) {
-    if (done.size > 200) done.clear();
+    if (done.size > 2000) done.clear(); // (more than a whole PC: its list needs every one)
     done.set(key, make(mon, catalog, game));
   }
   return done.get(key);
@@ -25,5 +25,12 @@ function make(mon, catalog, game) {
     return index.specimen(f, { ability, ivs: mon.ivs, nature: mon.natureId, evs: mon.evs ?? null });
   }).sort((a, b) => (b.grade?.beats ?? 0) - (a.grade?.beats ?? 0));
   return all.length ? { ...all[0], tier: all[0].grade?.letter ?? null, others: all.slice(1), of: index.finals.length } : null;
+}
+// what its nature does for the grade: "best" (or as good as it: "tie"), "helps", "none", "costs"
+export function natureEffectOn(j, nature) {
+  const g = j?.grade;
+  if (!g) return null;
+  return nature === g.bestNature ? "best" : g.beats >= g.withBest - 0.002 ? "tie"
+    : Math.abs(g.beats - g.neutral) < 0.02 ? "none" : g.beats > g.neutral ? "helps" : "costs";
 }
 export const gradeOf = (mon, catalog, game) => judge(mon, catalog, game)?.tier ?? null;

@@ -289,7 +289,7 @@ function createIndex(catalog, rules, generation) {
   // The positions of every possible specimen (six IVs, 25 natures, all equally likely), as shares of
   // BINS steps: exact but for the step. For each nature, the stats other than the two attacking ones
   // add up one at a time; the attacking ones are taken together, because they choose the side.
-  const BINS = 1024, spreads = new Map();
+  const BINS = 256, spreads = new Map();
   function spread(final, ability) {
     const key = `${final}/${ability}`;
     if (spreads.has(key)) return spreads.get(key);

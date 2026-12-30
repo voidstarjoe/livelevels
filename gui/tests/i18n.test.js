@@ -41,6 +41,7 @@ test("every key used by the page exists in the default language", () => {
   for (const k of ["conn.connecting", "conn.open", "conn.retrying", "conn.closed", "side.player", "side.opponent", "battle.wild", "battle.trainer",
     // format.js / view.js: "verdict." + v, "imp." + n, "role." + r, "cat." + c, "an.hp." + u
     "verdict.ideal", "verdict.good", "verdict.neutral", "verdict.poor", "verdict.harmful",
+    "fit.best", "fit.helps", "fit.no",
     "imp.0", "imp.1", "imp.2", "imp.3", "role.physical", "role.special", "role.mixed", "role.defensive",
     "cat.physical", "cat.special", "an.hp.defensive", "an.hp.strong", "an.hp.decent", "an.hp.weak",
     // main.js: "box.sort." + key, "box.op." + op

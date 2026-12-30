@@ -3,7 +3,7 @@
 // ability, analysis, EV yield). Mobile first: see styles.css.
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, battleStat,
   expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState } from "./lib/mechanics.js";
-import { judge, gradeOf } from "./lib/judge.js";
+import { judge, gradeOf, natureEffectOn } from "./lib/judge.js";
 import { evYieldText, shortCount } from "./lib/format.js";
 import { abilityOf, speciesName, iconName, formName, monOf } from "./lib/model.js";
 import { hatchProgress } from "./lib/eggs.js";
@@ -520,9 +520,7 @@ const trainText = (j, and = " + ") => [j.first.map((k) => STAT_LABELS[k]).join("
 
 function natureLine(j, mon, t) {
   const g = j.grade, parts = { nature: bold(NATURES[mon.natureId]), best: bold(NATURES[g.bestNature]), neutral: share(g.neutral), top: share(g.withBest) };
-  const key = mon.natureId === g.bestNature ? "best" : g.beats >= g.withBest - 0.002 ? "tie"
-    : Math.abs(g.beats - g.neutral) < 0.02 ? "none" : g.beats > g.neutral ? "helps" : "costs";
-  return richText(t, "qa.nature." + key, parts);
+  return richText(t, "qa.nature." + natureEffectOn(j, mon.natureId), parts);
 }
 function ivLine(j, mon, t) {
   const [stat, beats] = Object.entries(j.grade.with31).sort((a, b) => b[1] - a[1])[0] ?? [];

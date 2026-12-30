@@ -103,7 +103,7 @@
 #atlas-card .show-all { width: 100%; margin-top: 0.4rem; background: none; color: var(--accent); font-size: 0.82rem; }
 #atlas-card .dmg { display: grid; justify-items: center; }
 #atlas-card .dmg-rows { display: grid; gap: 0.45rem; margin-top: 0.8rem; }
-#atlas-card .dmg-rows > div { display: grid; grid-template-columns: 2.6rem 1fr; gap: 0.5rem; align-items: start; }
+#atlas-card .dmg-rows > div { display: grid; grid-template-columns: 3rem 1fr; gap: 0.5rem; align-items: start; }
 #atlas-card .dmg-rows .types { margin: 0; }
 :is(#atlas-card, #sheet) .evo { display: grid; gap: 0.35rem; }
 :is(#atlas-card, #sheet) .evo-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 0 0.6rem; align-items: center; padding: 0.35rem 0.6rem; border-radius: 8px;

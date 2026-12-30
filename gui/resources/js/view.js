@@ -357,7 +357,7 @@ const GAMES = { 1: "Sapphire", 2: "Ruby", 3: "Emerald", 4: "FireRed", 5: "LeafGr
 const MET_SPECIAL = { 253: "met.giftEgg", 254: "met.trade", 255: "met.fateful" };
 // the damage factor of a move on the field (STAB x type chart): 0, .25, .375, .5, .75,
 // 1, 1.5, 2, 3, 4, 6 (the column's header says ×; no 0 before the point)
-const factorText = (f) => String(f).replace(/^0\./, ".");
+export const factorText = (f) => String(f).replace(/^0\./, ".");
 // colored on the grades' scale: x0 red (E-) up to x4 green (A+), evenly; x6 purple (S, "ideal")
 const FACTOR_TIERS = { 0: "E-", 0.25: "E+", 0.375: "D-", 0.5: "D+", 0.75: "C-", 1: "C+", 1.5: "B-", 2: "B+", 3: "A-", 4: "A+", 6: "S" };
 function movesTable(mon, ctx, compact = false) {

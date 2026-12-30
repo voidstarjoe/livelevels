@@ -2,7 +2,7 @@
 // analysis). A list (search, order, filters) and a card per species over it, as the PC's: up from the
 // bottom, sideways to the next one, down to close, from the bar at its top only (the card scrolls).
 // main.js owns the screens, the bottom sheets and the back button: atlasSetup() gets what it needs of them.
-import { el, svg, typeBadge, typeRadar, tierClass, hiddenTag, DAMAGE_TIERS, GROWTH, GROWTH_KEY } from "./view.js";
+import { el, svg, typeBadge, typeRadar, tierClass, hiddenTag, DAMAGE_TIERS, factorText, GROWTH, GROWTH_KEY } from "./view.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, typeFactor } from "./lib/mechanics.js";
 import { speciesIndex, rarityGrade, machineName, ABILITY_WARNINGS } from "./lib/species.js";
 
@@ -394,8 +394,8 @@ function moves(id, f) {
 function damage(id) {
   const by = new Map();
   catalog.types.forEach((_, x) => { if (x !== 9) { const v = typeFactor(catalog.typeChart, x, S(id).types); by.set(v, [...(by.get(v) ?? []), x]); } });
-  return [el("div", { class: "dmg" }, typeRadar(S(id), catalog)), el("div", { class: "dmg-rows" }, [[4, "×4"], [2, "×2"], [0.5, "×½"], [0.25, "×¼"], [0, "×0"]].filter(([v]) => by.has(v))
-    .map(([v, name]) => el("div", {}, el("b", { class: tierClass(DAMAGE_TIERS[v]) }, name), el("span", { class: "types" }, by.get(v).map((x) => typeBadge(catalog.types[x]))))))];
+  return [el("div", { class: "dmg" }, typeRadar(S(id), catalog)), el("div", { class: "dmg-rows" }, [4, 2, 0.5, 0.25, 0].filter((v) => by.has(v))
+    .map((v) => el("div", {}, el("b", { class: tierClass(DAMAGE_TIERS[v]) }, `× ${factorText(v)}`), el("span", { class: "types" }, by.get(v).map((x) => typeBadge(catalog.types[x]))))))];
 }
 function evolutionText(e) {
   const kind = EVOLUTION[env.generation() >= 5 ? 5 : 3][e.method] ?? "other", when = env.rules()?.timeEvolutions;

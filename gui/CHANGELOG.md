@@ -11,8 +11,12 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - **Atlas**: every species of your game, also away from the computer. A list to search, order and filter,
   and a card for each: how it compares with the other final forms, which two stats are worth training and
   why, natures, whether its moves live up to its stats, moves with their strength, damage taken, evolutions, Abilities. Tap an underlined number to
-  see what it means. How it is worked out: docs/app/atlas.md. The cards of your own Pokémon still use the
-  previous grading, so the two can disagree.
+  see what it means. How it is worked out: docs/app/atlas.md.
+- Phones: a **new grade** on the cards of your Pokémon and of the wild ones: how many of its species it is
+  better than (92% of Golem: B). Quick Analysis says which two stats to train, what its nature does for the
+  grade and which IV costs it most. On the card's back: what each IV counts, and how hard it hits and how much
+  it resists, now and once trained. How it is worked out: docs/app/grading.md. The PC's list and the computer's
+  layout still show the previous grade, so the two can disagree.
 - Phones: a tap on a Pokémon's name, on its card, opens its species in the Atlas.
 - Desktop: the gender beside the name in the list of Pokémon on the left.
 

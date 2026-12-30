@@ -289,7 +289,7 @@ function createIndex(catalog, rules, generation) {
   // The positions of every possible specimen (six IVs, 25 natures, all equally likely), as shares of
   // BINS steps: exact but for the step. For each nature, the stats other than the two attacking ones
   // add up one at a time; the attacking ones are taken together, because they choose the side.
-  const BINS = 2048, spreads = new Map();
+  const BINS = 1024, spreads = new Map();
   function spread(final, ability) {
     const key = `${final}/${ability}`;
     if (spreads.has(key)) return spreads.get(key);
@@ -303,6 +303,8 @@ function createIndex(catalog, rules, generation) {
       }
     };
     for (let n = 0; n < NATURES.length; n++) {
+      if (n && !natureEffect(n)) continue; // (the five neutral ones are the same: counted at the first)
+      const times = natureEffect(n) ? 1 : 5;
       const hits = byIv.map((ivs) => statsOf(final, ivs, n, x.evs)); // each stat for its 32 IVs
       const pairs = { atk: new Map(), spa: new Map() }; // the attacking IVs, by the side they choose: { IV of that side: how many }
       for (let a = 0; a < 32; a++) for (let c = 0; c < 32; c++) {
@@ -322,7 +324,7 @@ function createIndex(catalog, rules, generation) {
           for (let v = 0; v < 32; v++) add(next, sum, w[s] * (at[v][s] - at[0][s]) * unit, 1 / 32);
           sum = next;
         }
-        for (const [iv, count] of pairs[k]) add(total, sum, (w[k] ?? 0) * (at[iv][k] - at[0][k]) * unit, count / 1024 / NATURES.length);
+        for (const [iv, count] of pairs[k]) add(total, sum, (w[k] ?? 0) * (at[iv][k] - at[0][k]) * unit, (times * count) / 1024 / NATURES.length);
       }
     }
     let run = 0;

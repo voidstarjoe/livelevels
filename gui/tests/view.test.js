@@ -1,4 +1,4 @@
-import { analyze } from "../resources/js/lib/analysis.js";
+import { judge, gradeOf } from "../resources/js/lib/judge.js";
 // Smoke test of the DOM rendering (view.js) with a tiny fake DOM: the cards
 // must contain the facts and the analysis computed by the lib modules.
 import { damageStrip } from "../resources/js/view.js";
@@ -22,7 +22,7 @@ test("party card: stats rows, EXP bar, facts, analysis", () => {
   const card = monCard(snap.party[0], "#1", { snap, t, own: true, battle: null, pokerusNote: false });
   const text = card.textContent;
   for (const want of ["PIDGEY", "Lv.13", "Docile", "Pending", "Next Lv.", "EXP", "220/351", "Hidden Power",
-    "KEEN EYE", "Analysis (as PIDGEOT, physical attacker)", "Verdict"]) {
+    "KEEN EYE", "Quick Analysis", "of PIDGEOT", "Train"]) {
     assert.ok(text.includes(want), `missing "${want}" in: ${text.slice(0, 300)}`);
   }
   assert.ok(!text.includes("EV yield on KO"), "own Pokemon: no EV yield line");
@@ -297,24 +297,40 @@ test("stage chart on the field replaces the Stage/Battle rows", () => {
     .findAll((e) => e.className.startsWith("stage-row")).length, 0, "not in battle: no chart");
 });
 
-test("analysis: judgement words colored (ideal = S color, good/strong green, poor/weak yellow, wasted/harmful/not useful red)", () => {
-  const kinds = (card) => card.findAll((e) => e.className.startsWith("an-") && e.className !== "an-header")
-    .map((e) => [e.className, e.textContent]);
-  const card = monCard(snap.party[0], "#1", { snap, t, own: true, icons: () => null });
-  const k = kinds(card);
-  assert.ok(k.some(([c, x]) => c === "an-good" && x === "good"), JSON.stringify(k));
-  assert.ok(k.some(([c, x]) => c === "an-warn" && x === "poor"));
-  assert.ok(k.some(([c, x]) => c === "an-bad" && x === "wasted"));
-  assert.ok(!card.textContent.includes("[["), "no raw marks on screen");
-  // Adamant on a physical attacker: ideal (the color of tier S); Modest: harmful (red)
-  const nat = (id) => kinds(monCard({ ...snap.party[0], natureId: id }, "#1", { snap, t, own: true, icons: () => null }));
-  assert.ok(nat(3).some(([c, x]) => c === "an-best" && x === "ideal"));
-  assert.ok(nat(15).some(([c, x]) => c === "an-bad" && x === "harmful"));
-  // the same colors with another language
-  const it = JSON.parse(readFileSync(new URL("../resources/i18n/it.json", import.meta.url)));
-  const ti = createI18n({ en, it }, "it").t;
-  const ki = kinds(monCard(snap.party[0], "#1", { snap, t: ti, own: true, icons: () => null }));
-  assert.ok(ki.some(([c, x]) => c === "an-good" && x === "buoni") && ki.some(([c, x]) => c === "an-bad" && x === "sprecati"));
+test("Quick Analysis: the grade, the two stats, what its nature and its worst IV cost", () => {
+  const mon = snap.party[0], rows = (m, s = snap) => { const dl = monCard(m, "#1", { snap: s, t, own: true, icons: () => null }).findAll((e) => e.className === "an-inner")[0].children[0];
+    return Object.fromEntries(dl.findAll((e) => e.tag === "dt").map((d) => [d.textContent, dl.children[dl.children.indexOf(d) + 1].textContent])); };
+  const j = judge(mon, snap.catalog, snap.game), r = rows(mon);
+  assert.deepEqual(Object.keys(r), ["Grade", "Train", "Nature", "IVs"]);
+  assert.ok(r.Grade.startsWith(`${j.tier}, better than ${Math.round(100 * j.grade.beats)}% of PIDGEOT`), r.Grade);
+  assert.ok(r.Nature.startsWith("Docile neither helps nor hurts"), r.Nature);
+  assert.match(r.IVs, /^\w+ \d+ is the IV that costs it most: with 31, >?\d+%\.$/);
+  // the best nature, the worst one; a perfect specimen
+  assert.ok(rows({ ...mon, natureId: j.grade.bestNature }).Nature.includes("is its best nature"));
+  const worst = [...Array(25).keys()].sort((a, b) => judge({ ...mon, natureId: a }, snap.catalog, snap.game).grade.beats - judge({ ...mon, natureId: b }, snap.catalog, snap.game).grade.beats)[0];
+  assert.ok(rows({ ...mon, natureId: worst }).Nature.includes("costs it"));
+  const best = rows({ ...mon, natureId: j.grade.bestNature, ivs: { hp: 31, atk: 31, def: 31, spe: 31, spa: 31, spd: 31 } });
+  assert.deepEqual([best.Grade, best.IVs], ["S, better than >99% of PIDGEOT", "No IV holds it back."]);
+  // more than one final form: the best one by name, the others with theirs
+  const two = { ...snap, catalog: { ...snap.catalog, species: { ...snap.catalog.species, 16: { ...snap.catalog.species[16], evolutions: [{ method: 4, param: 18, target: 18 }, { method: 4, param: 18, target: 20 }] },
+    20: { ...snap.catalog.species[18], name: "OTHER", baseStats: { hp: 60, atk: 40, def: 60, spe: 60, spa: 130, spd: 60 }, evolutions: [] } } } };
+  const b = rows(mon, two);
+  assert.ok(b.Grade.endsWith(", its best evolution"), b.Grade);
+  assert.match(b.Others, /^(PIDGEOT|OTHER) [A-ES][+-]?$/);
+});
+
+test("the back's Analysis: grade and bars in sections, a way to the species in the Atlas; a trainer's Pokemon has none", () => {
+  const back = (ctx) => monCard(snap.party[0], "#1", { snap, t, own: true, icons: () => null, onFlip() {}, ...ctx }).findAll((e) => e.className === "card-back")[0];
+  const own = back({}), folds = own.findAll((e) => (e.className ?? "").startsWith("back-fold"));
+  assert.deepEqual(folds.map((f) => [f.attrs["data-fold"], f.className]), [["grade", "back-fold"], ["hits", "back-fold"]], "closed at first");
+  assert.equal(folds[0].findAll((e) => e.tag === "tr").length, 4, "stats, IV, weight, with 31");
+  assert.ok(folds[1].textContent.includes("as it is, with its EVs"));
+  assert.ok(back({ own: false }).textContent.includes("With 252 EVs in") && !back({ own: false }).textContent.includes("as it is, with its EVs"), "a wild one: no EVs known");
+  assert.equal(own.findAll((e) => e.className === "an-header back-link")[0].attrs["data-species"], 18);
+  assert.equal(back({ own: false, trainer: true }).findAll((e) => (e.className ?? "").startsWith("back-fold")).length, 0);
+  folds[0].children[0].listeners.click[0]();
+  assert.equal(back({}).findAll((e) => e.attrs?.["data-fold"] === "grade")[0].className, "back-fold open", "open on every card drawn after");
+  back({}).findAll((e) => e.attrs?.["data-fold"] === "grade")[0].children[0].listeners.click[0]();
 });
 
 test("status badge: under the icon and under the stage chart", () => {
@@ -367,8 +383,8 @@ test("analysis: collapsible, closed unless the shared state is open; the header 
   const btn = closed.children[0];
   assert.equal(btn.tag, "button");
   assert.equal(btn.attrs["aria-expanded"], "false");
-  assert.ok(btn.textContent.startsWith("▸Analysis (as PIDGEOT") && !btn.textContent.includes("):"), "the chevron first: " + btn.textContent);
-  assert.ok(closed.children[1].textContent.includes("Verdict"), "the body is there (height animated by CSS)");
+  assert.ok(btn.textContent === "▸Quick Analysis", "the chevron first: " + btn.textContent);
+  assert.ok(closed.children[1].textContent.includes("Grade"), "the body is there (height animated by CSS)");
   btn.listeners.click[0]();
   assert.equal(toggled, 1);
   const open = mk(true);
@@ -590,7 +606,7 @@ test("card back: moves (type, category by type, power, accuracy, PP colored like
   const back = card.findAll((e) => e.className === "card-back")[0];
   assert.ok(back, "the back is drawn with the card (turned by CSS)");
   assert.ok(!card.className.includes("flipped"), "front first");
-  const rows = back.findAll((e) => e.tag === "tr").slice(1).map((r) => r.children.map((c) => c.textContent));
+  const rows = back.findAll((e) => e.className === "moves")[0].findAll((e) => e.tag === "tr").slice(1).map((r) => r.children.map((c) => c.textContent));
   assert.deepEqual(rows, [
     ["Normal", "TACKLE", "Atk", "35", "95", "35/35"],
     ["Ground", "SAND-ATTACK", "", "", "100", "15/15"],
@@ -647,7 +663,7 @@ test("Details by owner: friendship (with what it means), a wild one's Growth onl
     .findAll((e) => e.className === "card-back")[0].textContent;
   assert.ok(back(mon).includes("Friendship200 / 255"), "the number");
   assert.ok(!back(mon).includes("Evolves"), "no friendship evolution: the number alone");
-  const foe = back(mon, { own: false });
+  const foe = back(mon, { own: false }).split("Moves")[0];
   for (const gone of ["OT", "Met", "Ball", "Game", "Friendship"]) assert.ok(!foe.includes(gone), `an opponent: no ${gone}`);
   assert.ok(foe.includes("Details") && foe.includes("Growth"), "a wild one: Growth");
   const trainers = back(mon, { own: false, trainer: true });
@@ -798,7 +814,7 @@ test("the moves' category: shown from Gen 4 on, the user's choice per generation
 test("doubles tile: two wild Pokemon show their overall grade; yours and a trainer's don't", () => {
   const grade = (own, trainer) => battleTile(snap.party[0], { snap, t, own, trainer, icons: () => null }, () => {})
     .findAll((e) => /\bbt-grade\b/.test(e.className ?? "")).map((e) => e.textContent);
-  const tier = analyze(snap.party[0], snap.catalog, snap.game.rules).verdict.tier;
+  const tier = gradeOf(snap.party[0], snap.catalog, snap.game);
   assert.deepEqual([grade(false, false), grade(false, true), grade(true, false)], [[tier], [], []]);
 });
 

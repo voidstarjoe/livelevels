@@ -4,8 +4,7 @@ The Atlas lists every species of the game you play: what it is worth among the o
 stats are worth training, how strong its moves are. This page explains where its numbers come from.
 They are a guide: the app measures, the trainer decides.
 
-The cards of your own Pokémon still use the older grading, explained in [grading.md](grading.md):
-the two can disagree.
+How one Pokémon of yours is judged within its species: [grading.md](grading.md).
 
 ## Against what
 

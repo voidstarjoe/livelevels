@@ -17,7 +17,46 @@ Colors go from red (E-) to green (A+); S is purple.
 Each IV (0–31) has its own grade, shown on the radar chart: two IV values per grade
 (0–2 E-, 3–4 E, … 27–28 A, 29–30 A+), and S for a perfect 31.
 
-## The overall grade (verdict)
+## The overall grade
+
+On a phone, the grade in the middle of the radar chart says how rare a Pokémon this good is: **how many
+of its own species it is better than**. "B, better than 92% of Golem" means that 92 in 100 Golem
+generated at random (any IVs, any nature) are worse.
+
+1. **It is judged as its final form at level 100**, where IVs and nature have their full effect. A
+   Pidgey is judged as a Pidgeot. A species with more than one final form (Eevee) is judged as the one it
+   is best as, and the grades of the others are listed.
+2. **Each stat has a weight**: how much a point there counts for that species. The two stats to train
+   and the weights are the species' own, the same the Atlas shows: see [The Atlas](atlas.md#ivs-and-natures).
+3. **The app adds up its level-100 stats by weight**, with 252 EVs in the two stats to train. Its own
+   EVs don't change the grade: only its IVs and its nature do.
+4. **That sum is compared with every possible specimen** of the species.
+
+Each letter is twice as rare as the one before it:
+
+| Grade | C+ | B- | B | B+ | A- | A | A+ | S |
+|---|---|---|---|---|---|---|---|---|
+| Better than at least | 50% | 75% | 87.5% | 93.8% | 96.9% | 98.4% | 99.2% | 99.6% |
+
+Under the half it is the same the other way round, from C (25% to 50%) down to E- (the worst 0.4%).
+
+## Quick Analysis, and the card's back
+
+- **Train**: the two stats worth 252 EVs each.
+- **Nature**: what the grade would be with a neutral nature, or with the best one.
+- **IVs**: the one that costs it most, and the grade it would have with 31 there.
+
+The back has the rest:
+
+- **Grade**: every IV, its weight, and how far the grade would go with a 31 there.
+- **Hits and Resists**: how hard it hits with the best move it can have (known or not), and how much
+  damage it stands, against every final form of the game at its best. The full bar is with the EVs it has
+  now, the striped one with 252 EVs in its two stats; a wild Pokémon has only the second.
+- a way to its species in the Atlas.
+
+## The previous grade
+
+The list of the PC, its filters and the computer's layout still show this one: the two can disagree.
 
 The verdict says how good **this** Pokémon is compared with every other possible specimen of
 its species. It weighs its IVs and its nature together, in the same unit: stat points.
@@ -40,7 +79,7 @@ Next to the verdict, two hints at where it comes from:
 Example: `B+ (IVs B-, nature ideal)` is a Pokémon with average-good IVs whose nature is the
 best one for it, which lifts it to B+.
 
-### The weights
+### Its weights
 
 - **The attacking stat.** Attack or Sp. Atk, whichever the species is built for: the higher
   base stat, nudged by its own types (in Gen 3 a move's type decides whether it is physical
@@ -54,12 +93,12 @@ best one for it, which lifts it to B+.
 - **Defensive species** (attacks well below their best defense, e.g. Chansey, Shuckle): the
   defenses weigh more, attack and speed less.
 
-### Branched evolutions
+### Its branched evolutions
 
 A species that can evolve into different forms (Eevee, Wurmple, Poliwhirl…) is judged as the
 form it would be best as; the analysis lists the grades as the **others** too.
 
-## The analysis
+### Its analysis
 
 Under the grades, one line each:
 

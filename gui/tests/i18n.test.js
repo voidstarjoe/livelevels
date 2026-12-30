@@ -50,6 +50,11 @@ test("every key used by the page exists in the default language", () => {
   assert.ok(used.size > 20);
 });
 
+test("every text of the cards' analysis is in every language, with the same places to fill", () => {
+  const places = (s) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort().join();
+  for (const lang of LANGUAGES) for (const k of Object.keys(dicts.en).filter((x) => x.startsWith("qa."))) assert.equal(places(dicts[lang][k] ?? ""), places(dicts.en[k]), `${lang}: ${k}`);
+});
+
 test("every text of the Atlas is in every language, with the same places to fill", () => {
   const src = readFileSync(new URL("../resources/js/atlas.js", import.meta.url), "utf8"), keys = Object.keys(dicts.en).filter((k) => k.startsWith("atlas."));
   for (const lang of LANGUAGES) for (const k of keys) {

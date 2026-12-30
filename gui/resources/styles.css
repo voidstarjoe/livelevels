@@ -818,6 +818,29 @@ html.anim-normal .analysis.open .an-body { transition-delay: 0s; }
 html.anim-normal .an-inner { opacity: 0; transform: translateY(6px); transition: opacity 0.15s ease-in, transform 0.15s ease-in; }
 html.anim-normal .analysis.open .an-inner { opacity: 1; transform: none; transition: opacity 0.2s ease-out, transform 0.2s ease-out; }
 @media (prefers-reduced-motion: reduce) { .an-body, .an-inner, .an-header .chev { transition: none !important; } }
+.qa-train { color: var(--accent); }
+/* the card's back: the sections of the whole analysis */
+.back-fold, .back-link { border-top: 1px solid var(--border); }
+.back-fold.open .an-body { grid-template-rows: 1fr; }
+.back-fold.open .an-header .chev { transform: rotate(90deg); }
+html.anim-normal .back-fold.open .an-body { transition-delay: 0s; }
+html.anim-normal .back-fold.open .an-inner { opacity: 1; transform: none; transition: opacity 0.2s ease-out, transform 0.2s ease-out; }
+.card .card-back .an-header { min-height: 2.6rem; padding-right: 0; border-radius: 0; }
+.card-back .an-header .chev { margin-left: 0.15rem; }
+.card:not(.bcard) > .card-back .back-link { text-decoration: none; }
+.card-back .an-header .hint { margin-left: auto; color: var(--muted); font-size: 0.78rem; }
+.back-fold .an-inner { font-size: 0.84rem; line-height: 1.45; }
+.back-fold p { margin: 0 0 0.7rem; }
+.fold-table { margin: 0 0 0.7rem; font-size: 0.78rem; table-layout: fixed; }
+.fold-table :is(th, td) { padding: 0.25rem 0.1rem; }
+.fold-table tr > th:first-child { width: 4.2rem; }
+.fold-table .key { color: var(--accent); font-weight: 700; }
+.fold-meter { display: grid; grid-template-columns: max-content 1fr 2.8rem; gap: 0.7rem; align-items: center; margin-bottom: 0.45rem; }
+.fold-meter > :first-child { min-width: 4.4rem; }
+.fold-meter > b { text-align: right; }
+.fold-meter .bar { position: relative; height: 0.55rem; border-radius: 3px; background: #262b35; overflow: hidden; }
+.fold-meter .bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+.fold-meter .bar i.then { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, #31486b 3px 6px); }
 .an-best { color: hsl(280 80% 72%); font-weight: 600; } /* = tier S */
 .an-good { color: var(--ok); font-weight: 600; }
 .an-warn { color: #e8c830; font-weight: 600; }

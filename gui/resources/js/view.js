@@ -3,8 +3,8 @@
 // ability, analysis, EV yield). Mobile first: see styles.css.
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, battleStat,
   expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState } from "./lib/mechanics.js";
-import { analyze } from "./lib/analysis.js";
-import { analysisLines, evYieldText, markedParts, shortCount } from "./lib/format.js";
+import { judge, gradeOf } from "./lib/judge.js";
+import { evYieldText, shortCount } from "./lib/format.js";
 import { abilityOf, speciesName, iconName, formName, monOf } from "./lib/model.js";
 import { hatchProgress } from "./lib/eggs.js";
 
@@ -329,8 +329,6 @@ function daycareLine({ steps, cost }, t) {
     cost != null ? el("span", {}, el("strong", {}, t("daycare.cost")), " ", el("span", { class: "nature-eff" }, `${cost.toLocaleString("en-US")}₽`)) : null);
 }
 
-// Analysis text with its judgement words colored (an-good / an-warn / an-bad).
-const colored = (text) => markedParts(text).map((p) => (p.kind ? el("span", { class: "an-" + p.kind }, p.text) : p.text));
 
 // One card per Pokemon. Always the same five sections in the same order
 // (header, charts, table, facts, analysis; an empty slot when a section is
@@ -471,12 +469,12 @@ export function growthRow(mon, { snap, t }) {
     el("span", { class: "muted" }, t(`growth.${GROWTH_KEY[g]}`)))];
 }
 // (a trainer's Pokemon: no Details, the moves alone; a wild one's keep its Growth)
-function cardBack(mon, ctx) {
+function cardBack(mon, ctx, result) {
   const { t } = ctx;
   const details = !ctx.own && ctx.trainer ? null
     : [el("h4", { class: "back-title" }, t("back.details")), originList(mon, ctx)];
   return el("div", { class: "card-back" }, details,
-    el("h4", { class: "back-title" }, t("back.moves")), movesTable(mon, ctx));
+    el("h4", { class: "back-title" }, t("back.moves")), movesTable(mon, ctx), result ? analysisBack(result, mon, ctx) : null);
 }
 // the round button at the card's bottom right that turns it
 function flipButton(ctx) {
@@ -509,6 +507,73 @@ function waitingCard(mon, label, ctx) {
       movesTable(mon, ctx)));
 }
 
+// --- the analysis of a Pokemon (lib/judge.js) ---
+// orange to green; 99 and 100: the "ideal" purple
+const markColor = (v) => (Math.round(v) >= 99 ? "var(--ideal)" : `hsl(${Math.round(28 + 1.2 * v)} 72% 60%)`);
+export const pctMark = (v, text = `${Math.round(v)}%`) => el("b", { class: "pct", style: `color:${markColor(v)}` }, text);
+// how many of its species a specimen beats (0 to 1): never all of them, never none
+const share = (v) => pctMark(100 * v, v >= 0.995 ? ">99%" : v < 0.005 ? "<1%" : undefined);
+// a text with elements in its {places}
+export const richText = (t, key, parts, params) => t(key, params).split(/\{(\w+)\}/).map((x, i) => (i % 2 ? parts[x] ?? `{${x}}` : x));
+const bold = (text) => el("b", {}, text);
+const trainText = (j, and = " + ") => [j.first.map((k) => STAT_LABELS[k]).join("/"), j.second && STAT_LABELS[j.second]].filter(Boolean).join(and);
+
+function natureLine(j, mon, t) {
+  const g = j.grade, parts = { nature: bold(NATURES[mon.natureId]), best: bold(NATURES[g.bestNature]), neutral: share(g.neutral), top: share(g.withBest) };
+  const key = mon.natureId === g.bestNature ? "best" : g.beats >= g.withBest - 0.002 ? "tie"
+    : Math.abs(g.beats - g.neutral) < 0.02 ? "none" : g.beats > g.neutral ? "helps" : "costs";
+  return richText(t, "qa.nature." + key, parts);
+}
+function ivLine(j, mon, t) {
+  const [stat, beats] = Object.entries(j.grade.with31).sort((a, b) => b[1] - a[1])[0] ?? [];
+  return !stat || beats - j.grade.beats < 0.01 ? t("qa.ivs.none")
+    : richText(t, "qa.ivs.cost", { stat: bold(`${STAT_LABELS[stat]} ${mon.ivs[stat]}`), pct: share(beats) });
+}
+// the front: the grade, what to train, what its nature and its IVs do for the grade
+function quickAnalysis(j, mon, { snap, t }) {
+  const name = (x) => snap.catalog.species[x.final].name, g = j.grade, letter = (x) => el("b", { class: tierClass(x.grade.letter) }, x.grade.letter);
+  return el("dl", {}, [
+    ["grade", g ? richText(t, j.others.length ? "qa.gradeBest" : "qa.gradeOf", { letter: letter(j), pct: share(g.beats) }, { name: name(j) }) : t("qa.noGrade")],
+    ["train", bold(trainText(j))],
+    g ? ["nature", natureLine(j, mon, t)] : null, g ? ["ivs", ivLine(j, mon, t)] : null,
+    j.others.length && g ? ["others", j.others.map((x, i) => [i ? ", " : "", name(x), " ", letter(x)])] : null,
+  ].filter(Boolean).map(([k, text]) => [el("dt", {}, t("qa.l." + k)), el("dd", { class: k === "train" ? "qa-train" : null }, text)]));
+}
+// the back: the whole of it, in sections closed at first (open or closed for every card alike)
+const foldsOpen = new Set();
+function fold(key, title, hint, content) {
+  const open = foldsOpen.has(key), b = el("button", { type: "button", class: "an-header", "aria-expanded": String(open) },
+    el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, title), el("span", { class: "hint" }, hint));
+  const box = el("div", { class: "back-fold" + (open ? " open" : ""), "data-fold": key }, b, el("div", { class: "an-body" }, el("div", { class: "an-inner" }, content)));
+  b.addEventListener("click", () => {
+    const on = !foldsOpen.delete(key);
+    if (on) foldsOpen.add(key);
+    for (const x of new Set([box, ...(document.querySelectorAll?.(`.back-fold[data-fold="${key}"]`) ?? [])])) {
+      x.classList.toggle("open", on);
+      x.children[0].setAttribute("aria-expanded", String(on));
+    }
+  });
+  return box;
+}
+function analysisBack(j, mon, { snap, t }) {
+  const name = snap.catalog.species[j.final].name, g = j.grade, p = (v) => `${Math.round(v)}%`;
+  const row = (label, cell) => el("tr", {}, el("th", {}, label), STAT_KEYS.map((k) => el("td", { class: "num" + (j.first.includes(k) || j.second === k ? " key" : "") }, cell(k))));
+  const meter = (key) => el("div", { class: "fold-meter" }, el("span", { class: "muted" }, t(key === "hit" ? "atlas.hits" : "atlas.resists")),
+    el("span", { class: "bar" }, el("i", { class: "then", style: `width:${j.trained[key]}%` }), j.now ? el("i", { style: `width:${j.now[key]}%` }) : null), pctMark(j.trained[key]));
+  return [el("h4", { class: "back-title" }, t("back.analysis")),
+    g ? fold("grade", t("qa.l.grade"), [el("b", { class: tierClass(g.letter) }, g.letter), " ", share(g.beats)], [
+      el("p", {}, richText(t, "qa.random", { pct: share(g.beats) }, { name })),
+      el("table", { class: "fold-table" }, el("tbody", {}, el("tr", {}, el("th", {}), STAT_KEYS.map((k) => el("th", { class: "num" }, STAT_LABELS[k]))),
+        row(t("row.iv"), (k) => String(mon.ivs[k])), row(t("qa.weight"), (k) => (j.weights[k] ? `×${+j.weights[k].toFixed(1)}` : "–")),
+        row(t("qa.with31"), (k) => (g.with31[k] != null ? share(g.with31[k]) : "–")))),
+      el("p", {}, natureLine(j, mon, t))]) : null,
+    fold("hits", t("qa.hitsResists"), `${p(j.trained.hit)}, ${p(j.trained.resist)}`, [meter("hit"), meter("resist"),
+      el("p", { class: "muted" }, t(j.now ? "qa.bars.own" : "qa.bars.wild", { stats: trainText(j, t("atlas.and")), hits: j.now && p(j.now.hit), resists: j.now && p(j.now.resist) }), " ",
+        t(j.move ? "qa.bars.move" : "qa.bars.against", { n: j.of, move: j.move && snap.catalog.moves[j.move.id].name }))]),
+    el("button", { type: "button", class: "an-header back-link", "data-species": j.final }, el("span", {}, t("qa.atlas", { name })), el("span", { class: "hint", "aria-hidden": "true" }, "›"))];
+}
+
+
 export function monCard(mon, label, ctx) {
   const { snap, t } = ctx;
   const catalog = snap.catalog;
@@ -521,7 +586,7 @@ export function monCard(mon, label, ctx) {
   const foeOfTrainer = !ctx.own && ctx.trainer;
   // IVs unknown: a trainer's Pokemon, the egg waiting at a Day Care (decided when collected)
   const unknown = foeOfTrainer || !mon.ivs;
-  const result = unknown ? null : analyze(mon, catalog, rules);
+  const result = unknown ? null : judge(ctx.own ? mon : { ...mon, evs: null }, catalog, snap.game); // (a wild one's EVs: none yet)
   const empty = () => el("div", { class: "slot-empty" });
 
   // charts: IV radar; on the field a compact
@@ -529,7 +594,7 @@ export function monCard(mon, label, ctx) {
   const ivMax = rules?.ivMax ?? 31;
   // (a trainer's Pokemon: IVs unknown, the chart without values)
   const radar = foeOfTrainer ? matchupWrap(sp, catalog, t, !!ctx.battle) : chartWrap(mon, ctx,
-    ivRadar(mon.ivs, { ivMax, verdict: result?.verdict.tier ?? null, compact: !!ctx.battle, unknown }), unknown);
+    ivRadar(mon.ivs, { ivMax, verdict: result?.tier ?? null, compact: !!ctx.battle, unknown }), unknown);
   const stages = ctx.battle
     ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null;
   // (a trainer's Pokemon on the field: the damage radar above the stage chart, not beside it; an
@@ -550,7 +615,7 @@ export function monCard(mon, label, ctx) {
     const tierUnder = (tier) => el("span", { class: "iv-tier " + tierClass(tier) }, tier);
     const ivCells = Object.fromEntries(STAT_KEYS.map((k) => [k, [String(mon.ivs[k]), tierUnder(ivTier(mon.ivs[k]))]]));
     rows.push(statRow(t("row.iv"), ivCells, {
-      extra: [`${sum(mon.ivs)} / ${6 * ivMax}`, result ? tierUnder(result.verdict.tier) : null],
+      extra: [`${sum(mon.ivs)} / ${6 * ivMax}`, result?.tier ? tierUnder(result.tier) : null],
       cellClass: (k) => "num " + tierClass(ivTier(mon.ivs[k])) }));
   }
   if (ctx.own && !mon.isEgg) {
@@ -594,19 +659,15 @@ export function monCard(mon, label, ctx) {
     !ctx.own && !ctx.ally && sp ? [el("dt", {}, t("fact.yield")), el("dd", {}, evYieldText(sp.evYield, t),
       ctx.pokerusNote && sum(sp.evYield) > 0 ? el("span", { class: "muted" }, ` (${t("fact.yieldPokerus")})`) : null)] : null);
 
-  const lines = analysisLines(result, t, catalog.types);
-  // collapsible: the header line is the toggle (closed by default; one shared
-  // state for every card, see main.js), the body opens with an animation
+  // collapsible: the header line is the toggle (one shared state for every card of its group, see
+  // main.js), the body opens with an animation
   const open = !!ctx.analysisOpen;
-  const analysis = lines ? el("div", { class: "analysis" + (open ? " open" : ""), "data-group": ctx.analysisGroup ?? null },
+  const analysis = result ? el("div", { class: "analysis" + (open ? " open" : ""), "data-group": ctx.analysisGroup ?? null },
     el("button", { type: "button", class: "an-header", "aria-expanded": String(open) },
-      el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, lines[0].text.replace(/:$/, ""))),
-    el("div", { class: "an-body" }, el("div", { class: "an-inner" },
-      el("dl", {}, lines.slice(1).map((l) => [el("dt", {}, l.label),
-        el("dd", {}, l.tier ? [el("span", { class: tierClass(l.tier) }, l.tier), colored(l.text.slice(l.tier.length))]
-          : colored(l.text))])))))
+      el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, t("qa.title"))),
+    el("div", { class: "an-body" }, el("div", { class: "an-inner" }, quickAnalysis(result, mon, ctx))))
     : empty();
-  if (lines) analysis.children[0].addEventListener("click", () => ctx.onToggleAnalysis?.());
+  if (result) analysis.children[0].addEventListener("click", () => ctx.onToggleAnalysis?.());
 
   // first type as a class: the card's tint (styles.css)
   const firstType = sp ? catalog.types[sp.types[0]] : null;
@@ -615,7 +676,7 @@ export function monCard(mon, label, ctx) {
   // the Battle screen's cards and the icons elsewhere go grey)
   const noRadar = radar && ctx.radarHidden ? " no-radar" : "";
   // the front's sections (children 2-5) turn away when the card is flipped (one shared state, main.js)
-  const back = ctx.onFlip ? [cardBack(mon, ctx), flipButton(ctx)] : [];
+  const back = ctx.onFlip ? [cardBack(mon, ctx, result), flipButton(ctx)] : [];
   const flipped = ctx.onFlip && ctx.flipped ? " flipped" : "";
   return el("article", { class: "card" + typeClass + noRadar + flipped + chartClass(mon, ctx),
     "data-flip": ctx.onFlip ? ctx.flipGroup ?? null : null, ...chartAttrs(mon, ctx) }, cardHeader(mon, ctx), viz, table, facts, analysis, back);
@@ -698,7 +759,7 @@ export function battleCard(mon, ctx, onOpen) {
   const catalog = snap.catalog;
   const sp = catalog.species[String(mon.speciesId)];
   const foeOfTrainer = !ctx.own && ctx.trainer;
-  const verdict = foeOfTrainer ? null : analyze(mon, catalog, snap.game?.rules)?.verdict.tier ?? null;
+  const verdict = foeOfTrainer ? null : gradeOf(mon, catalog, snap.game);
   const radar = foeOfTrainer ? matchupWrap(sp, catalog, t, true) : chartWrap(mon, ctx,
     ivRadar(mon.ivs, { ivMax: snap.game?.rules?.ivMax ?? 31, verdict, compact: true, unknown: foeOfTrainer }), foeOfTrainer);
   const fallback = verdict ? el("div", { class: "iv-fallback" }, el("span", { class: "muted" }, "IV"),
@@ -749,7 +810,7 @@ export function battleTile(mon, ctx, onOpen) {
   if (stages) stages.append(...[tileStrip(mon, sp, ctx)].filter(Boolean));
   const exp = hp && ctx.own && mon.exp ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level)
     : ctx.ally ? expPlace() : null;
-  const grade = !ctx.own && !ctx.trainer && mon.ivs ? analyze(mon, catalog, snap.game?.rules)?.verdict.tier ?? null : null;
+  const grade = !ctx.own && !ctx.trainer && mon.ivs ? gradeOf(mon, catalog, snap.game) : null;
   // the held item's line: an ally's in the place of the EXP bar; when the other one on the field
   // has the line (ctx.itemRoom), its room is kept, so the two tiles stay lined up
   const item = itemLine(mon, snap, t), itemInExp = ctx.ally && item && !ctx.itemRoom;

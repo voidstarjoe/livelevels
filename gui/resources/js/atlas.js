@@ -2,7 +2,7 @@
 // analysis). A list (search, order, filters) and a card per species over it, as the PC's: up from the
 // bottom, sideways to the next one, down to close, from the bar at its top only (the card scrolls).
 // main.js owns the screens, the bottom sheets and the back button: atlasSetup() gets what it needs of them.
-import { el, svg, typeBadge, typeRadar, tierClass, hiddenTag, DAMAGE_TIERS, factorText, GROWTH, GROWTH_KEY } from "./view.js";
+import { el, svg, typeBadge, typeRadar, tierClass, hiddenTag, DAMAGE_TIERS, factorText, pctMark, richText, GROWTH, GROWTH_KEY } from "./view.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, typeFactor } from "./lib/mechanics.js";
 import { speciesIndex, rarityGrade, machineName, ABILITY_WARNINGS } from "./lib/species.js";
 
@@ -24,9 +24,6 @@ const PIC = {
 };
 const pct = (v) => `${Math.round(v)}%`;
 const num = (n) => n.toLocaleString("en-US");
-// orange to green; 99 and 100: the "ideal" purple (three or four species for each stat)
-const mark = (v) => (Math.round(v) >= 99 ? "var(--ideal)" : `hsl(${Math.round(28 + 1.2 * v)} 72% 60%)`);
-const pctMark = (v) => el("b", { class: "pct", style: `color:${mark(v)}` }, pct(v));
 
 let env = null; // from main.js
 const view = { text: "", sort: "dex", reverse: false, types: [], profiles: [], finals: false };
@@ -34,7 +31,7 @@ let game = null, catalog = null, index = null, lang = null; // what is drawn
 let rows = new Map(), list = [], scrollY = 0;
 const t = (key, params) => env.t()(key, params);
 // a text with elements in its {places}
-const rich = (key, parts, params) => t(key, params).split(/\{(\w+)\}/).map((x, i) => (i % 2 ? parts[x] ?? `{${x}}` : x));
+const rich = (key, parts, params) => richText(t, key, parts, params);
 const button = (cls, content, onClick, attrs = {}) => {
   const b = el("button", { type: "button", class: cls, ...attrs }, content);
   b.addEventListener("click", onClick);

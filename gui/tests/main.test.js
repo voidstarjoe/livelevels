@@ -96,7 +96,7 @@ test("a snapshot draws the page (after fetching the ROM's catalog once)", async 
   assert.equal(dom.conn.textContent, "live");
   assert.equal(dom.connect.hidden, true, "the connect panel must disappear");
   assert.equal(dom.party.hidden, false);
-  assert.ok(dom.party.textContent.includes("PIDGEY") && dom.party.textContent.includes("Verdict"));
+  assert.ok(dom.party.textContent.includes("PIDGEY") && dom.party.textContent.includes("Quick Analysis"));
   assert.ok(dom.info.textContent.startsWith("Connected to mGBA, not RetroArch"), "what is connected: in Settings (the example is mGBA's, RetroArch is the default)");
   assert.equal(dom.game.textContent, snap.game.name, "ROM name under the connection chip");
   assert.equal(dom.rows.hidden, true, "no battle in the example");

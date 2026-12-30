@@ -1437,7 +1437,10 @@ function updateCategorySetting() {
 
 function render() {
   deskEnvNow = null;
+  // (the cards are drawn anew: a back scrolled down stays where it was)
+  const backs = () => [...(document.querySelectorAll?.(".card-back") ?? [])], tops = backs().map((x) => x.scrollTop);
   renderPage();
+  if (tops.some((y) => y > 0)) { const now = backs(); if (now.length === tops.length) now.forEach((x, i) => { if (tops[i]) x.scrollTop = tops[i]; }); }
   updateDesk();
   updateEggDot();
   updateCategorySetting();

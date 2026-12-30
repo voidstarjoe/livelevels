@@ -39,7 +39,8 @@ people who teach them (tutors). Egg moves don't: a wild Pokémon can't have them
 A line at the top of the card tells when a species hits much less, or much more, than its attacking
 stats promise: Venusaur's SpA has no strong special move in FRLG+, and Petal Dance in White. It compares
 two places among the final forms: its higher attacking stat (Atk or SpA) against the higher one of each
-of them, and its Hits. The line shows when they are at least 25 points apart and one of them is 60% or more.
+of them, and its Hits. The line shows when they are at least 25 points apart and one of them is 60% or more. The percentage it
+writes is the one of the stat's own bar, that compares SpA with SpA: Venusaur's is 80% there.
 
 ## The two stats to train
 

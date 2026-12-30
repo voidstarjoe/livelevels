@@ -254,10 +254,11 @@ function source(m, id) {
 }
 const taughtBy = (m) => (m.machine != null ? machineName(m.machine, catalog, env.generation()) : t("atlas.tutor"));
 // the line at the top: a species that hits much less, or much more, than its attacking stat promises
+// (chosen by its place among the best attacking stats, x.pct; the text says the one of its bar)
 function promise(id, f, p) {
   const x = p.promise, m = x && p.best[p.attack];
   if (!x) return null;
-  const parts = { stat: strong(STAT_LABELS[x.stat]), pct: pctMark(x.pct), hits: pctMark(p.hit), move: strong(moveName(m.id)), attack: strong(STAT_LABELS[p.attack]) };
+  const parts = { stat: strong(STAT_LABELS[x.stat]), pct: pctMark(index.statPct(f, x.stat)), hits: pctMark(p.hit), move: strong(moveName(m.id)), attack: strong(STAT_LABELS[p.attack]) };
   const key = x.below ? (x.stat === p.attack ? "below." : "other.") + kinds[x.stat] : p.multiplier !== 1 && p.attack === "atk" ? "aboveAbility" : "above";
   return el("p", { class: "sp-promise" }, rich("atlas.promise." + key, parts, { ability: catalog.abilities[abilitiesOf(f)[0]]?.name }), id === f ? null : ` ${countedAs(id, f)}`);
 }

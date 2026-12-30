@@ -29,6 +29,12 @@ for (const [name, generation, physicalSpecial] of GAMES) {
       const list = x.moves(f);
       assert.deepEqual(list.map((m) => m.id).sort((a, b) => a - b), Object.keys(w.moves).map(Number).sort((a, b) => a - b), who);
       for (const m of list) near(m.force, w.moves[m.id], `${who} ${catalog.moves[m.id].name}`, 1e-3);
+      if (w.specimen) {
+        const [ivs, nature, side, hit, resist, , beats] = w.specimen, s = x.specimen(f, { ivs, nature });
+        assert.equal(s.trained.attack, side, who);
+        near(s.trained.hit, hit, `${who}, one of them, hits`); near(s.trained.resist, resist, `${who}, one of them, resists`);
+        if (beats != null) near(s.grade.beats, beats, `${who}, one of them, grade`, 0.02);
+      }
       // (the reference draws 20,000 specimens at random)
       if (w.natures) x.natures(f).forEach((v, n) => near(v, w.natures[n], `${who} nature ${n}`, 0.02));
     }
@@ -105,6 +111,29 @@ test("Hits and Resists: every final form at its best, the nature raising a stat 
   assert.deepEqual(of(5), ["Modest", 2 * 60 + 141, Math.floor((2 * 130 + 36 + 63) * 1.1)]);
   assert.deepEqual(of(3), ["Careful", 2 * 150 + 141 + 63, 2 * 40 + 36], "a wall has no EVs in its attack");
   assert.deepEqual([x.profile(5).hit, x.profile(3).resist], [90, 90], "the first of five (itself: half)");
+});
+
+test("one Pokemon: trained and as it is now, its grade and what changes it", () => {
+  const x = speciesIndex(madeUp(), GAME), all = (n) => ({ hp: n, atk: n, def: n, spe: n, spa: n, spd: n });
+  const best = x.specimen(5, { ivs: all(31), nature: 15, evs: all(0) }), top = x.profile(5); // the Mage, Modest
+  assert.deepEqual([best.first, best.second, best.move.id, best.trained.hit, best.trained.resist], [["spa"], "spe", 94, top.hit, top.resist], "perfect: its species at its best");
+  assert.deepEqual([best.grade.letter, best.grade.bestNature, best.grade.with31], ["S", 15, {}]);
+  assert.deepEqual([best.now.stats.spa, best.trained.stats.spa], [Math.floor(296 * 1.1), Math.floor(359 * 1.1)]);
+  const poor = x.specimen(5, { ivs: { ...all(31), spa: 0, def: 0 }, nature: 3 }); // Adamant
+  assert.equal(poor.now, null, "EVs not known");
+  assert.ok(poor.grade.beats < poor.grade.neutral && poor.grade.neutral < poor.grade.withBest, "the nature costs it");
+  assert.deepEqual(Object.keys(poor.grade.with31).sort(), ["def", "spa"]);
+  assert.ok(poor.grade.with31.spa > poor.grade.with31.def, "SpA is what it misses most");
+});
+
+test("one Pokemon: Hidden Power is its own, and who has nothing else gets no grade", () => {
+  const c = madeUp(), ivs = { hp: 31, atk: 31, def: 31, spe: 31, spa: 31, spd: 31 }; // Dark 70
+  c.moves[237] = move("Hidden Power", 0, 1, 100, "special");
+  c.species[6] = one("Letter", base(48, 72, 48, 48, 72, 48), [17], [[1, 237]]); c.species[6].nationalDex = 6;
+  const s = speciesIndex(c, GAME).specimen(6, { ivs, nature: 0 });
+  assert.deepEqual([s.grade, s.trained.attack, s.hiddenPower.type, s.hiddenPower.power], [null, "spa", 17, 70]);
+  assert.equal(s.hiddenPower.force, 70 * 1.5 * s.trained.stats.spa);
+  assert.ok(s.trained.hit > 0);
 });
 
 test("a species that hits much less, or much more, than its best attacking stat promises", () => {

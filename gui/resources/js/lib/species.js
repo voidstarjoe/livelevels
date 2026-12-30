@@ -4,7 +4,7 @@
 //
 // Everything is judged as the final form at Lv.100, against every final form of the same game. The two
 // stats to train are decided first, with nobody trained; then everyone is compared at its best.
-import { STAT_KEYS, NATURES, TIERS, calcStats, isSpecialMove, natureEffect } from "./mechanics.js";
+import { STAT_KEYS, NATURES, TIERS, calcStats, isSpecialMove, natureEffect, hiddenPower } from "./mechanics.js";
 
 const pick = (...ids) => new Set(ids);
 // Moves by their ID (the same in every generation)
@@ -344,7 +344,33 @@ function createIndex(catalog, rules, generation) {
     return natureLists.get(key);
   }
 
-  return { ids, finals, parent: (id) => parent.get(id) ?? null, has: (id) => listed.has(id),
+  // --- one Pokemon, judged as `final` at Lv.100 ---
+  // Two readings of how it hits and resists, both against every final form at its best: `trained`
+  // (with 252 EVs in its two stats) and `now` (with its own EVs). The grade is about IVs and nature
+  // only, among its species: `beats` (0 to 1), with a neutral nature, with the best one, and with an
+  // IV of 31 in each stat that counts. null for who has no attack but Hidden Power (Unown).
+  function specimen(final, { ability = firstAbility(final), ivs, nature, evs = null }) {
+    const own = hiddenPower(ivs), types = S[final].types, list = movesOf(final);
+    const secret = M[HIDDEN_POWER] && { ...M[HIDDEN_POWER], type: own.typeId }, secretOn = secret && isSpecialMove(secret, rules) ? "spa" : "atk";
+    const secretForce = own.power * (types.includes(own.typeId) ? 1.5 : 1) * (secretOn === "atk" ? (ATK_ABILITIES[ability] ?? 1) * (ability === HUSTLE ? 0.8 : 1) : 1);
+    const p = profile(final, ability), only = p.oddity === "hiddenPower", e = only ? { atk: 0, spa: 0, [secretOn]: secretForce } : strongest(final, ability);
+    const plan = { atk: rulesFor(final, e, ability, "atk"), spa: rulesFor(final, e, ability, "spa") }, attacks = Math.max(e.atk, e.spa) > 0;
+    // how it does with some EVs (each side with its own, when it is the plan)
+    const read = (evsOf) => {
+      const by = { atk: statsOf(final, ivs, nature, evsOf("atk")), spa: statsOf(final, ivs, nature, evsOf("spa")) };
+      const side = e.atk * by.atk.atk >= e.spa * by.spa.spa ? "atk" : "spa", s = by[side];
+      return { attack: attacks ? side : null, stats: s, ...placeOf({ hits: e[side] * s[side], stands: { def: s.hp * s.def, spd: s.hp * s.spd } }) };
+    };
+    const trained = read((k) => plan[k].evs), now = evs && read(() => evs), side = trained.attack ?? "atk", { first, second, weights } = plan[side];
+    const beats = (v, n) => rarity(final, ability, position(final, ability, v, n));
+    const of = natures(final, ability), top = of && of.indexOf(Math.max(...of));
+    const grade = only ? null : { beats: beats(ivs, nature), letter: rarityGrade(beats(ivs, nature)), neutral: beats(ivs, 0), bestNature: top, withBest: beats(ivs, top),
+      with31: Object.fromEntries(Object.keys(weights).filter((k) => ivs[k] < 31).map((k) => [k, beats({ ...ivs, [k]: 31 }, nature)])) };
+    return { final, ability, first, second, weights, move: only || !attacks ? null : p.best[side], trained, now, grade,
+      hiddenPower: list.has(HIDDEN_POWER) ? { type: own.typeId, power: own.power, attack: secretOn, force: secretForce * trained.stats[secretOn] } : null };
+  }
+
+  return { ids, finals, specimen, parent: (id) => parent.get(id) ?? null, has: (id) => listed.has(id),
     finalForms: (id) => finalForms(id), profile, moves, natures,
     bst: (id) => bstOf(S[id].baseStats), bstPct: (id) => percentile(all.bst, bstOf(S[id].baseStats)),
     statPct: (id, k) => percentile(all.stats[k], S[id].baseStats[k]), median: (k) => median(all.stats[k]) };

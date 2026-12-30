@@ -5,6 +5,14 @@ next release collect under "Unreleased"; at release time that heading becomes th
 its text goes into the GitHub release. Backends have their own notes (e.g.
 `backends/mgba/CHANGELOG.md`).
 
+## Unreleased
+
+### New
+- Desktop: the gender beside the name in the list of Pokémon on the left.
+
+### Fixed
+- Android 17: the app could not connect to the computer and stayed on "connecting".
+
 ## 0.4.0 (2026-12-28)
 
 **RetroArch, with no script to load**: open livelevels on your computer, open your game in

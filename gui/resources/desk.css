@@ -120,7 +120,11 @@ html.desk :is(#dlist, #ddetail) .drow:hover {background: #22262e;}
 html.desk :is(#dlist, #ddetail) .drow.on {background: #263248;}
 html.desk :is(#dlist, #ddetail) .drow.on .dname {color: var(--accent);}
 html.desk :is(#dlist, #ddetail) .drow .ic {grid-area: ic; position: relative;}
-html.desk :is(#dlist, #ddetail) .drow .dname {grid-area: name; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+html.desk :is(#dlist, #ddetail) .drow .dname {grid-area: name; font-weight: 700; display: flex; gap: 0.35em; min-width: 0; white-space: nowrap;}
+/* (a long name is cut, never its gender) */
+html.desk :is(#dlist, #ddetail) .drow .dname > span:first-child {overflow: hidden; text-overflow: ellipsis;}
+html.desk :is(#dlist, #ddetail) .drow .dname .m {color: #58a8f8;}
+html.desk :is(#dlist, #ddetail) .drow .dname .f {color: #f87890;}
 html.desk :is(#dlist, #ddetail) .drow .lv {grid-area: lv; font-size: 0.85rem;}
 html.desk :is(#dlist, #ddetail) .drow .bars {grid-area: bars; display: grid; gap: 3px;}
 html.desk :is(#dlist, #ddetail) .mini {height: 5px; border-radius: 3px; background: #333944; overflow: hidden;}

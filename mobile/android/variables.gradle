@@ -1,7 +1,9 @@
 ext {
     minSdkVersion = 26
     compileSdkVersion = 37
-    targetSdkVersion = 37
+    // 36, not 37: from 37 on, Android 17 blocks the local network (the PC) until the app asks for
+    // ACCESS_LOCAL_NETWORK at runtime, which it doesn't do yet
+    targetSdkVersion = 36
     androidxActivityVersion = '1.13.0'
     androidxAppCompatVersion = '1.8.0'
     androidxCoordinatorLayoutVersion = '1.3.0'

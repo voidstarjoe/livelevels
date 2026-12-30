@@ -1,0 +1,300 @@
+// The analysis of a species (the Atlas): what it is worth among the final forms of its game, how it
+// is best trained, how rare a good one is. Facts come from the catalog (docs/dev/README.md); the
+// rules are explained in docs/app/species.md.
+//
+// Everything is judged as the final form at Lv.100, against every final form of the same game.
+import { STAT_KEYS, NATURES, TIERS, calcStats, isSpecialMove } from "./mechanics.js";
+
+const pick = (...ids) => new Set(ids);
+// Moves by their ID (the same in every generation)
+const RETURN = 216, HIDDEN_POWER = 237, TRANSFORM = 144, SKETCH = 166;
+const RETURN_POWER = 102; // at the highest friendship
+// two turns for one hit: they count half
+const TWO_TURNS = pick(13, 19, 63, 76, 91, 130, 143, 291, 307, 308, 338, 340, 416, 439, 459, 467);
+// they need a condition, or work once: not ranked
+const CONDITIONAL = pick(120, 138, 153, 173, HIDDEN_POWER, 248, 252, 253, 255, 264, 276, 284, 315, 323, 353, 354, 363, 374,
+  387, 389, 434, 437, 485, 492);
+const HITS_2_TO_5 = pick(3, 4, 31, 42, 131, 140, 154, 198, 292, 331, 333, 350, 541);
+const HITS_TWICE = pick(24, 41, 155, 458, 530, 544);
+// the damage that comes back to the user is taken off
+const RECOIL = { 36: 1 / 4, 66: 1 / 4, 38: 1 / 3, 344: 1 / 3, 394: 1 / 3, 413: 1 / 3, 452: 1 / 3, 457: 1 / 2, 528: 1 / 4, 543: 1 / 4 };
+// status moves that can make a species worth it whatever its attacks (healing, boosts, sleep, screens...)
+const SUPPORT = pick(14, 47, 73, 78, 79, 86, 92, 95, 105, 109, 112, 113, 115, 133, 135, 142, 147, 151, 156, 191, 195, 208, 215,
+  219, 226, 227, 234, 235, 236, 261, 273, 275, 281, 303, 312, 322, 334, 339, 347, 349, 355, 366, 390, 392, 417, 446, 455, 456,
+  464, 483, 489, 504, 505, 508, 538);
+// Abilities that always multiply the Atk, and those the numbers don't tell
+const HUSTLE = 55, ATK_ABILITIES = { 37: 2, 74: 2, [HUSTLE]: 1.5 };
+export const ABILITY_WARNINGS = { 25: "wonderGuard", 54: "truant", 112: "slowStart", 129: "defeatist" };
+
+const OTHER = { atk: "spa", spa: "atk" };
+const isAttack = (k) => k === "atk" || k === "spa";
+// a stat at Lv.100 with the best IV, no EVs, a neutral nature
+const at100 = (base) => 2 * base + 36;
+const hpAt100 = (base) => (base === 1 ? 1 : 2 * base + 141);
+// how many of `all` a value beats, in percent (the equal ones count half)
+const percentile = (all, v) => {
+  let n = 0;
+  for (const x of all) n += x < v ? 1 : x === v ? 0.5 : 0;
+  return (100 * n) / all.length;
+};
+const median = (all) => {
+  const s = [...all].sort((a, b) => a - b), n = s.length;
+  return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : 0;
+};
+const bstOf = (b) => STAT_KEYS.reduce((n, k) => n + b[k], 0);
+
+// Letters: each step up is twice as rare (half of the specimens reach C+, one in 256 S); mirrored below
+export function rarityGrade(p) {
+  const q = Math.min(Math.max(p, 1e-6), 1 - 1e-6);
+  return q >= 0.5 ? TIERS[Math.min(15, 7 + Math.trunc(Math.log2(1 / (1 - q))))]
+    : TIERS[Math.max(0, 8 - Math.trunc(Math.log2(1 / q)))];
+}
+
+const made = new WeakMap(); // one per catalog: the comparisons are among all its species
+export function speciesIndex(catalog, game) {
+  if (!made.has(catalog)) made.set(catalog, createIndex(catalog, game?.rules, game?.generation ?? 3));
+  return made.get(catalog);
+}
+
+function createIndex(catalog, rules, generation) {
+  const S = catalog.species, M = catalog.moves ?? {};
+  // the species of the National Dex (a form with data of its own is an entry too, but not another species)
+  const ids = Object.keys(S).map(Number).filter((id) => S[id].nationalDex && !S[id].baseSpecies);
+  const listed = new Set(ids);
+  const finals = ids.filter((id) => !S[id].evolutions?.length);
+  const parent = new Map(); // what a species evolves from
+  for (const id of ids) for (const e of S[id].evolutions ?? []) if (!parent.has(e.target)) parent.set(e.target, id);
+
+  function finalForms(id, seen = []) {
+    const next = S[id]?.evolutions ?? [];
+    if (!next.length) { if (!seen.includes(id)) seen.push(id); } else for (const e of next) finalForms(e.target, seen);
+    return seen;
+  }
+
+  // --- moves ---
+  // how strong a move is for a species, its attacking stat apart; 0: not an attack, or not ranked
+  const several = generation < 5 ? 3 : 19 / 6;
+  function strength(id, types) {
+    const m = M[id];
+    if (!m || m.category === "status" || !m.power || CONDITIONAL.has(id)) return 0;
+    const power = id === RETURN ? RETURN_POWER : m.power;
+    if (power <= 1) return 0; // (computed by the move: fixed damage, one-hit KOs...)
+    const hits = HITS_2_TO_5.has(id) ? several : HITS_TWICE.has(id) ? 2 : 1;
+    return ((power * Math.min(m.accuracy || 100, 100)) / 100) * hits * (types.includes(m.type) ? 1.5 : 1)
+      * (1 - (RECOIL[id] ?? 0)) / (TWO_TURNS.has(id) ? 2 : 1);
+  }
+  const attackOf = (id) => (isSpecialMove(M[id], rules) ? "spa" : "atk");
+
+  // every move a final form can have learned: { id: { levels: [[species, level]...], machine, tutor } },
+  // its earlier stages' included; egg moves left out (a wild one can't have them)
+  const learned = new Map();
+  function movesOf(final) {
+    if (learned.has(final)) return learned.get(final);
+    const out = new Map();
+    const at = (id) => out.get(id) ?? out.set(id, { levels: [], machine: null, tutor: false }).get(id);
+    for (let id = final; id != null; id = parent.get(id)) {
+      const s = S[id];
+      for (const [level, move] of s.learnset ?? []) at(move).levels.push([id, level]);
+      for (const i of s.machines ?? []) if (catalog.machines?.[i]) at(catalog.machines[i]).machine ??= i;
+      for (const i of s.tutors ?? []) if (catalog.tutors?.[i]) at(catalog.tutors[i]).tutor = true;
+    }
+    learned.set(final, out);
+    return out;
+  }
+
+  // --- the comparisons ---
+  // the strongest move of each kind, with what the Ability does to the Atk
+  function strongest(final, ability = 0) {
+    const s = S[final], e = { atk: 0, spa: 0 };
+    for (const id of movesOf(final).keys()) {
+      if (!M[id]) continue;
+      const k = attackOf(id);
+      let v = strength(id, s.types);
+      if (k === "atk") v *= (ATK_ABILITIES[ability] ?? 1) * (ability === HUSTLE && M[id].accuracy ? 0.8 : 1);
+      if (v > e[k]) e[k] = v;
+    }
+    return e;
+  }
+  const hitOf = (final, e) => Math.max(e.atk * at100(S[final].baseStats.atk), e.spa * at100(S[final].baseStats.spa));
+  const stand = (id, k) => hpAt100(S[id].baseStats.hp) * at100(S[id].baseStats[k]);
+  const all = {
+    hit: finals.map((id) => hitOf(id, strongest(id))), def: finals.map((id) => stand(id, "def")), spd: finals.map((id) => stand(id, "spd")),
+    bst: finals.map((id) => bstOf(S[id].baseStats)), stats: Object.fromEntries(STAT_KEYS.map((k) => [k, finals.map((id) => S[id].baseStats[k])])),
+  };
+
+  // --- the profile: the two stats worth training ---
+  // `attack`: which attacking stat is used (a specimen's own; by default the species' stronger one)
+  function rulesFor(final, e, ability, attack = null) {
+    const b = S[final].baseStats, physical = percentile(all.def, stand(final, "def")), special = percentile(all.spd, stand(final, "spd"));
+    const hit = percentile(all.hit, hitOf(final, e)), resist = (physical + special) / 2;
+    const att = attack ?? (e.atk * at100(b.atk) >= e.spa * at100(b.spa) ? "atk" : "spa");
+    const attacks = Math.max(e.atk, e.spa) > 0, moves = [...movesOf(final).keys()];
+    const transforms = !attacks && moves.length === 1 && moves[0] === TRANSFORM;
+    // a stat that does nothing for the species weighs nothing
+    let stats = STAT_KEYS.filter((k) => k !== OTHER[att] && (attacks || k !== att));
+    if (transforms) stats = ["hp", "spe"]; // (all the rest is copied)
+    if (b.hp === 1) stats = stats.filter((k) => k === "spe" || k === att);
+    // what 252 EVs add to the damage it stands; a defense counts half: it works against half of the attacks
+    const gain = { hp: 6300 / (2 * b.hp + 141), def: 3150 / at100(b.def), spd: 3150 / at100(b.spd) };
+    const sturdy = ["hp", "def", "spd"].sort((x, y) => Math.round(gain[y]) - Math.round(gain[x]) || (x !== "hp") - (y !== "hp") || gain[y] - gain[x]);
+    const fastest = (except) => stats.includes("spe") && stats.every((k) => k === "spe" || k === except || b.spe > b[k]);
+    let first, second;
+    if (transforms) { first = ["hp"]; second = "spe"; }
+    else if (b.hp === 1) { first = [att]; second = "spe"; }
+    else if (resist > hit && resist > 50) {
+      const top = sturdy[0];
+      first = sturdy.filter((k) => k === top || (top !== "hp" && k !== "hp" && gain[k] === gain[top])); // (two equal defenses go together)
+      second = attacks && hit > 50 ? att : fastest(null) ? "spe" : sturdy[1];
+    } else if (attacks) { first = [att]; second = fastest(att) ? "spe" : "hp"; }
+    else { first = [fastest(null) ? "spe" : "hp"]; second = first[0] === "spe" ? "hp" : "spe"; }
+    // how much a point of each stat counts in the grade: 1 to 2 from the lowest to the highest base
+    // stat, twice for the first one
+    const own = { ...b, atk: b.atk * (ATK_ABILITIES[ability] ?? 1) };
+    const low = Math.min(...stats.map((k) => own[k])), high = Math.max(...stats.map((k) => own[k]));
+    const weights = Object.fromEntries(stats.map((k) => [k, (1 + (high > low ? (own[k] - low) / (high - low) : 0)) * (first.includes(k) ? 2 : 1)]));
+    return { hit, resist, physical, special, attack: attacks ? att : null, first, second: first.includes(second) ? null : second, weights, gain, transforms };
+  }
+
+  const profiles = new Map();
+  function profile(final, ability = S[final].abilities?.find((a) => a) ?? 0) {
+    const key = `${final}/${ability}`;
+    if (profiles.has(key)) return profiles.get(key);
+    const e = strongest(final, ability), p = rulesFor(final, e, ability), list = moves(final), b = S[final].baseStats;
+    const best = (k, machines = true) => list.find((m) => m.force > 0 && m.attack === k && (machines || m.levels.length)) ?? null;
+    p.best = { atk: best("atk"), spa: best("spa") };
+    p.multiplier = ATK_ABILITIES[ability] ?? 1;
+    if (p.attack) {
+      const other = OTHER[p.attack], v = (k, iv, ev, nature) => e[k] * Math.floor((2 * b[k] + iv + ev / 4 + 5) * nature + 1e-6);
+      // open: a good specimen of the other side can hit harder than a bad one of this side
+      p.open = v(p.attack, 0, 252, 0.9) <= v(other, 31, 252, 1.1);
+      // without what is taught (machines, tutors), does it attack from the other side?
+      const own = { atk: best("atk", false), spa: best("spa", false) }, side = (own.atk?.force ?? 0) * p.multiplier >= (own.spa?.force ?? 0) ? "atk" : "spa";
+      if (own[side] && side !== p.attack) p.taught = { move: p.best[p.attack], attack: side, instead: own[side] };
+    }
+    const only = (id) => { const m = [...movesOf(final).keys()]; return m.length === 1 && m[0] === id; };
+    p.oddity = b.hp === 1 ? "oneHp" : p.transforms ? "transforms" : only(SKETCH) ? "sketch" : only(HIDDEN_POWER) ? "hiddenPower" : !p.attack ? "noAttack" : null;
+    if (!p.oddity && p.hit < 50 && !isAttack(p.first[0])) {
+      const support = list.filter((m) => m.levels.length && SUPPORT.has(m.id)).sort((x, y) => y.levels[0][1] - x.levels[0][1]);
+      if (support.length > 1) p.support = support.slice(0, 4);
+    }
+    p.warnings = (S[final].abilities ?? []).filter((a) => ABILITY_WARNINGS[a]);
+    profiles.set(key, p);
+    return p;
+  }
+
+  // --- the moves of a final form, the strongest first ---
+  const force = (final, id) => strength(id, S[final].types) * at100(S[final].baseStats[attackOf(id)]);
+  const byMove = new Map(); // how hard every final form that learns it hits with a move
+  function forcesOf(id) {
+    if (!byMove.size) for (const f of finals) for (const m of movesOf(f).keys()) if (M[m]) (byMove.get(m) ?? byMove.set(m, []).get(m)).push(force(f, m));
+    return byMove.get(id) ?? [];
+  }
+  const lists = new Map();
+  function moves(final) {
+    if (lists.has(final)) return lists.get(final);
+    const order = { attack: 0, unranked: 1, status: 2 }, out = [];
+    for (const [id, how] of movesOf(final)) {
+      const m = M[id];
+      if (!m) continue;
+      const v = force(final, id), others = forcesOf(id), status = m.category ? m.category === "status" : !m.power;
+      out.push({ id, ...how, kind: status ? "status" : v ? "attack" : "unranked", attack: attackOf(id), force: v,
+        rank: v ? 1 + others.filter((x) => x > v + 0.5).length : null, of: others.length,
+        power: id === RETURN ? RETURN_POWER : m.power, twoTurns: TWO_TURNS.has(id), recoil: RECOIL[id] ?? 0,
+        hits: HITS_2_TO_5.has(id) ? several : HITS_TWICE.has(id) ? 2 : 1, ownType: S[final].types.includes(m.type) });
+    }
+    out.sort((x, y) => order[x.kind] - order[y.kind] || y.force - x.force || M[x.id].name.localeCompare(M[y.id].name));
+    lists.set(final, out);
+    return out;
+  }
+
+  // --- a specimen among the others of its species ---
+  const same = (n) => Object.fromEntries(STAT_KEYS.map((k) => [k, n])), NO_EVS = same(0);
+  const statsOf = (final, ivs, nature) => calcStats(S[final].baseStats, ivs, NO_EVS, 100, nature, rules);
+  const score = (w, stats) => Object.keys(w).reduce((n, k) => n + w[k] * stats[k], 0);
+  // where a specimen is between its species' worst (0) and best (1), from the side it hits harder with
+  const sides = new Map();
+  function sidesOf(final, ability) {
+    const key = `${final}/${ability}`;
+    if (!sides.has(key)) {
+      const e = strongest(final, ability), one = (k) => {
+        const w = rulesFor(final, e, ability, k).weights, lows = [], highs = [];
+        for (let n = 0; n < NATURES.length; n++) { lows.push(score(w, statsOf(final, same(0), n))); highs.push(score(w, statsOf(final, same(31), n))); }
+        return { w, low: Math.min(...lows), high: Math.max(...highs) };
+      };
+      sides.set(key, { e, atk: one("atk"), spa: one("spa") });
+    }
+    return sides.get(key);
+  }
+  function position(final, ability, ivs, nature) {
+    const x = sidesOf(final, ability), stats = statsOf(final, ivs, nature), side = x.e.atk * stats.atk >= x.e.spa * stats.spa ? x.atk : x.spa;
+    return (score(side.w, stats) - side.low) / (side.high - side.low);
+  }
+  // The positions of every possible specimen (six IVs, 25 natures, all equally likely), as shares of
+  // BINS steps: exact but for the step. For each nature, the stats other than the two attacking ones
+  // add up one at a time; the attacking ones are taken together, because they choose the side.
+  const BINS = 2048, spreads = new Map();
+  function spread(final, ability) {
+    const key = `${final}/${ability}`;
+    if (spreads.has(key)) return spreads.get(key);
+    const x = sidesOf(final, ability), total = new Float64Array(BINS + 1), byIv = Array.from({ length: 32 }, (_, v) => same(v));
+    const add = (to, from, by, share) => { // moves `from` up by `by` steps (a part of one splits in two)
+      const lo = Math.floor(by), up = by - lo;
+      for (let i = 0; i < from.length; i++) {
+        if (!from[i]) continue;
+        const v = from[i] * share, j = Math.min(BINS, i + lo);
+        to[j] += v * (1 - up); to[Math.min(BINS, j + 1)] += v * up;
+      }
+    };
+    for (let n = 0; n < NATURES.length; n++) {
+      const at = byIv.map((ivs) => statsOf(final, ivs, n)); // each stat for its 32 IVs
+      const pairs = { atk: new Map(), spa: new Map() }; // the attacking IVs, by the side they choose: { IV of that side: how many }
+      for (let a = 0; a < 32; a++) for (let c = 0; c < 32; c++) {
+        const k = x.e.atk * at[a].atk >= x.e.spa * at[c].spa ? "atk" : "spa", iv = k === "atk" ? a : c;
+        pairs[k].set(iv, (pairs[k].get(iv) ?? 0) + 1);
+      }
+      for (const k of ["atk", "spa"]) {
+        if (!pairs[k].size) continue;
+        const { w, low, high } = x[k], unit = BINS / (high - low);
+        // from each stat's lowest value up; what is left between the sum of those and `low` goes first
+        const rest = Object.keys(w).filter((s) => !isAttack(s));
+        let sum = new Float64Array(BINS + 1);
+        const start = (rest.reduce((v, s) => v + w[s] * at[0][s], 0) + (w[k] ?? 0) * at[0][k] - low) * unit;
+        add(sum, Float64Array.of(1), Math.max(0, start), 1);
+        for (const s of rest) {
+          const next = new Float64Array(BINS + 1);
+          for (let v = 0; v < 32; v++) add(next, sum, w[s] * (at[v][s] - at[0][s]) * unit, 1 / 32);
+          sum = next;
+        }
+        for (const [iv, count] of pairs[k]) add(total, sum, (w[k] ?? 0) * (at[iv][k] - at[0][k]) * unit, count / 1024 / NATURES.length);
+      }
+    }
+    let run = 0;
+    const below = total.map((v) => { const here = run + v / 2; run += v; return here; }); // (its own step counts half)
+    spreads.set(key, below);
+    return below;
+  }
+  const rarity = (final, ability, where) => {
+    const below = spread(final, ability), p = Math.min(Math.max(where, 0), 1) * BINS, i = Math.floor(p);
+    return i >= BINS ? below[BINS] : below[i] + (below[i + 1] - below[i]) * (p - i);
+  };
+  // for each nature, how many of the species one with average IVs beats (0 to 1); null where it
+  // depends on the specimen (Unown: its own Hidden Power)
+  const natureLists = new Map();
+  function natures(final, ability = S[final].abilities?.find((a) => a) ?? 0) {
+    const key = `${final}/${ability}`;
+    if (!natureLists.has(key)) natureLists.set(key, profile(final, ability).oddity === "hiddenPower" ? null
+      : NATURES.map((_, n) => rarity(final, ability, (position(final, ability, same(15), n) + position(final, ability, same(16), n)) / 2)));
+    return natureLists.get(key);
+  }
+
+  return { ids, finals, parent: (id) => parent.get(id) ?? null, has: (id) => listed.has(id),
+    finalForms: (id) => finalForms(id), profile, moves, natures,
+    bst: (id) => bstOf(S[id].baseStats), bstPct: (id) => percentile(all.bst, bstOf(S[id].baseStats)),
+    statPct: (id, k) => percentile(all.stats[k], S[id].baseStats[k]), median: (k) => median(all.stats[k]) };
+}
+
+// "TM36", "HM03": the name of a machine by its index in the catalog
+export function machineName(index, catalog, generation = 3) {
+  const tms = catalog.machines.length - (generation >= 5 ? 6 : 8);
+  return index < tms ? `TM${String(index + 1).padStart(2, "0")}` : `HM${String(index - tms + 1).padStart(2, "0")}`;
+}

@@ -373,9 +373,9 @@ const SHOWN_MOVES = 9;
 function moves(id, f) {
   const all = index.moves(f), of = (kind) => all.filter((m) => m.kind === kind), attacks = of("attack"), top = attacks[0]?.force;
   const full = allMoves.has(f) || attacks.length <= SHOWN_MOVES;
-  const row = (m, best = false) => {
+  const row = (m) => {
     const x = catalog.moves[m.id], recoil = m.recoil ? el("span", { class: "recoil" }, t("atlas.recoilTag")) : null;
-    return el("div", { class: "mv" + (best ? " best-mv" : "") }, typeBadge(catalog.types[x.type]), el("span", { class: "nm" }, x.name),
+    return el("div", { class: "mv" }, typeBadge(catalog.types[x.type]), el("span", { class: "nm" }, x.name),
       m.kind !== "attack" ? null : button("mv-n", [el("span", { class: "fo" }, tap(String(Math.round((100 * m.force) / top)))),
         el("span", { class: "rk" + (m.rank === 1 ? " top" : "") }, tap(t("atlas.rank", { rank: m.rank, n: m.of })))], () => popup(...aboutMove(id, f, m, attacks[0]))),
       el("span", { class: "kd" }, m.kind === "status" ? t("atlas.status") : STAT_LABELS[m.attack]),
@@ -383,9 +383,8 @@ function moves(id, f) {
         el("span", {}, `PP ${x.pp}`), recoil, el("span", { class: "src" }, source(m, id))));
   };
   const out = [];
-  if (attacks.length) out.push(heading("atlas.bestMove"), row(attacks[0], true),
-    (full ? attacks : attacks.slice(0, SHOWN_MOVES)).slice(1).map((m) => row(m)));
-  if (full) for (const [kind, key] of [["unranked", "atlas.unranked"], ["status", "atlas.statusMoves"]]) if (of(kind).length) out.push(heading(key), of(kind).map((m) => row(m)));
+  out.push((full ? attacks : attacks.slice(0, SHOWN_MOVES)).map(row));
+  if (full) for (const [kind, key] of [["unranked", "atlas.unranked"], ["status", "atlas.statusMoves"]]) if (of(kind).length) out.push(heading(key), of(kind).map(row));
   if (attacks.length > SHOWN_MOVES) out.push(button("show-all", full ? t("atlas.fewerMoves") : t("atlas.allMoves", { n: all.length }), () => {
     if (!allMoves.delete(f)) allMoves.add(f);
     refresh();

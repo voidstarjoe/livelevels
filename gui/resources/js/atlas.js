@@ -294,22 +294,23 @@ const aboutStat = (id, f, k) => [`${STAT_LABELS[k]} ${S(id).baseStats[k]}`, [ric
   t("atlas.about.median", { v: index.median(k) }), id === f ? null : rich("atlas.about.asFinal", { pct: pctMark(index.statPct(f, k)) }, { name: nameOf(f), v: S(f).baseStats[k] })]];
 const aboutBst = (id, f) => [t("atlas.bst"), [t("atlas.about.bst", { v: index.bst(id) }), rich("atlas.about.above", { pct: pctMark(index.bstPct(id)) }, { n: n() }),
   id === f ? null : rich("atlas.about.asFinal", { pct: pctMark(index.bstPct(f)) }, { name: nameOf(f), v: index.bst(f) })]];
+const atBest = (f, p) => t("atlas.about.atBest", { name: nameOf(f), nature: NATURES[p.nature] });
 function aboutHits(id, f) {
   const p = index.profile(f), m = p.attack && p.best[p.attack], lines = [t("atlas.about.hits"), rich("atlas.about.hitsPct", { pct: pctMark(p.hit) }, { n: n() })];
   if (m) {
     const ability = abilitiesOf(f)[0];
     lines.push(how(), t("atlas.about.hitsHow"), table([[t("atlas.move"), moveName(m.id)], [t("atlas.power"), m.power],
       [t("atlas.accuracy"), `${Math.min(catalog.moves[m.id].accuracy || 100, 100)}%`], m.ownType ? [t("atlas.ownType"), "× 1.5"] : null,
-      [STAT_LABELS[m.attack], 2 * S(f).baseStats[m.attack] + 36], m.hits > 1 ? [t("atlas.hitsTimes"), `× ${+m.hits.toFixed(1)}`] : null,
+      [STAT_LABELS[m.attack], p.stats[m.attack]], m.hits > 1 ? [t("atlas.hitsTimes"), `× ${+m.hits.toFixed(1)}`] : null,
       m.twoTurns ? [t("atlas.twoTurns"), "÷ 2"] : null, m.recoil ? [t("atlas.recoil"), `− ${pct(100 * m.recoil)}`] : null,
-      p.multiplier !== 1 && m.attack === "atk" ? [catalog.abilities[ability].name, `× ${p.multiplier}`] : null]), t("atlas.about.hitsMoves"));
+      p.multiplier !== 1 && m.attack === "atk" ? [catalog.abilities[ability].name, `× ${p.multiplier}`] : null]), t("atlas.about.hitsMoves"), atBest(f, p));
   } else lines.push(t("atlas.about.noAttack"));
   return [t("atlas.hits"), [...lines, countedAs(id, f)]];
 }
 function aboutResists(id, f) {
   const p = index.profile(f);
   return [t("atlas.resists"), [t("atlas.about.resists"), rich("atlas.about.resistsPct", { pct: pctMark(p.resist) }, { n: n() }), how(), t("atlas.about.resistsHow"),
-    table([[`${t("atlas.physicalSide")}, HP × Def`, pctMark(p.physical)], [`${t("atlas.specialSide")}, HP × SpD`, pctMark(p.special)]]), t("atlas.about.resistsTypes"), countedAs(id, f)]];
+    table([[`${t("atlas.physicalSide")}, HP × Def`, pctMark(p.physical)], [`${t("atlas.specialSide")}, HP × SpD`, pctMark(p.special)]]), t("atlas.about.resistsTypes"), atBest(f, p), countedAs(id, f)]];
 }
 const aboutPair = (id, f) => [pairText(index.profile(f)), [t("atlas.about.pair"), ...why(f, index.profile(f)), countedAs(id, f)]];
 
@@ -322,7 +323,9 @@ function why(f, p) {
   const parts = { hits: pctMark(p.hit), resists: pctMark(p.resist), stat: strong(STAT_LABELS[p.first[0]]), other: strong(STAT_LABELS[p.first[1]] ?? ""),
     move: strong(m ? moveName(m.id) : ""), attack: strong(m ? STAT_LABELS[p.attack] : "") };
   // (attack is also the choice of who stands out in neither: a wall has to resist more than half of the others)
-  const first = attacks ? (p.resist > p.hit ? "neither" : "attack") : p.first.length > 1 ? "resistBoth" : "resist";
+  // (the stats are chosen with nobody trained: once trained, the two sides can turn out the other way round)
+  const { hit, resist } = p.untrained, both = attacks ? hit >= resist && Math.round(p.resist) >= Math.round(p.hit) : Math.round(p.hit) >= Math.round(p.resist);
+  const first = attacks ? (resist > hit ? "neither" : both ? "bothAttack" : "attack") : p.first.length > 1 ? "resistBoth" : both ? "bothResist" : "resist";
   const second = p.second === p.attack ? "attack" : p.second === "spe" && attacks ? "speAfter" : p.second;
   return [heading("atlas.primary"), el("p", {}, rich("atlas.why." + first, parts)),
     p.second ? [heading("atlas.secondary"), el("p", {}, strong(STAT_LABELS[p.second]), ": ", rich("atlas.second." + second, { stat: STAT_LABELS[p.first[0]], move: strong(m ? moveName(m.id) : "") }))] : null].flat().filter(Boolean);

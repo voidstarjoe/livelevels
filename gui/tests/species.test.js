@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { NATURES } from "../resources/js/lib/mechanics.js";
 import { speciesIndex, rarityGrade, machineName } from "../resources/js/lib/species.js";
 
 const DIR = process.env.LIVELEVELS_ATLAS ?? new URL("../../.misc/analisi", import.meta.url).pathname;
@@ -17,10 +18,11 @@ for (const [name, generation, physicalSpecial] of GAMES) {
     assert.deepEqual([...x.finals].sort((a, b) => a - b), Object.keys(want).map(Number).sort((a, b) => a - b));
     for (const f of x.finals) {
       const w = want[f], who = catalog.species[f].name;
-      for (const [ability, hit, resist, first, second, weights] of w.profiles) {
+      for (const [ability, hit, resist, first, second, weights, nature] of w.profiles) {
         const p = x.profile(f, ability);
         near(p.hit, hit, `${who} hits`); near(p.resist, resist, `${who} resists`);
         assert.deepEqual([[...p.first].sort(), p.second ?? second], [[...first].sort(), second], who);
+        assert.equal(p.nature, nature, `${who} nature`);
         assert.deepEqual(Object.keys(p.weights).sort(), Object.keys(weights).sort(), who);
         for (const k of Object.keys(weights)) near(p.weights[k], weights[k], `${who} ${k}`);
       }
@@ -70,7 +72,7 @@ test("moves: recoil taken off, tutors and earlier stages counted, status last", 
   const list = speciesIndex(madeUp(), GAME).moves(2);
   assert.deepEqual(list.map((m) => m.id), [89, 38, 33, 90], "Earthquake 100 before Double-Edge 120, that counts 80");
   assert.deepEqual([list[0].tutor, list[1].machine, list[1].recoil, list[3].levels], [true, 0, 1 / 3, [[1, 5]]]);
-  assert.equal(Math.round(list[1].force), 80 * (2 * 110 + 36));
+  assert.equal(Math.round(list[1].force), 80 * Math.floor((2 * 110 + 36 + 63) * 1.1), "at its best: IV 31, 252 EVs, Adamant");
 });
 
 test("the two stats to train: attack, defense, and a stat that does nothing left out", () => {
@@ -96,6 +98,13 @@ test("who trains to resist: HP, Def and SpD count by how much a point helps, and
   assert.deepEqual([p.evs.hp, p.evs[p.second], Object.values(p.evs).reduce((a, b) => a + b)], [252, 252, 504]);
   const q = x.profile(2); // (who attacks: by the base stats)
   assert.deepEqual([q.weights.atk, q.weights.def, q.evs.atk, q.evs.spe], [4, 1, 252, 252]);
+});
+
+test("Hits and Resists: every final form at its best, the nature raising a stat to train and not lowering its attack", () => {
+  const x = speciesIndex(madeUp(), GAME), of = (id) => { const p = x.profile(id); return [NATURES[p.nature], p.stats.hp, p.attack && p.stats[p.attack]]; };
+  assert.deepEqual(of(5), ["Modest", 2 * 60 + 141, Math.floor((2 * 130 + 36 + 63) * 1.1)]);
+  assert.deepEqual(of(3), ["Careful", 2 * 150 + 141 + 63, 2 * 40 + 36], "a wall has no EVs in its attack");
+  assert.deepEqual([x.profile(5).hit, x.profile(3).resist], [90, 90], "the first of five (itself: half)");
 });
 
 test("a species that hits much less, or much more, than its best attacking stat promises", () => {

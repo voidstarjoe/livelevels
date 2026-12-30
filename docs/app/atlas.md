@@ -15,6 +15,10 @@ the two can disagree.
   than one (Eevee), you choose which.
 - A percentage says how many of those final forms it is above. In the bars, the line in the middle is 50%.
 
+- Everyone is compared **at its best**: IVs of 31, 252 EVs in each of its two stats to train, and the
+  nature that suits them (the one with the best grade among those that raise one of the two and don't
+  lower the attack it uses).
+
 ## Hits and Resists
 
 - **Hits**: how strong its strongest move is, that is
@@ -39,14 +43,18 @@ people who teach them (tutors). Egg moves don't: a wild Pokémon can't have them
 A note under the base stats tells when a species hits much less, or much more, than its attacking
 stats promise: Venusaur's SpA has no strong special move in FRLG+, and Petal Dance in White. It compares
 two places among the final forms: its higher attacking stat (Atk or SpA) against the higher one of each
-of them, and its Hits. The note shows when they are at least 25 points apart and one of them is 60% or more. The percentage it
+of them, and its hit, both before any training. The note shows when they are at least 25 points apart and one of them is 60% or more. The percentage it
 writes is the one of the stat's own bar, that compares SpA with SpA: Venusaur's is 80% there.
 
 ## The two stats to train
 
+They are decided first, comparing the species before any training (IVs of 31, no EVs, a neutral nature):
+what a species is at its best depends on what it trains. Once everyone is trained the two sides can come
+close, or turn round: the card then says that it can do both.
+
 252 EVs in each. The **first** feeds its better side:
 
-- it hits better than it resists: the stat its strongest move uses, Atk or SpA;
+- it hits better than it resists: the stat its strongest move uses, Atk or SpA (with 252 EVs there);
 - it resists better, and more than half of the final forms: the stat where a point makes it resist most.
   A point of Def or SpD counts half, because it works against half of the attacks.
 
@@ -79,7 +87,7 @@ Hustle count in the Atk; other Abilities only give a warning (Truant, Wonder Gua
 
 ## Moves
 
-The strongest is 100, the others in proportion; next to it, the place among the final forms that learn
+For the species at its best. The strongest is 100, the others in proportion; next to it, the place among the final forms that learn
 the same move.
 
 The code is in `gui/resources/js/lib/species.js`.

@@ -211,14 +211,13 @@ function speciesCard(id) {
         f === id ? null : el("div", { class: "final-form" }, t("atlas.finalForm") + " ",
           all.length > 1 ? button("link", nameOf(f) + " ▾", () => pickForm(id, f)) : link(f))),
       button("bst", [tap("BST"), " ", el("b", {}, String(index.bst(id))), el("div", {}, pctMark(index.bstPct(id)))], () => popup(...aboutBst(id, f)))),
-    promise(id, f, p),
     el("div", { class: "profile" }, button("big", [pair(p), el("small", {}, tap(t("atlas.toTrain")))], () => popup(...aboutPair(id, f))),
       meter("atlas.hits", p.hit, attacks, aboutHits), meter("atlas.resists", p.resist, !attacks, aboutResists)),
     el("div", { class: "bars" },
       el("div", { class: "bars-head" }, el("span", {}, t("atlas.baseStats")), button("info", strokes(PIC.info), () => popup(...aboutStats(id, f)), { "aria-label": t("atlas.about") })),
       ORDER.map((k) => button("bar-row" + (trains(p, k) ? " key" : ""),
         [tap(STAT_LABELS[k]), el("b", {}, String(s.baseStats[k])), track(index.statPct(id, k), f === id ? 0 : index.statPct(f, k)), pctMark(index.statPct(id, k))], () => popup(...aboutStat(id, f, k))))),
-    notes(f, p),
+    notes(id, f, p),
     el("div", { class: "sections" },
       section("training", null, () => training(f, p)),
       section("moves", top ? moveName(top.id) : null, () => moves(id, f)),
@@ -253,19 +252,21 @@ function source(m, id) {
   return from.join(", ");
 }
 const taughtBy = (m) => (m.machine != null ? machineName(m.machine, catalog, env.generation()) : t("atlas.tutor"));
-// the line at the top: a species that hits much less, or much more, than its attacking stat promises
+// a species that hits much less, or much more, than its attacking stat promises
 // (chosen by its place among the best attacking stats, x.pct; the text says the one of its bar)
 function promise(id, f, p) {
   const x = p.promise, m = x && p.best[p.attack];
-  if (!x) return null;
-  const parts = { stat: strong(STAT_LABELS[x.stat]), pct: pctMark(index.statPct(f, x.stat)), hits: pctMark(p.hit), move: strong(moveName(m.id)), attack: strong(STAT_LABELS[p.attack]) };
+  if (!x) return [];
+  const from = m.levels.length ? "" : ` (${taughtBy(m)})`;
+  const parts = { stat: strong(STAT_LABELS[x.stat]), pct: pctMark(index.statPct(f, x.stat)), hits: pctMark(p.hit), move: [strong(moveName(m.id)), from], attack: strong(STAT_LABELS[p.attack]) };
   const key = x.below ? (x.stat === p.attack ? "below." : "other.") + kinds[x.stat] : p.multiplier !== 1 && p.attack === "atk" ? "aboveAbility" : "above";
-  return el("p", { class: "sp-promise" }, rich("atlas.promise." + key, parts, { ability: catalog.abilities[abilitiesOf(f)[0]]?.name }), id === f ? null : ` ${countedAs(id, f)}`);
+  const alone = p.taught && rich("atlas.promise.byLevel", { attack: strong(STAT_LABELS[p.taught.attack]), move: strong(moveName(p.taught.instead.id)) });
+  return [[rich("atlas.promise." + key, parts, { ability: catalog.abilities[abilitiesOf(f)[0]]?.name }), alone && [" ", alone], id === f ? null : ` ${countedAs(id, f)}`]];
 }
 // what the numbers don't tell, or what they hang on
-function notes(f, p) {
-  const out = p.warnings.map((a) => t("atlas.warn." + ABILITY_WARNINGS[a], { ability: catalog.abilities[a].name }));
-  if (p.taught) {
+function notes(id, f, p) {
+  const out = [...promise(id, f, p), ...p.warnings.map((a) => t("atlas.warn." + ABILITY_WARNINGS[a], { ability: catalog.abilities[a].name }))];
+  if (p.taught && !p.promise) { // (with a promise, it is said there)
     const m = p.taught.move;
     out.push(t("atlas.taught." + kinds[p.attack], { move: moveName(m.id), from: taughtBy(m), other: moveName(p.taught.instead.id) }));
   }

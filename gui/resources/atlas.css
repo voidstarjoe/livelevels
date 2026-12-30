@@ -64,7 +64,6 @@
 #atlas-card .bar-row > b:not(.pct) { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
 #atlas-card .bar-row > .tapme { color: var(--muted); }
 #atlas-card .bar-row.key > :is(.tapme, b:not(.pct)) { font-weight: 700; color: var(--text); }
-#atlas-card .sp-promise { margin: 0.8rem 0 0; font-size: 0.85rem; line-height: 1.45; }
 #atlas-card .sp-note { margin: 0.9rem 0 0; padding: 0.55rem 0.7rem; border-left: 3px solid var(--warn); border-radius: 0 6px 6px 0; background: rgb(224 168 74 / 0.1);
   font-size: 0.82rem; line-height: 1.4; }
 

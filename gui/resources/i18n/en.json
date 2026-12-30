@@ -382,6 +382,7 @@
   "atlas.promise.other.special": "Its {stat} is higher than {pct} of the final forms, but its special moves in this game are not as strong: it hits harder with {attack}, and with {move} it beats {hits}.",
   "atlas.promise.above": "It hits harder than its {stat} suggests: with {move}, harder than {hits} of the final forms.",
   "atlas.promise.aboveAbility": "It hits harder than its {stat} suggests: with {move} and {ability}, harder than {hits} of the final forms.",
+  "atlas.promise.byLevel": "With level-up moves alone, it hits harder with {attack}, using {move}.",
   "atlas.support": "Its strength may be its support moves ({moves}): this analysis doesn't measure them.",
   "atlas.how": "How it is made",
   "atlas.countedAs": "Counted for its final form, {name}.",

@@ -353,6 +353,7 @@
   "atlas.promise.other.special": "La sua {stat} supera {pct} delle forme finali, ma in questo gioco le sue mosse speciali non sono altrettanto forti: colpisce di più con {attack}, e con {move} ne supera {hits}.",
   "atlas.promise.above": "Colpisce più forte di quanto dica la sua {stat}: con {move}, più di {hits} delle forme finali.",
   "atlas.promise.aboveAbility": "Colpisce più forte di quanto dica la sua {stat}: con {move} e {ability}, più di {hits} delle forme finali.",
+  "atlas.promise.byLevel": "Con le sole mosse imparate per livello colpisce più forte con {attack}, usando {move}.",
   "atlas.support": "La sua forza potrebbero essere le mosse di supporto ({moves}): questa analisi non le misura.",
   "atlas.how": "Come si calcola",
   "atlas.countedAs": "Calcolato per la sua forma finale, {name}.",

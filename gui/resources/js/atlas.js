@@ -327,7 +327,7 @@ function why(f, p) {
   const { hit, resist } = p.untrained, both = attacks ? hit >= resist && Math.round(p.resist) >= Math.round(p.hit) : Math.round(p.hit) >= Math.round(p.resist);
   const first = attacks ? (resist > hit ? "neither" : both ? "bothAttack" : "attack") : p.first.length > 1 ? "resistBoth" : both ? "bothResist" : "resist";
   const second = p.second === p.attack ? "attack" : p.second === "spe" && attacks ? "speAfter" : p.second;
-  return [heading("atlas.primary"), el("p", {}, rich("atlas.why." + first, parts)),
+  return [heading("atlas.primary"), el("p", {}, rich("atlas.why." + first, parts), p.evs[p.first[0]] === 126 ? " " + t("atlas.why.share") : null),
     p.second ? [heading("atlas.secondary"), el("p", {}, strong(STAT_LABELS[p.second]), ": ", rich("atlas.second." + second, { stat: STAT_LABELS[p.first[0]], move: strong(m ? moveName(m.id) : "") }))] : null].flat().filter(Boolean);
 }
 // what else could be done, in the Training section only
@@ -340,14 +340,21 @@ function otherWays(p) {
   if (p.open && m) out.push(rich("atlas.why.open." + p.open, { stat: strong(STAT_LABELS[other]), move: [strong(moveName(m.id)), m.levels.length ? "" : ` (${taughtBy(m)})`] }, { mine: STAT_LABELS[p.attack] }));
   return out.length ? [heading("atlas.otherWays"), ...out.map((x) => el("p", {}, x))] : [];
 }
+// what the weights are, and why those
+function weightsNote(p) {
+  const first = p.first.map((k) => STAT_LABELS[k]).join(t("atlas.and")), resists = ["hp", "def", "spd"].includes(p.first[0]) && !p.transforms;
+  const out = p.oddity ? "atlas.weights.outOdd" : "atlas.weights.out";
+  return [t("atlas.weights.what"), t(resists ? "atlas.weights.resist" : "atlas.weights.base"), t(p.first.length > 1 ? "atlas.weights.firstTwo" : "atlas.weights.first", { first }),
+    t(out, { other: STAT_LABELS[p.attack === "atk" ? "spa" : "atk"], attack: STAT_LABELS[p.attack] })].join(" ");
+}
 function training(f, p) {
   const natures = index.natures(f), top = natures && Math.max(...natures);
   const row = (name, cell) => el("tr", {}, el("td", {}, name), ORDER.map((k) => el("td", { class: trains(p, k) ? "key" : null }, cell(k))));
   const lowered = [0, 1, 2, 3, 4].map((i) => natureEffect(((i + 1) % 5) * 5 + i).down), raised = [0, 1, 2, 3, 4].map((i) => natureEffect(i * 5 + ((i + 1) % 5)).up);
-  return [why(f, p), otherWays(p), heading("atlas.evsIvs"),
+  return [why(f, p), otherWays(p), heading("atlas.weights"),
     el("table", { class: "points" }, el("tbody", {}, el("tr", {}, el("th", {}), ORDER.map((k) => el("th", {}, STAT_LABELS[k]))),
-      row("EVs", (k) => String(p.evs[k] || "")), row("IVs", (k) => (p.weights[k] ? `×${+p.weights[k].toFixed(1)}` : "–")))),
-    el("p", { class: "cap" }, t("atlas.pointsNote")),
+      row("", (k) => (p.weights[k] ? `×${+p.weights[k].toFixed(1)}` : "–")))),
+    el("p", { class: "cap" }, weightsNote(p)),
     natures ? [heading("atlas.natures"), el("div", { class: "natures" }, el("span", {}), lowered.map((k) => el("span", { class: "h" }, `-${STAT_LABELS[k]}`)),
       raised.map((k, i) => [el("span", { class: "h" }, `+${STAT_LABELS[k]}`), lowered.map((_, j) => { const x = natures[i * 5 + j];
         return el("span", { class: "nat" + (x >= top - 0.002 ? " best" : "") }, NATURES[i * 5 + j], el("b", { class: tierClass(rarityGrade(x)) }, pct(100 * x))); })])),

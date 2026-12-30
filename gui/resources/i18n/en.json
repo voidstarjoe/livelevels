@@ -445,7 +445,7 @@
   "atlas.and": " and ",
   "atlas.why.share": "The two share 252 EVs.",
   "atlas.natures": "Natures",
-  "atlas.naturesNote": "How many randomly generated {name} one with that nature beats. It has average IVs (15 or 16) in every stat, the others any IVs and nature; all of them have 252 EVs in the two stats to train.",
+  "atlas.naturesNote": "How many randomly generated {name} (any IVs and nature, as in the wild) it beats with that nature, when its IVs are average (15 or 16 in every stat). Everyone has 252 EVs in the two stats.",
   "atlas.status": "Status",
   "atlas.rank": "{rank} of {n}",
   "atlas.bestMove": "Best move",

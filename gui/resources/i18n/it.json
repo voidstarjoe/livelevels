@@ -416,7 +416,7 @@
   "atlas.and": " e ",
   "atlas.why.share": "Le due si dividono 252 EV.",
   "atlas.natures": "Nature",
-  "atlas.naturesNote": "Quanti {name} generati a caso ne supera uno con quella natura. Lui ha IV nella media (15 o 16) in ogni stat, gli altri IV e natura qualsiasi; tutti hanno 252 EV nelle due stat da allenare.",
+  "atlas.naturesNote": "Quanti {name} generati a caso (IV e natura qualsiasi, come i selvatici) supera con quella natura, se i suoi IV sono nella media (15 o 16 in ogni stat). Tutti hanno 252 EV nelle due stat.",
   "atlas.status": "Stato",
   "atlas.rank": "{rank} su {n}",
   "atlas.bestMove": "Mossa migliore",

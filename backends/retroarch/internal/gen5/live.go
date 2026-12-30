@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"livelevels/retroarch/internal/contract"
 	"livelevels/retroarch/internal/nds"
@@ -112,6 +114,7 @@ type Live struct {
 	daycare  []any // likewise
 	partyBad int
 	foes     map[foeKey]contract.Mon // this battle's other Pokemon, as last read well
+	fought   *fought                 // the last battle, until the party has its results
 	save     *contract.Save
 	boxes    [boxCount]box
 	nextBox  int
@@ -121,6 +124,12 @@ type Live struct {
 type foeKey struct {
 	pid  uint32
 	team int
+}
+
+// fought: your party at a battle's last reading, as the save had it and as the battle did.
+type fought struct {
+	saved, live []any
+	until       time.Time // how long to wait for the save (zero: the battle is still on)
 }
 
 type box struct {
@@ -159,6 +168,9 @@ func (l *Live) Update(mem Memory) (*contract.Live, error) {
 	}
 	if out.Battle == nil {
 		l.foes = nil
+		l.settle(out.Party, time.Now())
+	} else {
+		l.fought = &fought{saved: l.party, live: slices.Clone(out.Party)}
 	}
 	if l.save != nil && l.boxes[boxCount-1].body != nil {
 		out.Boxes = &contract.Boxes{Current: l.current}
@@ -537,6 +549,57 @@ func (l *Live) overlay(party []any, slot int, a contract.Active, d []byte) {
 		}
 		party[i] = m
 	}
+}
+
+const (
+	settleMax  = 5 * time.Second        // the longest wait for a battle's results
+	settleRest = 500 * time.Millisecond // once a Pokemon has them, for the others
+)
+
+// settle: the save's party gets a battle's results (HP, EXP, level...) only when the battle ends, and
+// the battle's data can be gone before that: until then each Pokemon stays as the battle left it,
+// or it would go back for a moment to what it was before the battle.
+func (l *Live) settle(party []any, now time.Time) {
+	f := l.fought
+	if f == nil {
+		return
+	}
+	if f.until.IsZero() {
+		f.until = now.Add(settleMax)
+	}
+	if l.save == nil || now.After(f.until) {
+		l.fought = nil
+		return
+	}
+	for i, x := range party {
+		m, ok := x.(contract.Mon)
+		if !ok {
+			continue
+		}
+		was, had := monIn(f.saved, m)
+		live, fine := monIn(f.live, m)
+		if !had || !fine {
+			continue
+		}
+		if was.Slot = m.Slot; !reflect.DeepEqual(was, m) { // written
+			if t := now.Add(settleRest); t.Before(f.until) {
+				f.until = t
+			}
+			continue
+		}
+		live.Slot = m.Slot
+		party[i] = live
+	}
+}
+
+// monIn finds the same Pokemon in another reading of the party.
+func monIn(party []any, m contract.Mon) (contract.Mon, bool) {
+	for _, x := range party {
+		if o, ok := x.(contract.Mon); ok && o.PID == m.PID && o.OTID == m.OTID {
+			return o, true
+		}
+	}
+	return contract.Mon{}, false
 }
 
 // UpdateBoxes reads `n` boxes (they take turns) with their names; true if something changed.

@@ -4,6 +4,12 @@ What changed in the RetroArch backend, which is released inside the desktop app 
 The notes for the next release collect under "Unreleased"; at release time that heading becomes
 the app's version and its text goes into the app's GitHub release.
 
+## Unreleased
+
+### Fixed
+- Pokémon White: at the end of a battle the party could show for a moment the HP and EXP from before
+  it, so the bars moved again on the Party screen.
+
 ## 0.4.0 (2026-12-28)
 
 First version. It comes with the desktop app: nothing else to install.

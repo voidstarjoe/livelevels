@@ -34,6 +34,13 @@ people who teach them (tutors). Egg moves don't: a wild Pokémon can't have them
 - moves that need a condition or work once (Dream Eater, Focus Punch, Explosion, Overheat…), those with
   fixed damage and Hidden Power are listed, but not ranked.
 
+## Stats and moves that don't match
+
+A line at the top of the card tells when a species hits much less, or much more, than its attacking
+stats promise: Venusaur's SpA has no strong special move in FRLG+, and Petal Dance in White. It compares
+two places among the final forms: its higher attacking stat (Atk or SpA) against the higher one of each
+of them, and its Hits. The line shows when they are at least 25 points apart and one of them is 60% or more.
+
 ## The two stats to train
 
 252 EVs in each. The **first** feeds its better side:
@@ -51,7 +58,7 @@ The **second**:
 Two equal defenses (Hariyama in Gen 3) count as one stat and share its EVs.
 
 Some notes come with it: when the choice hangs on a TM or a tutor, when a specimen could do better on the
-other side, when its strength may be its support moves, which this analysis doesn't measure.
+other attacking side (and whether better IVs are enough or it takes a nature), when its strength may be its support moves, which this analysis doesn't measure.
 
 **Special cases.** A stat that does nothing for a species is left out: Shedinja (always 1 HP), Ditto
 (Transform copies everything but the HP), Wobbuffet (no attack of its own). Huge Power, Pure Power and
@@ -60,7 +67,12 @@ Hustle count in the Atk; other Abilities only give a warning (Truant, Wonder Gua
 ## IVs and natures
 
 - **How much a point counts**: from 1 (its lowest base stat) to 2 (its highest), twice that for the first
-  stat to train. The attacking stat it doesn't use is left out.
+  stat to train. The attacking stat it doesn't use is left out. For a species that trains to resist, HP,
+  Def and SpD go from 1 to 2 by how much a point there makes it resist, not by the base stat.
+- **The EVs are in**: every specimen is taken with 252 EVs in each of the two stats to train, because a
+  nature adds or takes a tenth of those points too.
+- **The attacking side** is the specimen's own: Atk or SpA, whichever hits harder with its IVs and nature
+  (and with the EVs, if attack is one of the two stats).
 - **Natures**: for each one, how many specimens of the species it beats with average IVs, among all the
   possible ones (every IV from 0 to 31, 25 natures, all equally likely).
 

@@ -1,6 +1,6 @@
 // The analysis of a species (the Atlas): what it is worth among the final forms of its game, how it
 // is best trained, how rare a good one is. Facts come from the catalog (docs/dev/README.md); the
-// rules are explained in docs/app/species.md.
+// rules are explained in docs/app/atlas.md.
 //
 // Everything is judged as the final form at Lv.100, against every final form of the same game.
 import { STAT_KEYS, NATURES, TIERS, calcStats, isSpecialMove } from "./mechanics.js";
@@ -41,6 +41,7 @@ const median = (all) => {
   const s = [...all].sort((a, b) => a - b), n = s.length;
   return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : 0;
 };
+const same = (n) => Object.fromEntries(STAT_KEYS.map((k) => [k, n])), NO_EVS = same(0);
 const bstOf = (b) => STAT_KEYS.reduce((n, k) => n + b[k], 0);
 
 // Letters: each step up is twice as rare (half of the specimens reach C+, one in 256 S); mirrored below
@@ -147,12 +148,30 @@ function createIndex(catalog, rules, generation) {
       second = attacks && hit > 50 ? att : fastest(null) ? "spe" : sturdy[1];
     } else if (attacks) { first = [att]; second = fastest(att) ? "spe" : "hp"; }
     else { first = [fastest(null) ? "spe" : "hp"]; second = first[0] === "spe" ? "hp" : "spe"; }
+    // where the EVs go: 252 in each of the two (two equal defenses share the first stat's)
+    const evs = { ...NO_EVS }, two = !first.includes(second);
+    for (const k of first) evs[k] = two && first.length > 1 ? 126 : 252;
+    if (two) evs[second] = 252;
     // how much a point of each stat counts in the grade: 1 to 2 from the lowest to the highest base
     // stat, twice for the first one
     const own = { ...b, atk: b.atk * (ATK_ABILITIES[ability] ?? 1) };
     const low = Math.min(...stats.map((k) => own[k])), high = Math.max(...stats.map((k) => own[k]));
     const weights = Object.fromEntries(stats.map((k) => [k, (1 + (high > low ? (own[k] - low) / (high - low) : 0)) * (first.includes(k) ? 2 : 1)]));
-    return { hit, resist, physical, special, attack: attacks ? att : null, first, second: first.includes(second) ? null : second, weights, gain, transforms };
+    // who trains to resist: HP, Def and SpD by how much a point makes it resist, not by the base stat
+    if (first[0] in gain && !transforms && b.hp > 1) {
+      const least = Math.min(...sturdy.map((k) => gain[k])), most = Math.max(...sturdy.map((k) => gain[k]));
+      for (const k of sturdy) weights[k] = (1 + (most > least ? (gain[k] - least) / (most - least) : 0)) * (first.includes(k) ? 2 : 1);
+    }
+    return { hit, resist, physical, special, attack: attacks ? att : null, first, second: two ? second : null, evs, weights, gain, transforms };
+  }
+
+  // Does it hit as hard as its best attacking stat promises? { stat, pct (how many final forms have a
+  // lower best attacking stat), below }, or null when the two are close, or neither is high
+  const topAttack = (id) => Math.max(S[id].baseStats.atk, S[id].baseStats.spa), topAttacks = finals.map(topAttack);
+  function promiseOf(final, p) {
+    const { atk, spa } = S[final].baseStats, pct = percentile(topAttacks, topAttack(final));
+    if (Math.abs(pct - p.hit) < 25 || Math.max(pct, p.hit) < 60) return null;
+    return { stat: atk === spa ? p.attack : atk > spa ? "atk" : "spa", pct, below: pct > p.hit };
   }
 
   const profiles = new Map();
@@ -164,9 +183,10 @@ function createIndex(catalog, rules, generation) {
     p.best = { atk: best("atk"), spa: best("spa") };
     p.multiplier = ATK_ABILITIES[ability] ?? 1;
     if (p.attack) {
-      const other = OTHER[p.attack], v = (k, iv, ev, nature) => e[k] * Math.floor((2 * b[k] + iv + ev / 4 + 5) * nature + 1e-6);
-      // open: a good specimen of the other side can hit harder than a bad one of this side
-      p.open = v(p.attack, 0, 252, 0.9) <= v(other, 31, 252, 1.1);
+      const other = OTHER[p.attack], ev = p.evs[p.attack], v = (k, iv, nature) => e[k] * Math.floor((2 * b[k] + iv + ev / 4 + 5) * nature + 1e-6);
+      // open: a good specimen of the other side can hit harder than a bad one of this side, with the
+      // same EVs; "ivs": with a neutral nature too, "nature": only with one that helps
+      p.open = v(p.attack, 0, 1) <= v(other, 31, 1) ? "ivs" : v(p.attack, 0, 0.9) <= v(other, 31, 1.1) ? "nature" : null;
       // without what is taught (machines, tutors), does it attack from the other side?
       const own = { atk: best("atk", false), spa: best("spa", false) }, side = (own.atk?.force ?? 0) * p.multiplier >= (own.spa?.force ?? 0) ? "atk" : "spa";
       if (own[side] && side !== p.attack) p.taught = { move: p.best[p.attack], attack: side, instead: own[side] };
@@ -177,6 +197,7 @@ function createIndex(catalog, rules, generation) {
       const support = list.filter((m) => m.levels.length && SUPPORT.has(m.id)).sort((x, y) => y.levels[0][1] - x.levels[0][1]);
       if (support.length > 1) p.support = support.slice(0, 4);
     }
+    if (p.attack && !p.oddity) p.promise = promiseOf(final, p);
     p.warnings = (S[final].abilities ?? []).filter((a) => ABILITY_WARNINGS[a]);
     profiles.set(key, p);
     return p;
@@ -208,8 +229,8 @@ function createIndex(catalog, rules, generation) {
   }
 
   // --- a specimen among the others of its species ---
-  const same = (n) => Object.fromEntries(STAT_KEYS.map((k) => [k, n])), NO_EVS = same(0);
-  const statsOf = (final, ivs, nature) => calcStats(S[final].baseStats, ivs, NO_EVS, 100, nature, rules);
+  // (the EVs of the two stats to train are in: a nature takes its tenth of them too)
+  const statsOf = (final, ivs, nature, evs) => calcStats(S[final].baseStats, ivs, evs, 100, nature, rules);
   const score = (w, stats) => Object.keys(w).reduce((n, k) => n + w[k] * stats[k], 0);
   // where a specimen is between its species' worst (0) and best (1), from the side it hits harder with
   const sides = new Map();
@@ -217,17 +238,19 @@ function createIndex(catalog, rules, generation) {
     const key = `${final}/${ability}`;
     if (!sides.has(key)) {
       const e = strongest(final, ability), one = (k) => {
-        const w = rulesFor(final, e, ability, k).weights, lows = [], highs = [];
-        for (let n = 0; n < NATURES.length; n++) { lows.push(score(w, statsOf(final, same(0), n))); highs.push(score(w, statsOf(final, same(31), n))); }
-        return { w, low: Math.min(...lows), high: Math.max(...highs) };
+        const { weights: w, evs } = rulesFor(final, e, ability, k), lows = [], highs = [];
+        for (let n = 0; n < NATURES.length; n++) { lows.push(score(w, statsOf(final, same(0), n, evs))); highs.push(score(w, statsOf(final, same(31), n, evs))); }
+        return { w, evs, low: Math.min(...lows), high: Math.max(...highs) };
       };
-      sides.set(key, { e, atk: one("atk"), spa: one("spa") });
+      const atk = one("atk"), spa = one("spa");
+      // (each attacking stat with the EVs it would have, to tell which hits harder)
+      sides.set(key, { e, atk, spa, evs: { ...NO_EVS, atk: atk.evs.atk, spa: spa.evs.spa } });
     }
     return sides.get(key);
   }
   function position(final, ability, ivs, nature) {
-    const x = sidesOf(final, ability), stats = statsOf(final, ivs, nature), side = x.e.atk * stats.atk >= x.e.spa * stats.spa ? x.atk : x.spa;
-    return (score(side.w, stats) - side.low) / (side.high - side.low);
+    const x = sidesOf(final, ability), hits = statsOf(final, ivs, nature, x.evs), side = x.e.atk * hits.atk >= x.e.spa * hits.spa ? x.atk : x.spa;
+    return (score(side.w, statsOf(final, ivs, nature, side.evs)) - side.low) / (side.high - side.low);
   }
   // The positions of every possible specimen (six IVs, 25 natures, all equally likely), as shares of
   // BINS steps: exact but for the step. For each nature, the stats other than the two attacking ones
@@ -246,15 +269,15 @@ function createIndex(catalog, rules, generation) {
       }
     };
     for (let n = 0; n < NATURES.length; n++) {
-      const at = byIv.map((ivs) => statsOf(final, ivs, n)); // each stat for its 32 IVs
+      const hits = byIv.map((ivs) => statsOf(final, ivs, n, x.evs)); // each stat for its 32 IVs
       const pairs = { atk: new Map(), spa: new Map() }; // the attacking IVs, by the side they choose: { IV of that side: how many }
       for (let a = 0; a < 32; a++) for (let c = 0; c < 32; c++) {
-        const k = x.e.atk * at[a].atk >= x.e.spa * at[c].spa ? "atk" : "spa", iv = k === "atk" ? a : c;
+        const k = x.e.atk * hits[a].atk >= x.e.spa * hits[c].spa ? "atk" : "spa", iv = k === "atk" ? a : c;
         pairs[k].set(iv, (pairs[k].get(iv) ?? 0) + 1);
       }
       for (const k of ["atk", "spa"]) {
         if (!pairs[k].size) continue;
-        const { w, low, high } = x[k], unit = BINS / (high - low);
+        const { w, evs, low, high } = x[k], unit = BINS / (high - low), at = byIv.map((ivs) => statsOf(final, ivs, n, evs));
         // from each stat's lowest value up; what is left between the sum of those and `low` goes first
         const rest = Object.keys(w).filter((s) => !isAttack(s));
         let sum = new Float64Array(BINS + 1);

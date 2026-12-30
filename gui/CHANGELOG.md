@@ -10,7 +10,7 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 ### New
 - **Atlas**: every species of your game, also away from the computer. A list to search, order and filter,
   and a card for each: how it compares with the other final forms, which two stats are worth training and
-  why, natures, moves with their strength, damage taken, evolutions, Abilities. Tap an underlined number to
+  why, natures, whether its moves live up to its stats, moves with their strength, damage taken, evolutions, Abilities. Tap an underlined number to
   see what it means. How it is worked out: docs/app/atlas.md. The cards of your own Pokémon still use the
   previous grading, so the two can disagree.
 - Phones: a tap on a Pokémon's name, on its card, opens its species in the Atlas.

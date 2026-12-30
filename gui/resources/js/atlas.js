@@ -211,6 +211,7 @@ function speciesCard(id) {
         f === id ? null : el("div", { class: "final-form" }, t("atlas.finalForm") + " ",
           all.length > 1 ? button("link", nameOf(f) + " ▾", () => pickForm(id, f)) : link(f))),
       button("bst", [tap("BST"), " ", el("b", {}, String(index.bst(id))), el("div", {}, pctMark(index.bstPct(id)))], () => popup(...aboutBst(id, f)))),
+    promise(id, f, p),
     el("div", { class: "profile" }, button("big", [pair(p), el("small", {}, tap(t("atlas.toTrain")))], () => popup(...aboutPair(id, f))),
       meter("atlas.hits", p.hit, attacks, aboutHits), meter("atlas.resists", p.resist, !attacks, aboutResists)),
     el("div", { class: "bars" },
@@ -251,12 +252,21 @@ function source(m, id) {
   if (m.tutor) from.push(t("atlas.tutor"));
   return from.join(", ");
 }
+const taughtBy = (m) => (m.machine != null ? machineName(m.machine, catalog, env.generation()) : t("atlas.tutor"));
+// the line at the top: a species that hits much less, or much more, than its attacking stat promises
+function promise(id, f, p) {
+  const x = p.promise, m = x && p.best[p.attack];
+  if (!x) return null;
+  const parts = { stat: strong(STAT_LABELS[x.stat]), pct: pctMark(x.pct), hits: pctMark(p.hit), move: strong(moveName(m.id)), attack: strong(STAT_LABELS[p.attack]) };
+  const key = x.below ? (x.stat === p.attack ? "below." : "other.") + kinds[x.stat] : p.multiplier !== 1 && p.attack === "atk" ? "aboveAbility" : "above";
+  return el("p", { class: "sp-promise" }, rich("atlas.promise." + key, parts, { ability: catalog.abilities[abilitiesOf(f)[0]]?.name }), id === f ? null : ` ${countedAs(id, f)}`);
+}
 // what the numbers don't tell, or what they hang on
 function notes(f, p) {
   const out = p.warnings.map((a) => t("atlas.warn." + ABILITY_WARNINGS[a], { ability: catalog.abilities[a].name }));
   if (p.taught) {
     const m = p.taught.move;
-    out.push(t("atlas.taught." + kinds[p.attack], { move: moveName(m.id), from: m.machine != null ? machineName(m.machine, catalog, env.generation()) : t("atlas.tutor"), other: moveName(p.taught.instead.id) }));
+    out.push(t("atlas.taught." + kinds[p.attack], { move: moveName(m.id), from: taughtBy(m), other: moveName(p.taught.instead.id) }));
   }
   if (p.oddity) out.push(t("atlas.odd." + p.oddity));
   else if (p.support) out.push(t("atlas.support", { moves: p.support.map((m) => moveName(m.id)).join(", ") }));
@@ -321,17 +331,17 @@ function otherWays(p) {
   const out = [], d = p.gain.def >= p.gain.spd ? "def" : "spd", other = p.attack === "atk" ? "spa" : "atk";
   // a defense can give more than the HP, against half of the attacks
   if (p.first[0] === p.attack && p.second === "hp" && p.gain[d] > p.gain.hp + 0.5) out.push(rich("atlas.why.defense." + d, { stat: strong(STAT_LABELS[d]) }, { gain: Math.round(2 * p.gain[d]), hp: Math.round(p.gain.hp) }));
-  if (p.open && p.best[other]) out.push(rich("atlas.why.open", { stat: strong(STAT_LABELS[other]), move: strong(moveName(p.best[other].id)) }));
+  const m = p.best[other];
+  if (p.open && m) out.push(rich("atlas.why.open." + p.open, { stat: strong(STAT_LABELS[other]), move: [strong(moveName(m.id)), m.levels.length ? "" : ` (${taughtBy(m)})`] }, { mine: STAT_LABELS[p.attack] }));
   return out.length ? [heading("atlas.otherWays"), ...out.map((x) => el("p", {}, x))] : [];
 }
 function training(f, p) {
   const natures = index.natures(f), top = natures && Math.max(...natures);
   const row = (name, cell) => el("tr", {}, el("td", {}, name), ORDER.map((k) => el("td", { class: trains(p, k) ? "key" : null }, cell(k))));
   const lowered = [0, 1, 2, 3, 4].map((i) => natureEffect(((i + 1) % 5) * 5 + i).down), raised = [0, 1, 2, 3, 4].map((i) => natureEffect(i * 5 + ((i + 1) % 5)).up);
-  const evs = (k) => (!trains(p, k) ? "" : p.first.length > 1 && p.second && p.first.includes(k) ? "126" : "252"); // (two equal defenses share the first stat's)
   return [why(f, p), otherWays(p), heading("atlas.evsIvs"),
     el("table", { class: "points" }, el("tbody", {}, el("tr", {}, el("th", {}), ORDER.map((k) => el("th", {}, STAT_LABELS[k]))),
-      row("EVs", evs), row("IVs", (k) => (p.weights[k] ? `×${+p.weights[k].toFixed(1)}` : "–")))),
+      row("EVs", (k) => String(p.evs[k] || "")), row("IVs", (k) => (p.weights[k] ? `×${+p.weights[k].toFixed(1)}` : "–")))),
     el("p", { class: "cap" }, t("atlas.pointsNote")),
     natures ? [heading("atlas.natures"), el("div", { class: "natures" }, el("span", {}), lowered.map((k) => el("span", { class: "h" }, `-${STAT_LABELS[k]}`)),
       raised.map((k, i) => [el("span", { class: "h" }, `+${STAT_LABELS[k]}`), lowered.map((_, j) => { const x = natures[i * 5 + j];

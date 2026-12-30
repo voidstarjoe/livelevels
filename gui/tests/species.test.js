@@ -89,6 +89,33 @@ test("natures: the best one raises the first stat and lowers the attack not used
   assert.ok(n[15] < 0.2, "Modest");
 });
 
+test("who trains to resist: HP, Def and SpD count by how much a point helps, and the EVs go to the two stats", () => {
+  const x = speciesIndex(madeUp(), GAME), p = x.profile(3); // HP 150, Def 130, SpD 120: a point helps most in HP, least in Def
+  assert.deepEqual([p.first, p.weights.hp, p.weights.def], [["hp"], 4, 1]);
+  assert.ok(p.weights.spd > 1 && p.weights.spd < 2, String(p.weights.spd));
+  assert.deepEqual([p.evs.hp, p.evs[p.second], Object.values(p.evs).reduce((a, b) => a + b)], [252, 252, 504]);
+  const q = x.profile(2); // (who attacks: by the base stats)
+  assert.deepEqual([q.weights.atk, q.weights.def, q.evs.atk, q.evs.spe], [4, 1, 252, 252]);
+});
+
+test("a species that hits much less, or much more, than its best attacking stat promises", () => {
+  const c = madeUp();
+  assert.equal(speciesIndex(c, GAME).profile(5).promise, null, "the highest SpA, the strongest hit");
+  const poor = madeUp();
+  poor.moves[94].power = 20;
+  assert.deepEqual(speciesIndex(poor, GAME).profile(5).promise, { stat: "spa", pct: 90, below: true });
+  const lucky = madeUp();
+  lucky.moves[7] = move("Fire Punch", 10, 250);
+  lucky.species[3].learnset = [[1, 7]];
+  assert.deepEqual(speciesIndex(lucky, GAME).profile(3).promise, { stat: "atk", pct: 10, below: false });
+});
+
+test("the other attacking side: open by the IVs, only by a nature, or closed", () => {
+  const open = (power) => { const c = madeUp(); c.moves[95] = move("Beam", 0, power, 100, "special"); c.species[2].learnset = [[1, 95]]; return speciesIndex(c, GAME).profile(2).open; };
+  // Atk 110, Earthquake 100 against SpA 60: with 252 EVs 28,800 (IV 0) against 219 × power (IV 31)
+  assert.deepEqual([open(135), open(115), open(90)], ["ivs", "nature", null]);
+});
+
 test("machines by name: the HMs after the TMs", () => {
   const c = { machines: Array(58).fill(1) };
   assert.deepEqual([machineName(0, c, 3), machineName(49, c, 3), machineName(50, c, 3)], ["TM01", "TM50", "HM01"]);

@@ -295,16 +295,23 @@ const aboutStat = (id, f, k) => [`${STAT_LABELS[k]} ${S(id).baseStats[k]}`, [ric
 const aboutBst = (id, f) => [t("atlas.bst"), [t("atlas.about.bst", { v: index.bst(id) }), rich("atlas.about.above", { pct: pctMark(index.bstPct(id)) }, { n: n() }),
   id === f ? null : rich("atlas.about.asFinal", { pct: pctMark(index.bstPct(f)) }, { name: nameOf(f), v: index.bst(f) })]];
 const atBest = (f, p) => t("atlas.about.atBest", { name: nameOf(f), nature: NATURES[p.nature] });
+// what makes the force of a move, line by line
+const forceOf = (f, p, m) => [[t("atlas.power"), m.power], [t("atlas.accuracy"), `${Math.min(catalog.moves[m.id].accuracy || 100, 100)}%`],
+  m.ownType ? [t("atlas.ownType"), "× 1.5"] : null, [STAT_LABELS[m.attack], p.stats[m.attack]], m.hits > 1 ? [t("atlas.hitsTimes"), `× ${+m.hits.toFixed(1)}`] : null,
+  m.twoTurns ? [t("atlas.twoTurns"), "÷ 2"] : null, m.recoil ? [t("atlas.recoil"), `− ${pct(100 * m.recoil)}`] : null,
+  m.ability !== 1 ? [catalog.abilities[abilitiesOf(f)[0]].name, `× ${+m.ability.toFixed(2)}`] : null];
+// a move's two numbers: its force next to the best one's, its place among those that learn it
+function aboutMove(id, f, m, top) {
+  const name = { move: strong(moveName(m.id)), best: strong(moveName(top.id)), force: strong(String(Math.round((100 * m.force) / top.force))) };
+  const place = m.of === 1 ? "only" : m.rank === 1 ? "first" : m.rank === 2 ? "second" : "place";
+  return [moveName(m.id), [rich("atlas.about.force" + (m === top ? "Best" : ""), name, { name: nameOf(f) }),
+    rich("atlas.about.rank." + place, name, { name: nameOf(f), n: m.of, above: m.rank - 1 }),
+    how(), t("atlas.about.hitsHow"), table(forceOf(f, index.profile(f), m)), atBest(f, index.profile(f)), countedAs(id, f)]];
+}
 function aboutHits(id, f) {
   const p = index.profile(f), m = p.attack && p.best[p.attack], lines = [t("atlas.about.hits"), rich("atlas.about.hitsPct", { pct: pctMark(p.hit) }, { n: n() })];
-  if (m) {
-    const ability = abilitiesOf(f)[0];
-    lines.push(how(), t("atlas.about.hitsHow"), table([[t("atlas.move"), moveName(m.id)], [t("atlas.power"), m.power],
-      [t("atlas.accuracy"), `${Math.min(catalog.moves[m.id].accuracy || 100, 100)}%`], m.ownType ? [t("atlas.ownType"), "× 1.5"] : null,
-      [STAT_LABELS[m.attack], p.stats[m.attack]], m.hits > 1 ? [t("atlas.hitsTimes"), `× ${+m.hits.toFixed(1)}`] : null,
-      m.twoTurns ? [t("atlas.twoTurns"), "÷ 2"] : null, m.recoil ? [t("atlas.recoil"), `− ${pct(100 * m.recoil)}`] : null,
-      p.multiplier !== 1 && m.attack === "atk" ? [catalog.abilities[ability].name, `× ${p.multiplier}`] : null]), t("atlas.about.hitsMoves"), atBest(f, p));
-  } else lines.push(t("atlas.about.noAttack"));
+  if (m) lines.push(how(), t("atlas.about.hitsHow"), table([[t("atlas.move"), moveName(m.id)], ...forceOf(f, p, m)]), t("atlas.about.hitsMoves"), atBest(f, p));
+  else lines.push(t("atlas.about.noAttack"));
   return [t("atlas.hits"), [...lines, countedAs(id, f)]];
 }
 function aboutResists(id, f) {
@@ -369,14 +376,14 @@ function moves(id, f) {
   const row = (m, best = false) => {
     const x = catalog.moves[m.id], recoil = m.recoil ? el("span", { class: "recoil" }, t("atlas.recoilTag")) : null;
     return el("div", { class: "mv" + (best ? " best-mv" : "") }, typeBadge(catalog.types[x.type]), el("span", { class: "nm" }, x.name),
-      el("span", { class: "fo" }, m.kind === "attack" ? String(Math.round((100 * m.force) / top)) : ""),
+      m.kind !== "attack" ? null : button("mv-n", [el("span", { class: "fo" }, tap(String(Math.round((100 * m.force) / top)))),
+        el("span", { class: "rk" + (m.rank === 1 ? " top" : "") }, tap(t("atlas.rank", { rank: m.rank, n: m.of })))], () => popup(...aboutMove(id, f, m, attacks[0]))),
       el("span", { class: "kd" }, m.kind === "status" ? t("atlas.status") : STAT_LABELS[m.attack]),
       el("span", { class: "st" }, m.power > 1 ? el("span", {}, `${t("move.pow")} ${m.power}`) : null, x.accuracy ? el("span", {}, `${t("move.acc")} ${x.accuracy}`) : null,
-        el("span", {}, `PP ${x.pp}`), recoil, el("span", { class: "src" }, source(m, id))),
-      el("span", { class: "rk" + (m.rank === 1 ? " top" : "") }, m.rank ? t("atlas.rank", { rank: m.rank, n: m.of }) : ""));
+        el("span", {}, `PP ${x.pp}`), recoil, el("span", { class: "src" }, source(m, id))));
   };
   const out = [];
-  if (attacks.length) out.push(heading("atlas.bestMove"), row(attacks[0], true), el("p", { class: "cap" }, t("atlas.movesNote", { name: nameOf(f) })),
+  if (attacks.length) out.push(heading("atlas.bestMove"), row(attacks[0], true),
     (full ? attacks : attacks.slice(0, SHOWN_MOVES)).slice(1).map((m) => row(m)));
   if (full) for (const [kind, key] of [["unranked", "atlas.unranked"], ["status", "atlas.statusMoves"]]) if (of(kind).length) out.push(heading(key), of(kind).map((m) => row(m)));
   if (attacks.length > SHOWN_MOVES) out.push(button("show-all", full ? t("atlas.fewerMoves") : t("atlas.allMoves", { n: all.length }), () => {

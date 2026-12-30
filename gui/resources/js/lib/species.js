@@ -254,7 +254,7 @@ function createIndex(catalog, rules, generation) {
       const v = force(final, id), others = forcesOf(id), status = m.category ? m.category === "status" : !m.power;
       out.push({ id, ...how, kind: status ? "status" : v ? "attack" : "unranked", attack: attackOf(id), force: v,
         rank: v ? 1 + others.filter((x) => x > v + 0.5).length : null, of: others.length,
-        power: id === RETURN ? RETURN_POWER : m.power, twoTurns: TWO_TURNS.has(id), recoil: RECOIL[id] ?? 0,
+        power: id === RETURN ? RETURN_POWER : m.power, twoTurns: TWO_TURNS.has(id), recoil: RECOIL[id] ?? 0, ability: abilityOn(id, firstAbility(final)),
         hits: HITS_2_TO_5.has(id) ? several : HITS_TWICE.has(id) ? 2 : 1, ownType: S[final].types.includes(m.type) });
     }
     out.sort((x, y) => order[x.kind] - order[y.kind] || y.force - x.force || M[x.id].name.localeCompare(M[y.id].name));

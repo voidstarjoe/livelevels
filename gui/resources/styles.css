@@ -537,6 +537,7 @@ table.moves.compact .type { min-width: 0; padding-block: 0; line-height: 1.15; }
 .bt-head .level { grid-area: lvl; }
 /* a wild one's grade: at the right, under the turn arrow */
 .bt-head .bt-grade { grid-area: lvl; justify-self: end; align-self: start; font-size: 1.35rem; line-height: 1.1; }
+.bt-head .bt-grade.both { font-size: 0.95rem; line-height: 1.5; }
 .bt-head .types { grid-area: types; margin-top: 0.15rem; }
 .btile .gbar { margin-top: 0; }
 .bt-bars { display: grid; gap: 0.3rem; }
@@ -746,8 +747,7 @@ table.moves.compact .type { min-width: 0; padding-block: 0; line-height: 1.15; }
 .radar text { fill: currentColor; text-anchor: middle; dominant-baseline: central; }
 .radar .label { font-size: 11px; }
 .radar .label.unknown { color: var(--muted); } /* a trainer's Pokemon: stat names, no values */
-.radar .verdict { font-size: 30px; font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
-.radar .verdict.in-pct { font-size: 24px; }
+.radar .verdict { font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
 /* a tap cycles through the charts stacked in one place (view.js chartWrap): the IV radar, the EV
    histogram (.evs-shown on the card), the damage radar (.mu-shown). "best": a radar shrinks away,
    then the histogram's columns grow from the baseline one after another (they drop when it goes)

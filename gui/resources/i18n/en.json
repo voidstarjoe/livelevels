@@ -373,6 +373,7 @@
   "settings.radarCenter": "In the middle of the IV chart",
   "settings.centerPercent": "Percentage",
   "settings.centerGrade": "Grade",
+  "settings.centerBoth": "Both",
   "atlas.search": "Name or number…",
   "atlas.noMatch": "No matches",
   "atlas.sort.dex": "Number",

@@ -344,6 +344,7 @@
   "settings.radarCenter": "Al centro del grafico degli IV",
   "settings.centerPercent": "Percentuale",
   "settings.centerGrade": "Voto",
+  "settings.centerBoth": "Entrambi",
   "atlas.search": "Nome o numero…",
   "atlas.noMatch": "Nessun risultato",
   "atlas.sort.dex": "Numero",

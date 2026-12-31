@@ -15,7 +15,7 @@ const KEY = "settings";
 // EVs, 2 damage taken + the EVs, 3 damage taken + the IVs
 // (the desktop has no strip with them: 2 and 3 are the same there). wildChart: the same for a wild
 // Pokemon's card there: 0 the IVs, 2 damage taken
-// radarCenter: the verdict in the middle of the IV radar: "percent" (how many of its species it beats) or "grade"
+// radarCenter: the verdict in the middle of the IV radar: "percent" (how many of its species it beats), "grade" or "both"
 // moveCategory: the moves' Cat column, per generation ({ 5: false }): only what the user chose, see showCategory
 export const DEFAULTS = { port: 8642, lang: "en", drawerSide: "left", host: "", backend: "retroarch", keepAwake: true, animations: "best",
   baseStats: false, battleChart: 0, wildChart: 0, radarCenter: "percent", moveCategory: {} };

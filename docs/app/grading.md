@@ -21,7 +21,7 @@ Each IV (0–31) has its own grade, shown on the radar chart: two IV values per 
 
 On a phone, the number in the middle of the radar chart says how rare a Pokémon this good is: **how many
 of its own species it is better than**. *Settings → In the middle of the IV chart* shows its grade there
-instead, a letter for the same thing. "B, better than 92% of Golem" means that 92 in 100 Golem
+instead, a letter for the same thing, or both. "B, better than 92% of Golem" means that 92 in 100 Golem
 generated at random (any IVs, any nature) are worse.
 
 1. **It is judged as its final form at level 100**, where IVs and nature have their full effect. A

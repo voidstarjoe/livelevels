@@ -319,6 +319,15 @@ test("Quick Analysis: the grade, the two stats, what its nature and its worst IV
   assert.match(b.Others, /^(PIDGEOT|OTHER) [A-ES][+-]?$/);
 });
 
+test("the middle of the IV radar: 30% of its circle, whatever is written there", () => {
+  const mon = snap.party[0], j = judge(mon, snap.catalog, snap.game), pct = `${Math.round(100 * j.grade.beats)}%`;
+  const lines = (center, extra = {}) => monCard(mon, "#1", { snap, t, own: true, icons: () => null, center, ...extra }).findAll((e) => (e.attrs?.class ?? "").startsWith("verdict"))[0].children
+    .map((e) => [e.textContent, parseFloat(e.attrs.style.match(/font-size:([\d.]+)px/)[1])]);
+  assert.deepEqual([lines("percent"), lines("grade"), lines("both")].map((x) => x.map((y) => y[0])), [[pct], [j.tier], [j.tier, pct]]);
+  assert.ok(Math.abs(lines("percent")[0][1] * 0.602 * pct.length - 48) < 0.5, "as wide as 30% of 160");
+  assert.ok(lines("both").every(([text, size]) => size * 0.602 * text.length <= 48.5));
+});
+
 test("a nature's color: red the worst, yellow a neutral one, purple the best; the Atlas' order", () => {
   const mon = snap.party[0], j = judge(mon, snap.catalog, snap.game), low = j.ranks.indexOf(-1), top = j.grade.bestNature;
   const color = (natureId) => monCard({ ...mon, natureId }, "#1", { snap, t, own: true, icons: () => null }).findAll((e) => e.className === "nature")[0].children[0].style.cssText;

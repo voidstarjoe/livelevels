@@ -58,8 +58,8 @@ export const RADAR_AXES = ["hp", "atk", "def", "spe", "spd", "spa"];
 // text relative to it, so it stays readable when scaled down.
 // unknown: IVs not known (a trainer's Pokemon): the chart's frame with the
 // stat names and a dash, uncolored, no polygon, no verdict.
-// center: what is written in the middle, in the verdict's color (verdictText).
-export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false, unknown = false, center = verdict } = {}) {
+// center: the lines written in the middle, in the verdict's color (verdictLines).
+export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false, unknown = false, center = [verdict] } = {}) {
   const [R, LABEL, LINE, box] = compact ? [72, 101, 15, CHART_BOX.compact] : [80, 110, 12, CHART_BOX.normal];
   const at = (i, r) => {
     const a = (i * 60 - 90) * Math.PI / 180;
@@ -79,7 +79,16 @@ export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false, unkn
       return svg("text", { class: "label " + (unknown ? "unknown" : tierClass(tier)), x, y: y - LINE + (unknown ? LINE / 2 : 0) },
         (unknown ? [STAT_LABELS[k], "–"] : [STAT_LABELS[k], ivs[k], tier]).map((line, j) => svg("tspan", { x, dy: j ? LINE : 0 }, line)));
     }),
-    verdict && !unknown ? svg("text", { class: `verdict ${tierClass(verdict)}${center === verdict ? "" : " in-pct"}`, x: 0, y: 0 }, center) : null);
+    verdict && !unknown ? svg("text", { class: "verdict " + tierClass(verdict), x: 0, y: 0 }, centerLines(center, 2 * R * CENTER_SHARE)) : null);
+}
+// What is in the middle fills a square, this share of the circle's diameter: one line as wide as it (a
+// letter: as if it had its + or -, so B and B+ are as big), or the grade over the percentage.
+const CENTER_SHARE = 0.3, CHAR = 0.602; // (the font's characters: that wide, for a size of 1)
+function centerLines(lines, side) {
+  const fit = (line) => side / (CHAR * Math.max(line.length, 2));
+  const line = (text, size, y) => svg("tspan", { x: 0, y: Math.round(10 * y) / 10, style: `font-size:${Math.round(10 * size) / 10}px` }, text);
+  return lines.length === 1 ? line(lines[0], fit(lines[0]), 0)
+    : [line(lines[0], 0.68 * side, -0.25 * side), line(lines[1], Math.min(0.5 * side, fit(lines[1])), 0.31 * side)];
 }
 // the IV radar's and the EV histogram's box (the same: one takes the other's place)
 const CHART_BOX = { compact: "-124 -126 248 252", normal: "-140 -134 280 268" };
@@ -515,8 +524,10 @@ export const pctMark = (v, text = `${Math.round(v)}%`) => el("b", { class: "pct"
 // how many of its species a specimen beats (0 to 1): never all of them, never none
 const shareText = (v) => (v >= 0.995 ? ">99%" : v < 0.005 ? "<1%" : `${Math.round(100 * v)}%`);
 const share = (v) => pctMark(100 * v, shareText(v));
-// the overall verdict where there is room for one thing: that percentage, or its letter (a setting, ctx.center)
-const verdictText = (j, ctx) => (!j?.grade ? null : ctx.center === "grade" ? j.tier : shareText(j.grade.beats));
+// the overall verdict in short: that percentage, its letter, or both (a setting, ctx.center)
+const verdictLines = (j, ctx) => (!j?.grade ? undefined : ctx.center === "grade" ? [j.tier]
+  : ctx.center === "both" ? [j.tier, shareText(j.grade.beats)] : [shareText(j.grade.beats)]);
+const verdictText = (j, ctx) => verdictLines(j, ctx)?.join(" ") ?? null;
 // a nature by its place among the 25 (species.js natureRanks): red the worst, yellow as a neutral one, green, the best "ideal" purple
 export function natureStyle(v) {
   return v == null ? null : `color:${v > 1 ? "var(--ideal)" : `hsl(${Math.round(v < 0 ? 55 * (1 + v) : 55 + 75 * v)} 72% 60%)`}`;
@@ -615,7 +626,7 @@ export function monCard(mon, label, ctx) {
   const ivMax = rules?.ivMax ?? 31;
   // (a trainer's Pokemon: IVs unknown, the chart without values)
   const radar = foeOfTrainer ? matchupWrap(sp, catalog, t, !!ctx.battle) : chartWrap(mon, ctx,
-    ivRadar(mon.ivs, { ivMax, verdict: result?.tier ?? null, center: verdictText(result, ctx), compact: !!ctx.battle, unknown }), unknown);
+    ivRadar(mon.ivs, { ivMax, verdict: result?.tier ?? null, center: verdictLines(result, ctx), compact: !!ctx.battle, unknown }), unknown);
   const stages = ctx.battle
     ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null;
   // (a trainer's Pokemon on the field: the damage radar above the stage chart, not beside it; an
@@ -782,7 +793,7 @@ export function battleCard(mon, ctx, onOpen) {
   const foeOfTrainer = !ctx.own && ctx.trainer;
   const result = foeOfTrainer ? null : judge(mon, catalog, snap.game), verdict = result?.tier ?? null;
   const radar = foeOfTrainer ? matchupWrap(sp, catalog, t, true) : chartWrap(mon, ctx,
-    ivRadar(mon.ivs, { ivMax: snap.game?.rules?.ivMax ?? 31, verdict, center: verdictText(result, ctx), compact: true, unknown: foeOfTrainer }), foeOfTrainer);
+    ivRadar(mon.ivs, { ivMax: snap.game?.rules?.ivMax ?? 31, verdict, center: verdictLines(result, ctx), compact: true, unknown: foeOfTrainer }), foeOfTrainer);
   const fallback = verdict ? el("div", { class: "iv-fallback" }, el("span", { class: "muted" }, "IV"),
     el("span", { class: tierClass(verdict) }, verdictText(result, ctx))) : null;
   const stages = withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null, mon, ctx);
@@ -851,7 +862,7 @@ export function battleTile(mon, ctx, onOpen) {
         isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null),
       // (no nature, no IV grade: in a battle the stats already say what they do; the full card has them.
       // Only two wild ones get their overall grade: which one to catch)
-      grade ? el("strong", { class: "bt-grade " + tierClass(grade) }, verdictText(result, ctx)) : null,
+      grade ? el("strong", { class: "bt-grade " + tierClass(grade) + (ctx.center === "both" ? " both" : "") }, verdictText(result, ctx)) : null,
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : el("span"),
       sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(catalog.types[id]))) : null),
     hp ? el("div", { class: "bt-bars" }, hpBlock(hp, barKey(mon, ctx)), flip ? null : exp) : null,

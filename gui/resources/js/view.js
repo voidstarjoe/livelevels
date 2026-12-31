@@ -837,9 +837,9 @@ export function battleTile(mon, ctx, onOpen) {
   const item = itemLine(mon, snap, t), itemInExp = ctx.ally && item && !ctx.itemRoom;
   if (itemInExp) { exp.replaceChildren(item); exp.className = "gbar exp exp-item"; exp.removeAttribute("aria-hidden"); }
   const itemRow = itemInExp ? null : item ?? (ctx.itemRoom ? el("div", { class: "nature held-item no-item", "aria-hidden": "true" }, "\u00a0") : null);
-  // the stage chart (your own: with the EXP bar above it) and, behind them, the moves (the
-  // tile's back): one area that turns; the header (name, level, HP) stays
-  const turn = flip ? el("div", { class: "bt-turn" }, el("div", { class: "bt-front" }, exp, stages),
+  // the stage chart, with the EXP bar (your own) and the held item above it, and, behind them, the moves
+  // (the tile's back, which needs their room): one area that turns; the header (name, level, HP) stays
+  const turn = flip ? el("div", { class: "bt-turn" }, el("div", { class: "bt-front" }, exp, itemRow, stages),
     el("div", { class: "bt-back" }, movesTable(mon, ctx, true))) : stages;
   // (a button-like element, not a <button>: the turn arrow in its footer is a real button)
   const b = el("div", { role: "button", tabindex: 0, class: "btile" + (firstType ? ` type-${typeSlug(firstType)}` : "")
@@ -855,7 +855,7 @@ export function battleTile(mon, ctx, onOpen) {
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : el("span"),
       sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(catalog.types[id]))) : null),
     hp ? el("div", { class: "bt-bars" }, hpBlock(hp, barKey(mon, ctx)), flip ? null : exp) : null,
-    itemRow),
+    flip ? null : itemRow),
     turn),
     // the footer: ability | the turn arrow | the opponent's EV yield, as in singles
     tileFooter(mon, sp, ctx, flip ? flipButton(ctx) : null));

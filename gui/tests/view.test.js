@@ -783,6 +783,8 @@ test("Battle screen tile (doubles): its back = the moves behind the stage chart;
   assert.deepEqual(turn.children[0].children.map((c) => c.className), ["gbar exp", "stages"],
     "your own: the EXP bar turns away with the stage chart (the header keeps name, level and HP)");
   assert.equal(tile.findAll((e) => e.className === "bt-bars")[0].children.length, 1, "only the HP bar stays");
+  const holding = battleTile({ ...mon, heldItemId: 13 }, { snap, t, own: true, battle: field, icons: () => null, onFlip() {} }).findAll((e) => e.className === "bt-front")[0];
+  assert.deepEqual(holding.children.map((c) => c.className), ["gbar exp", "nature held-item", "stages"], "the item under the EXP bar, turning away with it");
   const table = turn.children[1].children[0];
   assert.equal(table.className, "moves compact");
   // per move: its name, the labels, the values (one table: the columns line up)

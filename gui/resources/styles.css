@@ -492,7 +492,7 @@ table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
 /* the stage chart and, behind it, the moves (the tile's back) */
 .bt-turn { display: grid; perspective: 1400px; min-height: 0; flex: 1 1 0; }
 .bt-turn > * { grid-area: 1 / 1; min-width: 0; min-height: 0; }
-/* the front: your EXP bar on top, the stage chart in the middle of the room left */
+/* the front: your EXP bar on top, the held item, the stage chart in the middle of the room left */
 .bt-front { display: flex; flex-direction: column; gap: 0.3rem; }
 .bt-front > .stages { margin-block: auto; }
 .bt-front > .gbar.exp { flex: none; }
@@ -502,17 +502,22 @@ table.moves th.vs { padding-bottom: 0; vertical-align: bottom; }
 .bt-front { clip-path: inset(-1rem 0 0); } /* (never over the footer) */
 /* (the EXP bar as close to the HP bar as before: the room between the header and the turning
    area is 0.6rem, between the two bars 0.3rem) */
-.bt-front > .gbar.exp { margin-top: -0.3rem; }
+.bt-front > :is(.gbar.exp, .held-item:first-child) { margin-top: -0.3rem; }
+.bt-front > .held-item { flex: none; }
 /* (contain: size: the back takes the room the chart leaves, never more; a longer list scrolls) */
 .bt-back { contain: size; overflow-y: auto; overflow-x: hidden; font-size: 0.8em; }
 /* a doubles tile's moves: per move a row with its name, a row of labels, a row of values;
    one table, so the columns line up from move to move */
+/* (--air: the room each move has to spare, by the height of the half (100cqh; 284px: all four just fit),
+   shared among its rows: no scrolling, and no wasted room) */
+table.moves.compact { --air: clamp(0px, (100cqh - 284px) / 4, 21px); line-height: 1.12; }
 table.moves.compact th, table.moves.compact td { padding: 0 0.1rem; border: 0; }
-table.moves.compact .mv-name td { padding: 0.35rem 0 0.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
+table.moves.compact .mv-name td { padding: calc(var(--air) / 2) 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
 table.moves.compact .mv-name:first-child td { padding-top: 0; }
-table.moves.compact .mv-labels th { font-size: 0.8em; padding-bottom: 0; }
-table.moves.compact .vs-icon { width: 20px; height: 20px; }
-table.moves.compact .type { min-width: 0; }
+table.moves.compact :is(.mv-labels th, .mv-values td) { padding-top: calc(var(--air) / 4); }
+table.moves.compact .mv-labels th { font-size: 0.8em; }
+table.moves.compact .vs-icon { display: block; width: 18px; height: 18px; margin: -3px 0 -3px auto; }
+table.moves.compact .type { min-width: 0; padding-block: 0; line-height: 1.15; }
 /* the smallest phones (360 px): closer columns, smaller text in a doubles tile, so the category fits too */
 @media (max-width: 380px) {
   table.moves:not(.compact) :is(th, td) { padding-inline: 0.2rem; }
@@ -583,6 +588,7 @@ table.moves.compact .type { min-width: 0; }
   .btile .stages, .btile .stage-list { gap: 0; }
   .btile .stage-fill { height: 0.6em; }
   .btile .gbar { height: 1rem; }
+  table.moves.compact { line-height: 1.05; }
   .bt-front { gap: 0.1rem; }
   .bt-body { gap: 0.25rem; }
   .bt-yield { margin-top: 0.05rem; }
@@ -591,7 +597,7 @@ table.moves.compact .type { min-width: 0; }
   .tstrip .mu-rows { line-height: 1.05; }
   .btrack:has(> [data-field] .status) .btile .status-row { min-height: 0.95rem; line-height: 1; }
   .btile .status { line-height: 1.2; padding-block: 0; }
-  .bt-front > .gbar.exp { margin-top: -0.05rem; } /* (here the gap above is 0.35rem) */
+  .bt-front > :is(.gbar.exp, .held-item:first-child) { margin-top: -0.05rem; } /* (here the gap above is 0.35rem) */
 }
 @container (max-width: 15rem) {
   .bt-head .types { display: none; }

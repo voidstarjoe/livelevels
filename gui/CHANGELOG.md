@@ -30,6 +30,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 
 ### Fixed
 - Android 17: the app could not connect to the computer and stayed on "connecting".
+- Phones, double battles: the held item was above the EXP bar; on a card's back, all four moves fit without
+  scrolling.
 
 ## 0.4.0 (2026-12-28)
 

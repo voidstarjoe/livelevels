@@ -864,8 +864,6 @@ html.anim-normal .back-fold.open .an-inner { opacity: 1; transform: none; transi
 .fold-meter .bar i.then { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, #31486b 3px 6px); }
 .an-best { color: hsl(280 80% 72%); font-weight: 600; } /* = tier S */
 .an-good { color: var(--ok); font-weight: 600; }
-.an-warn { color: #e8c830; font-weight: 600; }
-.an-bad { color: var(--bad); font-weight: 600; }
 table.list td, table.list th { padding: 0.2rem 0.4rem; white-space: nowrap; }
 
 /* wider screens */

@@ -1,10 +1,10 @@
 -- livelevels.lua — livelevels backend for mGBA 0.10+: reads Gen 3 Pokemon games
--- (supported today: Pokemon FRLG+, see livelevels/profiles/) and publishes the data
--- for the livelevels GUI (gui/) on 127.0.0.1 (docs/dev/README.md).
+-- (the supported ones: livelevels/profiles/) and publishes the data for the livelevels
+-- app over the network (docs/dev/README.md).
 --
 -- Load in mGBA: Tools -> Scripting -> File -> Load script. The scripting
 -- console shows only diagnostics (startup, game detection, GUI connections,
--- errors); the data is shown by the GUI (`mise run gui`).
+-- errors); the data is shown by the app.
 -- Port: livelevels-config.lua next to this file (see livelevels-config.example.lua), default 8642.
 -- Read-only: never writes to game memory.
 --
@@ -27,7 +27,7 @@ local logs = require("livelevels.logs")
 local net = require("livelevels.net")
 local pair = require("livelevels.pair")
 
-local VERSION = "0.3.1"
+local VERSION = "0.4.0"
 local DEFAULT_PORT = 8642
 local REFRESH_FRAMES = 30 -- ~0.5 s at 60 fps
 

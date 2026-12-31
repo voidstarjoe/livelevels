@@ -6,8 +6,11 @@ its text goes into the GitHub release, with the app versions it works with.
 
 ## Unreleased
 
+Works with app 0.1.0 and later (contract v2).
+
 ### New
-- The game's data include the moves taught by people (move tutors), for the app's species analysis.
+- The game's data include the moves taught by people (move tutors): app 0.5.0 counts them in the Atlas and in the
+  grades.
 
 ## 0.3.1 (2026-12-28)
 

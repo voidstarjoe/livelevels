@@ -345,6 +345,8 @@ test("a nature's color: red the worst, yellow a neutral one, purple the best; th
   const mon = snap.party[0], j = judge(mon, snap.catalog, snap.game), low = j.ranks.indexOf(-1), top = j.grade.bestNature;
   const color = (natureId) => monCard({ ...mon, natureId }, "#1", { snap, t, own: true, icons: () => null }).findAll((e) => e.className === "nature")[0].children[0].style.cssText;
   assert.deepEqual([low, 0, top].map(color), ["color:hsl(0 72% 60%)", "color:hsl(55 72% 60%)", "color:var(--ideal)"]);
+  const egg = monCard({ ...mon, natureId: 0, ivs: null, evs: null, isEgg: true, waiting: true }, "#1", { snap, t, own: true, icons: () => null });
+  assert.equal(egg.findAll((e) => e.className === "nature")[0].children[0].style.cssText, "color:hsl(55 72% 60%)", "an egg not collected yet: no IVs, but its nature is known");
   assert.equal(natureStyle(undefined), null, "no order among them (Unown): no color");
 });
 

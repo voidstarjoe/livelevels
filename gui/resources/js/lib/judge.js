@@ -47,11 +47,22 @@ export function judge(mon, catalog, game) {
   return done.get(key + id);
 }
 
+// its Ability once evolved: the one in the same place (the first, where there is none)
+function abilityAs(mon, f, catalog) {
+  const its = catalog.species[f].abilities ?? [];
+  return (f === mon.speciesId && mon.abilityId) || its[mon.abilitySlot ?? 0] || its.find((a) => a) || 0;
+}
+// Where each nature stands for it (species.js natureRanks); IVs not decided yet (the egg waiting at a Day
+// Care): for the average one, if it can become one form only
+export function ranksOf(mon, catalog, game) {
+  if (mon.ivs || !catalog?.species?.[mon.speciesId]) return judge(mon, catalog, game)?.ranks ?? null;
+  const forms = formsOf(mon, catalog, game?.generation ?? 3);
+  return forms.length === 1 ? speciesIndex(catalog, game).natureRanks(forms[0], abilityAs(mon, forms[0], catalog)) : null;
+}
 function make(mon, possible, catalog, game) {
   const S = catalog.species, index = speciesIndex(catalog, game), forms = possible.filter((f) => S[f]);
   const all = forms.map((f) => {
-    // its Ability once evolved: the one in the same place (the first, where there is none)
-    const its = S[f].abilities ?? [], ability = (f === mon.speciesId && mon.abilityId) || its[mon.abilitySlot ?? 0] || its.find((a) => a) || 0;
+    const ability = abilityAs(mon, f, catalog);
     return { ...index.specimen(f, { ability, ivs: mon.ivs, nature: mon.natureId, evs: mon.evs ?? null }), ranks: index.natureRanks(f, ability, mon.ivs) };
   }).sort((a, b) => (b.grade?.beats ?? 0) - (a.grade?.beats ?? 0));
   return all.length ? { ...all[0], tier: all[0].grade?.letter ?? null, others: all.slice(1), of: index.finals.length } : null;

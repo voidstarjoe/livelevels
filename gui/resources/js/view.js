@@ -3,7 +3,7 @@
 // ability, analysis, EV yield). Mobile first: see styles.css.
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, battleStat,
   expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState } from "./lib/mechanics.js";
-import { judge, natureEffectOn } from "./lib/judge.js";
+import { judge, ranksOf, natureEffectOn } from "./lib/judge.js";
 import { evYieldText, shortCount } from "./lib/format.js";
 import { abilityOf, speciesName, iconName, formName, monOf } from "./lib/model.js";
 import { hatchProgress } from "./lib/eggs.js";
@@ -323,7 +323,7 @@ function cardHeader(mon, ctx) {
       sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(snap.catalog.types[id]))) : null),
     el("div", { class: "lvl-col" },
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : null,
-      el("div", { class: "nature" }, el("strong", { style: natureStyle(judge(mon, snap.catalog, snap.game)?.ranks?.[mon.natureId]) }, NATURES[mon.natureId]),
+      el("div", { class: "nature" }, el("strong", { style: natureStyle(ranksOf(mon, snap.catalog, snap.game)?.[mon.natureId]) }, NATURES[mon.natureId]),
         eff ? [" ", el("span", { class: "nature-eff" }, `(+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`)] : null)),
     hp && !mon.isEgg ? hpBlock(hp, barKey(mon, ctx)) : null,
     ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null,

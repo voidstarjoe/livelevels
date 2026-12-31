@@ -840,8 +840,8 @@ html.anim-normal .back-fold.open .an-inner { opacity: 1; transform: none; transi
 .back-fold .an-inner { font-size: 0.84rem; line-height: 1.45; }
 .back-fold p { margin: 0 0 0.7rem; }
 /* what a tap explains (as in the Atlas: a dotted line under it) */
-.card-back .about { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-.card-back .tapme { border-bottom: 1px dotted #6b7484; color: var(--muted); }
+:is(.card-back, #ddetail) .about { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+:is(.card-back, #ddetail) .tapme { border-bottom: 1px dotted #6b7484; color: var(--muted); }
 /* a sample of a bar: full (as it is now), striped (trained) */
 .swatch { display: inline-block; flex: none; width: 0.8rem; height: 0.8rem; border-radius: 3px; background: var(--accent); }
 .swatch.then { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, #31486b 3px 6px); }
@@ -853,10 +853,10 @@ html.anim-normal .back-fold.open .an-inner { opacity: 1; transform: none; transi
 .fold-table :is(th, td) { padding: 0.25rem 0.1rem; }
 .fold-table tr > th:first-child { width: 4.2rem; }
 .fold-table .key { color: var(--accent); font-weight: 700; }
-.card-back .fold-meter { width: 100%; padding: 0.2rem 0; }
+:is(.card-back, #ddetail) .fold-meter { width: 100%; padding: 0.2rem 0; }
 .fold-meter { display: grid; grid-template-columns: max-content 1fr 2.8rem; gap: 0.7rem; align-items: center; margin-bottom: 0.45rem; }
 .fold-meter > .bar { grid-column: 2; }
-.card-back .fold-meter { grid-template-columns: 4.4rem 1fr 2.8rem; }
+:is(.card-back, #ddetail) .fold-meter { grid-template-columns: 4.4rem 1fr 2.8rem; }
 .fold-meter > .tapme { justify-self: start; }
 .fold-meter > b { text-align: right; }
 .fold-meter .bar { position: relative; height: 0.55rem; border-radius: 3px; background: #262b35; overflow: hidden; }

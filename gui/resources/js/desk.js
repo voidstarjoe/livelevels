@@ -3,11 +3,13 @@
 // lists, see main.js) and the detail of the Pokemon picked in it. The detail shows every
 // chart at once (no taps to cycle), sized to the room; picking VS shows the field: one pane
 // per Pokemon on the field with what changes turn by turn. Its CSS is desk.css.
-import { el, monIcon, hpBlock, expBlock, expPlace, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, growthRow, stageChart, evStrip, ivStrip, damageStrip, hiddenTag } from "./view.js";
+import { el, monIcon, hpBlock, expBlock, expPlace, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, GROWTH, GROWTH_KEY, stageChart, evStrip, ivStrip, damageStrip, hiddenTag,
+  analysisPieces, finalName, nameLink, natureLine, natureStyle, ivLine, shareText, trainText, richText } from "./view.js";
+import { judge, ranksOf, rarityGrade } from "./lib/judge.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, slowedByParalysis,
   hpBar, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress, HP_BAR_PIXELS } from "./lib/mechanics.js";
 import { analyze } from "./lib/analysis.js";
-import { analysisLines, evYieldText, markedParts } from "./lib/format.js";
+import { evYieldText } from "./lib/format.js";
 import { abilityOf, speciesName, iconName, formName, monOf, opponentTeams, trainerName } from "./lib/model.js";
 import { hatchProgress } from "./lib/eggs.js";
 
@@ -15,7 +17,6 @@ const $ = (id) => document.getElementById(id);
 const sum = (o) => STAT_KEYS.reduce((a, k) => a + (o?.[k] ?? 0), 0);
 const typeSlug = (name) => String(name ?? "").toLowerCase().replace(/[^a-z]/g, "") || "unknown";
 const badge = (name, short = false) => el("span", { class: `dbadge type-${typeSlug(name)}` }, short ? String(name).slice(0, 3) : name);
-const colored = (text) => markedParts(text).map((p) => (p.kind ? el("span", { class: "an-" + p.kind }, p.text) : p.text));
 const VERDICT_KIND = { ideal: "best", good: "good", neutral: null, poor: "warn", harmful: "bad" };
 const verdictWord = (t, v) => el("span", { class: VERDICT_KIND[v] ? "an-" + VERDICT_KIND[v] : null }, t("verdict." + v));
 const RADAR_ORDER = ["hp", "atk", "def", "spe", "spd", "spa"]; // from the top, clockwise
@@ -46,11 +47,14 @@ const spokesOf = (cx, cy, R) => RADAR_ORDER.map((_, k) => { const [x, y] = pt(cx
 // the IVs' grade in the radar's middle: the one written beside the verdict (weighted for the species)
 const ivGrade = (result, mon) => result?.verdict.ivTier ?? ivTier(Math.round(sum(mon.ivs) / 6));
 // the IV radar: 0 at the center, 31 on the circle; at each vertex stat / IV / tier in the tier's
-// color (compact: "HP 18" on one line); the IV grade in the middle
-function ivRadar(ivs, ivMax, grade, compact) {
+// color (compact: "HP 18" on one line, also where three lines would leave too small a circle); in the
+// middle the IVs' own grade, or percentage: as wide as 30% of the circle, as on the phone's radar
+const RADAR_MIN = 80;
+function ivRadar(ivs, ivMax, grade, small, text = grade) {
   return (W, H) => {
-    const cx = W / 2, cy = H / 2;
+    const cx = W / 2, cy = H / 2, compact = small || Math.min(W / 2 - 48, (H - 24) / 2 - 54) < RADAR_MIN;
     const R = Math.max(30, compact ? Math.min(W / 2 - 34, H / 2 - 14) : Math.min(W / 2 - 48, (H - 24) / 2 - 54));
+    const size = (r) => Math.round(0.6 * r / (0.602 * Math.max(text.length, text.endsWith("%") ? 3 : 2)));
     const poly = RADAR_ORDER.map((k, i) => pt(cx, cy, R * Math.min(ivMax, ivs[k]) / ivMax, i * Math.PI / 3).join(",")).join(" ");
     const labels = RADAR_ORDER.map((k, i) => {
       const a = i * Math.PI / 3, cls = tierClass(ivTier(ivs[k]));
@@ -62,17 +66,20 @@ function ivRadar(ivs, ivMax, grade, compact) {
     });
     return svgOf(W, H, ringsOf(cx, cy, R), spokesOf(cx, cy, R),
       s("polygon", { class: "grow poly " + tierClass(grade), style: `transform-origin:${cx}px ${cy}px`, points: poly }), labels,
-      s("text", { class: "fade " + tierClass(grade), x: cx, y: cy + (compact ? 7 : 9), "font-size": compact ? 21 : 29, "font-weight": 700, "text-anchor": "middle" }, grade));
+      s("text", { class: "fade " + tierClass(grade), x: cx, y: cy + 0.36 * size(R), "font-size": size(R), "font-weight": 700, "text-anchor": "middle" }, text));
   };
 }
 // IVs unknown (a trainer's Pokemon): the frame, the stat names and a dash
 function ivUnknown() {
   return (W, H) => {
-    const cx = W / 2, cy = H / 2, R = Math.max(30, Math.min(W / 2 - 48, (H - 24) / 2 - 54));
+    const cx = W / 2, cy = H / 2, compact = Math.min(W / 2 - 48, (H - 24) / 2 - 54) < RADAR_MIN;
+    const R = Math.max(30, compact ? Math.min(W / 2 - 34, H / 2 - 14) : Math.min(W / 2 - 48, (H - 24) / 2 - 54));
+    const label = { fill: "#8a93a3", "font-weight": 700, "text-anchor": "middle" };
     return svgOf(W, H, ringsOf(cx, cy, R), spokesOf(cx, cy, R), RADAR_ORDER.map((k, i) => {
-      const [x, y] = pt(cx, cy, R + 30, i * Math.PI / 3);
-      return s("text", { x, y: y - 11, fill: "#8a93a3", "font-size": 13, "font-weight": 700, "text-anchor": "middle" }, STAT_LABELS[k],
-        s("tspan", { x, dy: 15 }, "–"), s("tspan", { x, dy: 15 }, " "));
+      const a = i * Math.PI / 3;
+      if (compact) { const [x, y] = pt(cx, cy, R + 13 + Math.abs(Math.sin(a)) * 14, a); return s("text", { ...label, x, y: y + 4.5, "font-size": 12.5 }, `${STAT_LABELS[k]} –`); }
+      const [x, y] = pt(cx, cy, R + 30, a); // (the third line: its room only)
+      return s("text", { ...label, x, y: y - 11, "font-size": 13 }, STAT_LABELS[k], s("tspan", { x, dy: 15 }, "–"), s("tspan", { x, dy: 15, "fill-opacity": 0 }, "A"));
     }));
   };
 }
@@ -85,7 +92,7 @@ function evHist(evs) {
       const x = 10 + i * slot + (slot - bw) / 2, h = (base - top) * v / max;
       return [s("rect", { class: "bar-grow", style: `animation-delay:${i * 60}ms`, x, y: base - h, width: bw, height: h, rx: 2, fill: "var(--exp)" }),
         s("text", { class: "fade", style: `animation-delay:${350 + i * 60}ms`, x: x + bw / 2, y: base - h - 7, fill: v ? "#e6e8ec" : "#8a93a3",
-          "font-size": 13, "font-weight": 700, "text-anchor": "middle" }, String(v)),
+          "font-size": 13, "font-weight": 700, "text-anchor": "middle" }, evs ? String(v) : "–"),
         s("text", { x: x + bw / 2, y: base + 16, fill: "#8a93a3", "font-size": 11, "text-anchor": "middle" }, STAT_LABELS[STAT_KEYS[i]])];
     }));
   };
@@ -317,15 +324,22 @@ export function deskDraw(animate = false) {
   PLAIN = det.clientWidth <= 66 * 14;
   if ($("dwrap").classList.contains("field")) { drawPanes(animate); return; }
   const wrap = $("dwrap");
-  // tablet (stacked): the EVs lower first (fitStacked); still too tall, the two radars lower too.
+  // too tall: the charts give way (tablet, stacked: the EVs first, see fitStacked, then the two radars;
+  // side by side: all three).
   // True if it fits.
+  // (how much too tall: past the page, or into the margin at its foot)
+  const tooTall = () => {
+    const last = wrap.querySelector(".details");
+    const into = last ? last.getBoundingClientRect().bottom - (wrap.getBoundingClientRect().bottom - parseFloat(getComputedStyle(wrap).paddingBottom)) : 0;
+    return Math.max(det.scrollHeight - det.clientHeight, Math.round(into));
+  };
   const fit = () => {
     const out = drawCols(animate);
     let radar = out?.find((o) => o.c.kind !== "ev"), limit = radar ? parseFloat(radar.d.style.height) : 0;
-    for (let i = 0; PLAIN && radar && i < 6; i++) {
-      const over = det.scrollHeight - det.clientHeight;
+    for (let i = 0; radar && i < 6; i++) {
+      const over = tooTall();
       if (over <= 0 || limit <= 160) break;
-      limit = Math.max(160, limit - Math.ceil(over / 2) - 2);
+      limit = Math.max(160, limit - Math.ceil(PLAIN ? over / 2 : over) - 2);
       drawCols(animate, limit);
     }
     return det.scrollHeight <= det.clientHeight;
@@ -373,9 +387,9 @@ function whoBlock(mon, ctx) {
         item ? [" \u00a0", el("span", { class: "muted" }, t("item.label").replace(/:$/, "")), " ", item] : null,
         !ctx.own && !ctx.ally && sp ? el("span", { class: "ev-y" }, " \u00a0", el("span", { class: "muted" }, t("battle.yield")), " ", evYieldText(sp.evYield, t)) : null)),
     el("div", { class: "bars2" },
-      hp && !mon.isEgg && !ctx.box ? hpBlock(hp, ctx.barKey) : null,
+      hp && !mon.isEgg && !ctx.box ? hpBlock(hp, ctx.barKey) : ctx.rooms && !ctx.box ? expPlace() : null,
       ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t, ctx.barKey ?? null, mon.level)
-        : ctx.expRoom ? expPlace() : null, // (beside or facing yours: the same room, so everything under them lines up)
+        : ctx.expRoom || (ctx.rooms && !ctx.own) ? expPlace() : null, // (beside or facing yours: the same room, so everything under them lines up)
       mon.isEgg && !mon.waiting ? hatchBlock(mon, snap, t) : null),
     ctx.daycare && !mon.isEgg ? el("div", { class: "dcline" },
       el("span", {}, el("span", { class: "muted" }, t("daycare.steps")), " ", ctx.daycare.steps.toLocaleString("en-US")),
@@ -426,43 +440,26 @@ function movesTable(mon, ctx, compact = false, atLeast = 0) {
   return el("table", { class: "dmoves" + (compact ? " compact" : "") + (vs.length ? " has-x" : "") }, cols, el("tbody", {}, head, rows));
 }
 // the stats table (no IV row: the radar has them): yours EV, (Base), Stats, Pending, Next Lv.; an opponent's (Base), Stats
+// (always the same rows: one this Pokemon doesn't have keeps its room, so that nothing moves from one
+// Pokemon to the next)
 function statsTable(mon, ctx) {
   const { snap, t } = ctx, rules = snap.game?.rules, sp = snap.catalog.species[String(mon.speciesId)];
-  const row = (label, vals, cls = () => null) => el("tr", {}, el("td", {}, label), STAT_KEYS.map((k) => el("td", { class: cls(vals[k]) }, vals[k] ?? "")), el("td"));
-  const rows = [el("tr", {}, el("th"), STAT_KEYS.map((k) => el("th", {}, STAT_LABELS[k])), el("th"))];
+  const row = (label, vals, cls = () => null) => el("tr", vals ? {} : { class: "room", "aria-hidden": "true" }, el("td", {}, label),
+    STAT_KEYS.map((k) => el("td", { class: vals ? cls(vals[k]) : null }, vals?.[k] ?? "")), el("td"));
+  const of = (value) => Object.fromEntries(STAT_KEYS.map((k) => [k, value(k)]));
   const stats = mon.stats ?? (sp && mon.ivs && mon.level ? calcStats(sp.baseStats, mon.ivs, mon.evs ?? {}, mon.level, mon.natureId, rules) : null);
-  if (ctx.own && !mon.isEgg && mon.evs) rows.push(row(t("row.ev"), Object.fromEntries(STAT_KEYS.map((k) => [k, mon.evs[k] > 0 ? mon.evs[k] : ""]))));
-  if (ctx.baseStats && sp?.baseStats) rows.push(row(t("row.base"), sp.baseStats));
-  if (stats) rows.push(row(t("row.stats"), ctx.battle && !ctx.own ? { ...stats, ...ctx.battle.stats } : stats));
-  if (ctx.own && stats && sp && !mon.isEgg && mon.ivs) {
-    if (mon.stats && !ctx.box) {
-      const next = calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level, mon.natureId, rules);
-      rows.push(row(t("row.pending"), Object.fromEntries(STAT_KEYS.map((k) => { const d = next[k] - mon.stats[k]; return [k, d > 0 ? `+${d}` : d < 0 ? `${d}` : ""]; })),
-        (v) => (String(v).startsWith("+") ? "up" : String(v).startsWith("-") ? "down" : null)));
-    }
-    if (mon.level < (rules?.maxLevel ?? 100)) rows.push(row(t("row.nextLevel"), calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level + 1, mon.natureId, rules)));
-  }
+  const mine = ctx.own && !mon.isEgg, computed = mine && stats && sp && mon.ivs;
+  const next = computed && mon.stats ? calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level, mon.natureId, rules) : null;
+  const rows = [el("tr", {}, el("th"), STAT_KEYS.map((k) => el("th", {}, STAT_LABELS[k])), el("th")),
+    row(t("row.ev"), mine && mon.evs ? of((k) => (mon.evs[k] > 0 ? mon.evs[k] : "")) : null),
+    ctx.baseStats && sp?.baseStats ? row(t("row.base"), sp.baseStats) : null,
+    row(t("row.stats"), stats && ctx.battle && !ctx.own ? { ...stats, ...ctx.battle.stats } : stats),
+    // (the PC, the Day Care: nothing pending for anybody there)
+    ctx.box ? null : row(t("row.pending"), next ? of((k) => { const d = next[k] - mon.stats[k]; return d > 0 ? `+${d}` : d < 0 ? `${d}` : ""; }) : null,
+      (v) => (String(v).startsWith("+") ? "up" : String(v).startsWith("-") ? "down" : null)),
+    row(t("row.nextLevel"), computed && mon.level < (rules?.maxLevel ?? 100) ? calcStats(sp.baseStats, mon.ivs, mon.evs, mon.level + 1, mon.natureId, rules) : null)];
   return el("table", { class: "dstats" }, el("colgroup", {}, el("col", { class: "c-label" }), STAT_KEYS.map(() => el("col")), el("col", { class: "c-end" })),
     el("tbody", {}, rows));
-}
-// the analysis as the columns' text: Nature, IVs (a line each: good, poor, wasted), Hidden Power, Others
-function analysisParts(mon, result, ctx) {
-  const { t, snap } = ctx;
-  const lines = analysisLines(result, t, snap.catalog.types);
-  const by = (label) => lines?.find((l) => l.label === label);
-  const eff = natureEffect(mon.natureId);
-  const natureText = by(t("an.l.nature"))?.text.replace(/^[^:]*:\s*/, "");
-  const nature = [el("dt", {}, t("an.l.nature")), el("dd", {}, el("b", {}, NATURES[mon.natureId]),
-    eff ? el("span", { class: "muted" }, ` (+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`) : null,
-    natureText ? [el("br"), colored(natureText)] : null)];
-  if (!lines) return { nature, rest: [], evs: null };
-  const ivParts = by(t("an.l.ivs")).text.split(" | ").filter((p) => !p.endsWith(": " + t("an.none")));
-  const others = by(t("an.l.others"));
-  return { nature, rest: [
-    el("dt", {}, t("an.l.ivs")), el("dd", {}, ivParts.flatMap((p, i) => [i ? el("br") : null, colored(p)])),
-    el("dt", {}, t("fact.hiddenPower")), el("dd", {}, colored(by(t("an.l.hidpow")).text)),
-    others ? [el("dt", {}, t("an.l.others")), el("dd", {}, others.text)] : null],
-  evs: by(t("an.l.evs"))?.text ?? null };
 }
 const verdictBlock = (result, ctx, cls = "verdict") => {
   const { t } = ctx, v = result.verdict;
@@ -472,6 +469,22 @@ const verdictBlock = (result, ctx, cls = "verdict") => {
     el("span", { class: "v-grade " + tierClass(v.tier) }, v.tier),
     el("span", { class: "v-why" }, t("desk.ivs"), " ", el("span", { class: tierClass(v.ivTier) }, v.ivTier), ", ", t("desk.nature"), " ", verdictWord(t, v.natureVerdict)),
     el("span", { class: "v-role muted" }, t("desk.as", { as, role: t("role." + result.role) })));
+};
+// top right: how many of its species it beats, and its grade
+function gradeBlock(j, mon, ctx) {
+  const { t, snap } = ctx, g = j?.grade;
+  if (!g) return el("div", { class: "verdict" }, j ? el("span", { class: "v-role muted" }, t("qa.noGrade")) : null);
+  return el("div", { class: "verdict" },
+    el("span", { class: "v-label" }, t("desk.betterThan")),
+    el("span", { class: "v-grade " + tierClass(g.letter) }, shareText(g.beats), el("small", {}, g.letter)),
+    el("span", { class: "v-why" }, richText(t, "desk.ofAll", { name: finalName(j, mon, ctx) ?? nameLink(snap, j.final) })));
+}
+// the IVs alone in the radar's middle: how many it would beat with a neutral nature
+const ivsAlone = (j, mon) => (j?.grade ? [rarityGrade(j.grade.neutral), shareText(j.grade.neutral)] : [ivTier(Math.round(sum(mon.ivs) / 6))]);
+const natureNamed = (mon, ctx) => {
+  const eff = natureEffect(mon.natureId);
+  return [el("b", { style: natureStyle(ranksOf(mon, ctx.snap.catalog, ctx.snap.game)?.[mon.natureId]) }, NATURES[mon.natureId]),
+    eff ? el("span", { class: "muted" }, ` (+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`) : null];
 };
 const ability = (mon, ctx, full = true) => {
   const a = abilityOf(ctx.snap.catalog, mon);
@@ -502,6 +515,7 @@ function detailsLine(mon, ctx) {
       const cell = el("div", {}, el("dt", { class: "ghost", "aria-hidden": "true" }, ctx.t("origin.met")), el("dd", {}, date));
       if (dl.children[4]) dl.children[4].before(cell); else dl.append(cell);
     }
+    while (dl.children.length < 4) dl.append(emptyCell());
   }
   return dl;
 }
@@ -513,42 +527,55 @@ function setType(mon, snap) {
   const tp = typeOf(mon, snap);
   wrapEl().className = "dwrap" + (tp ? ` type-${typeSlug(tp)}` : "");
 }
-// one of your Pokemon (party, PC, Day Care): Potential | Training | Battle, Details under them;
-// a wild one: the same without Details (it has no OT, ball, friendship yet)
-function ownDetail(mon, ctx) {
-  const { snap, t } = ctx, rules = snap.game?.rules;
-  const sp = snap.catalog.species[String(mon.speciesId)];
+// A text in the room of the tallest it could be: the others lie under it, unseen (whatever the width)
+const roomy = (content, others) => el("div", { class: "roomy" }, el("div", {}, content), others.map((x) => el("div", { class: "room", "aria-hidden": "true" }, x)));
+function natureTexts(t) {
+  const n = "Adamant (+Atk -SpA)", parts = { best: "Adamant", neutral: ">99%", top: ">99%" };
+  return ["best", "tie", "none", "little", "helps", "costs", "harms"].map((k) => richText(t, "qa.nature." + k, { ...parts, nature: k === "none" ? "Serious" : n }));
+}
+const growthTexts = (catalog, t) => GROWTH.map((name, g) => [name, catalog.expMax?.[g] != null ? el("span", { class: "muted" }, `, ${t("growth.toMax", { exp: catalog.expMax[g].toLocaleString("en-US") })}`) : null,
+  el("br"), el("span", { class: "muted" }, t("growth." + GROWTH_KEY[g]))]);
+const longestAbility = (catalog) => Object.values(catalog.abilities ?? {}).reduce((a, x) => (x.name.length + x.description.length > a.length ? `${x.name} ${x.description}` : a), "");
+// A Pokemon's page: Potential | Training | Battle, and its Details under them. The same for yours (party,
+// PC, Day Care), an opponent's and an ally's: what one of them doesn't have (a wild one: EXP bar, EV rows,
+// Details; a trainer's: IVs, EVs and the analysis too) keeps its room, empty: nothing moves from one
+// Pokemon to the next.
+function monPage(mon, ctx) {
+  const { snap, t } = ctx, rules = snap.game?.rules, catalog = snap.catalog;
+  const sp = catalog.species[String(mon.speciesId)];
   setType(mon, snap);
   if (mon.invalid) { wrapEl().replaceChildren(el("div", { class: "dinvalid" }, dmonIcon(ctx.icons(0), null, true), el("p", { class: "hint-title" }, t("mon.invalid")))); return; }
   if (mon.waiting) return eggDetail(mon, ctx);
-  const result = mon.ivs ? analyze(mon, snap.catalog, rules) : null;
-  const parts = analysisParts(mon, result, ctx);
-  const growth = growthRow(mon, ctx);
+  const known = (ctx.own || !ctx.trainer) && !!mon.ivs;
+  const j = known ? judge(ctx.own ? mon : { ...mon, evs: null }, catalog, snap.game) : null; // (a wild one's EVs: none yet)
+  // (the analysis of who has none: an average one's, unseen)
+  const shape = j ?? judge({ ...mon, ivs: Object.fromEntries(STAT_KEYS.map((k) => [k, 15])), evs: null }, catalog, snap.game);
+  const x = shape && analysisPieces(shape, ctx), hide = (yes) => (yes ? { class: "room", "aria-hidden": "true" } : {}), ivMax = rules?.ivMax ?? 31;
+  const [ivTierOf, ivText] = known ? ivsAlone(j, mon) : [], hp = known ? hiddenPower(mon.ivs) : null;
+  const byStat = (rows) => el("table", { class: "dstats weights" + (j ? "" : " room"), "aria-hidden": j ? null : "true" }, el("colgroup", {}, el("col", { class: "c-label" }), STAT_KEYS.map(() => el("col")), el("col", { class: "c-end" })),
+    el("tbody", {}, el("tr", {}, el("th", {}), STAT_KEYS.map((k) => el("th", {}, STAT_LABELS[k]))),
+      rows.map((r, i) => { const [label, cell] = r ?? ["\u00a0", () => ""]; return el("tr", {}, el("th", {}, label), STAT_KEYS.map((k) => el("td", { class: x.trains(k) ? "key" : null }, cell(k)))); })));
+  const g = sp?.growthRate, a = abilityOf(catalog, mon);
+  const line = (label, shown, content, others = []) => [el("dt", hide(!shown), label), el("dd", hide(!shown), roomy(content, others))];
   wrapEl().replaceChildren(
-    el("div", { class: "head" }, whoBlock(mon, ctx), result ? verdictBlock(result, ctx) : el("div", { class: "verdict" })),
+    el("div", { class: "head" }, whoBlock(mon, { ...ctx, rooms: true }), gradeBlock(j, mon, ctx)),
     el("div", { class: "cols" },
-      col(t("desk.potential"), mon.ivs ? drawEl("iv", ivRadar(mon.ivs, rules?.ivMax ?? 31, ivGrade(result, mon), false), `${sum(mon.ivs)} / ${6 * (rules?.ivMax ?? 31)} IVs`) : el("div", { class: "draw" }),
-        el("dl", { class: "an" }, parts.nature, parts.rest)),
-      col(t("desk.training"), drawEl("ev", evHist(mon.evs), `${sum(mon.evs)} / ${rules?.evCapTotal ?? 510} EVs`),
+      col(t("desk.potential"), known ? drawEl("iv", ivRadar(mon.ivs, ivMax, ivTierOf, false, ivText), `${sum(mon.ivs)} / ${6 * ivMax} IVs`) : drawEl("iv", ivUnknown(), t("desk.ivsUnknown")),
+        x ? byStat([x.weights, x.with31]) : null,
+        el("dl", { class: "an" }, line(t("qa.l.nature"), true, j?.grade ? natureLine(j, mon, t, natureNamed(mon, ctx)) : natureNamed(mon, ctx), natureTexts(t)),
+          line(t("qa.l.ivs"), !!j?.grade, j?.grade ? ivLine(j, mon, t) : "", [t("qa.ivs.none"), richText(t, "qa.ivs.cost", { stat: "SpA 30", pct: ">99%" })]),
+          line(t("fact.hiddenPower"), !!hp, hp ? `${catalog.types[hp.typeId] ?? "#" + hp.typeId} ${hp.power}` : "\u00a0"))),
+      col(t("desk.training"), known ? drawEl("ev", evHist(mon.evs ?? {}), `${sum(mon.evs)} / ${rules?.evCapTotal ?? 510} EVs`) : drawEl("ev", evHist(null), t("desk.evsUnknown")),
         statsTable(mon, ctx),
-        el("dl", { class: "an" }, parts.evs ? [el("dt", {}, t("desk.suggested")), el("dd", {}, parts.evs)] : null, growth)),
-      col(t("desk.battle"), drawEl("dmg", dmgRadar(sp, snap.catalog), t("matchups.title")),
-        movesTable(mon, ctx), el("dl", { class: "an" }, ability(mon, ctx)))),
-    ctx.own ? detailsLine(mon, ctx) : "");
+        x ? el("div", { class: "strength" + (j ? "" : " room"), "aria-hidden": j ? null : "true" }, x.strength()) : null,
+        el("dl", { class: "an" }, shape ? line(t("qa.l.train"), !!j, el("b", { class: "key" }, trainText(shape))) : null,
+          GROWTH[g] ? line(t("origin.growth"), true, growthTexts(catalog, t)[g], growthTexts(catalog, t)) : null)),
+      col(t("desk.battle"), drawEl("dmg", dmgRadar(sp, catalog), t("matchups.title")),
+        movesTable(mon, ctx, false, 4),
+        el("dl", { class: "an" }, a ? line(t("fact.ability"), true, [el("b", {}, a.name), hiddenTag(a, t), " ", el("span", { class: "muted" }, a.description)], [longestAbility(catalog)]) : null))),
+    ctx.own ? detailsLine(mon, ctx) : el("dl", { class: "details grid room", "aria-hidden": "true" }, [1, 2, 3, 4].map(emptyCell)));
 }
-// a trainer's Pokemon: Stats (IVs unknown: the frame) | Battle; Details = Growth
-function trainerDetail(mon, ctx) {
-  const { snap, t } = ctx, sp = snap.catalog.species[String(mon.speciesId)];
-  setType(mon, snap);
-  wrapEl().replaceChildren(
-    el("div", { class: "head two" }, whoBlock(mon, ctx)),
-    el("div", { class: "cols two" },
-      col(t("desk.stats"), drawEl("iv", ivUnknown(), t("desk.ivsUnknown")),
-        statsTable(mon, ctx), el("dl", { class: "an" }, el("dt", {}, t("an.l.nature")), el("dd", {}, el("b", {}, NATURES[mon.natureId])))),
-      col(t("desk.battle"), drawEl("dmg", dmgRadar(sp, snap.catalog), t("matchups.title")),
-        movesTable(mon, ctx), el("dl", { class: "an" }, ability(mon, ctx)))),
-    el("dl", { class: "details" }, growthRow(mon, ctx)?.map((n) => { if (n.tagName === "DD") for (const m of n.querySelectorAll(".muted")) m.remove(); return n; })));
-}
+const emptyCell = () => el("div", {}, el("dt", {}, "\u00a0"));
 // the egg waiting at a Day Care: what is known before it is collected
 function eggDetail(mon, ctx) {
   const { snap, t } = ctx;
@@ -710,7 +737,7 @@ export function deskParty(env) {
     const m = monOf(env.snap, { side, slot: Number(sel.slice(1)) });
     env.setTitle(own ? "view.party" : side === "ally" ? "view.ally" : env.trainer ? "view.opponent" : "view.wild");
     const ctx = deskCtx(env, m, side);
-    if (own || m.invalid || !ctx.trainer) ownDetail(m, ctx); else trainerDetail(m, ctx);
+    monPage(m, ctx);
   }
   $("ddetail").scrollTop = top;
   deskDraw(animate);
@@ -724,7 +751,7 @@ export function deskEntry(env, entry, kind) {
   const animate = shown !== state.lastShown;
   state.lastShown = shown;
   const top = $("ddetail").scrollTop;
-  ownDetail(entry.mon, env.ctx);
+  monPage(entry.mon, env.ctx);
   $("ddetail").scrollTop = top;
   deskDraw(animate);
 }

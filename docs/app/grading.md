@@ -21,7 +21,8 @@ Each IV (0–31) has its own grade, shown on the radar chart: two IV values per 
 
 On a phone, the number in the middle of the radar chart says how rare a Pokémon this good is: **how many
 of its own species it is better than**. *Settings → In the middle of the IV chart* shows its grade there
-instead, a letter for the same thing, or both. "B, better than 92% of Golem" means that 92 in 100 Golem
+instead, a letter for the same thing, or both. On the computer both are at the top right of the page, and the
+chart shows what its IVs alone are worth: the same percentage with a neutral nature. "B, better than 92% of Golem" means that 92 in 100 Golem
 generated at random (any IVs, any nature) are worse.
 
 1. **It is judged as its final form at level 100**, where IVs and nature have their full effect. A
@@ -65,7 +66,7 @@ A tap on a species' name, wherever it is written, opens it in the Atlas.
 
 ## The previous grade
 
-The computer's layout still shows this one: the two can disagree.
+On the computer, the VS view of a battle still shows this one: the two can disagree.
 
 The verdict says how good **this** Pokémon is compared with every other possible specimen of
 its species. It weighs its IVs and its nature together, in the same unit: stat points.

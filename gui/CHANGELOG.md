@@ -17,8 +17,9 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   Settings → In the middle of the IV chart). Quick Analysis says which two stats to train, what its nature does for the
   grade and which IV holds it back the most. On the card's back: what each IV counts, and how hard it hits and how much
   it resists, now and once trained. How it is worked out: docs/app/grading.md. The PC's
-  list orders and filters by it; its Nature filter is now best, helps, doesn't help. The computer's layout
-  still shows the previous grade, so the two can disagree.
+  list orders and filters by it; its Nature filter is now best, helps, doesn't help. On the computer it is at the top
+  right of a Pokémon's page, whose three columns say the rest; the VS view of a battle still shows the previous
+  grade, so the two can disagree.
 - Phones: a tap on a Pokémon's name, wherever it is written, opens its species in the Atlas.
 - Phones: an Eevee, or any species with more than one final form, is judged as the one it is best as, or as the
   one you choose for it: tap the form's name in Quick Analysis.
@@ -28,6 +29,7 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - Desktop: the gender beside the name in the list of Pokémon on the left.
 
 ### Changed
+- Desktop: every Pokémon's page, yours, wild or a trainer's, is laid out alike: nothing moves from one to the next.
 - Phones: the Atlas takes the place of Settings in the bar at the bottom; Settings and Games are in the
   menu under the three dots, at the top right.
 - Phones: the analysis starts open on a wild Pokémon's card too.

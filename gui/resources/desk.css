@@ -589,8 +589,7 @@ html.desk #ddetail .dwrap .head:not(:has(.stg)):not(:has(.verdict)) .who { grid-
 @container detail (max-width: 66rem) {
   /* (tablet, in a battle too: the verdict at the right, as out of battle) */
   html.desk.dbattle #ddetail .dwrap .head:not(:has(.stg)) .verdict { grid-column: 2; grid-row: 1; display: grid; justify-items: end;
-    justify-self: end; justify-content: end; align-self: center; text-align: right; gap: 0.1em; }
-  html.desk.dbattle #ddetail .dwrap .head:not(:has(.stg)) .verdict .v-grade { font-size: 3em; }
+    justify-self: end; justify-content: end; align-self: start; text-align: right; gap: 0; }
 }
 /* your Pokemon's Details: always two rows of three cells, in line with the columns above (tablet: more room for Met) */
 html.desk #ddetail .details.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.3em 3em; }
@@ -816,3 +815,31 @@ html.desk #ddetail .mu-type small { font-size: 0.9em; font-weight: 700; margin-l
 }
 /* (".375": as wide as the others, so two columns never touch) */
 html.desk #ddetail .dwrap .dmoves td.x.long { font-size: 0.8em; padding-left: 0; padding-right: 0; }
+
+/* --- the new grade --- */
+/* "Better than" starts where the name does; the grade small beside the percentage */
+html.desk #ddetail .dwrap .head .verdict { align-self: start; padding-top: 0.15em; }
+/* beside the name, over the HP / EXP bars, which take the whole width */
+html.desk #ddetail .dwrap:not(.field) > .head:not(:has(.stg)):has(.verdict) > .who { grid-area: 1 / 1 / 2 / -1; }
+html.desk #ddetail .dwrap:not(.field) > .head:not(:has(.stg)):has(.verdict) > .who > .id { padding-right: 15em; }
+html.desk #ddetail .dwrap:not(.field) > .head:not(:has(.stg)) > .verdict { grid-area: 1 / 2; min-width: 0; gap: 0; line-height: 1.15; }
+html.desk #ddetail .dwrap:not(.field) > .head:not(:has(.stg)) > .verdict .v-grade { font-size: 2.6em; line-height: 1.08; }
+html.desk #ddetail .dwrap:not(.field) > .head:not(:has(.stg)) > .verdict .v-why { font-size: 0.86em; }
+html.desk #ddetail .v-grade small { margin-left: 0.35em; font-size: 0.5em; }
+html.desk #ddetail [data-species] { cursor: pointer; text-decoration: underline dotted #6b7484 1px; text-underline-offset: 0.25em; }
+html.desk #ddetail .form-pick { margin: 0; padding: 0; cursor: pointer; }
+html.desk #ddetail .key { color: var(--accent); font-weight: 700; }
+html.desk #ddetail .about { cursor: pointer; }
+html.desk #ddetail .strength { display: grid; gap: 0.2em; margin-top: 0.3em; font-size: 0.88em; }
+html.desk #ddetail .strength .fold-meter { margin: 0; }
+html.desk #ddetail .strength .fold-meter .bar { height: 0.6rem; border-radius: 3px; background: #262b35; }
+html.desk #ddetail .strength .fold-meter .bar i { height: auto; border-radius: 0; background: var(--accent); }
+html.desk #ddetail .strength .fold-meter .bar i.then { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, #31486b 3px 6px); }
+html.desk #ddetail .strength .legend { margin: 0.3em 0 0; font-size: 0.85em; }
+/* (never squeezed by the columns under it: the charts give way, desk.js) */
+html.desk #ddetail .dwrap:not(.field) > .head:not(:has(.stg)) { min-height: max-content; }
+/* what a Pokemon doesn't have keeps its room, empty: nothing moves from one Pokemon to the next */
+html.desk #ddetail .room, html.desk #ddetail .room * { visibility: hidden; }
+html.desk #ddetail .room td, html.desk #ddetail .room th { border-color: transparent; }
+html.desk #ddetail .roomy { display: grid; }
+html.desk #ddetail .roomy > * { grid-area: 1 / 1; min-width: 0; }

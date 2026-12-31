@@ -522,7 +522,7 @@ function waitingCard(mon, label, ctx) {
 const markColor = (v) => (Math.round(v) >= 99 ? "var(--ideal)" : `hsl(${Math.round(28 + 1.2 * v)} 72% 60%)`);
 export const pctMark = (v, text = `${Math.round(v)}%`) => el("b", { class: "pct", style: `color:${markColor(v)}` }, text);
 // how many of its species a specimen beats (0 to 1): never all of them, never none
-const shareText = (v) => (v >= 0.995 ? ">99%" : v < 0.005 ? "<1%" : `${Math.round(100 * v)}%`);
+export const shareText = (v) => (v >= 0.995 ? ">99%" : v < 0.005 ? "<1%" : `${Math.round(100 * v)}%`);
 export const share = (v) => pctMark(100 * v, shareText(v));
 // the overall verdict in short: that percentage, its letter, or both (a setting, ctx.center)
 const verdictLines = (j, ctx) => (!j?.grade ? undefined : ctx.center === "grade" ? [j.tier]
@@ -533,18 +533,19 @@ export function natureStyle(v) {
   return v == null ? null : `color:${v > 1 ? "var(--ideal)" : `hsl(${Math.round(v < 0 ? 55 * (1 + v) : 55 + 75 * v)} 72% 60%)`}`;
 }
 // a species' name in a text: a tap opens it in the Atlas (main.js)
-const nameLink = (snap, id) => el("span", { "data-species": id }, snap.catalog.species[String(id)]?.name ?? `#${id}`);
+export const nameLink = (snap, id) => el("span", { "data-species": id }, snap.catalog.species[String(id)]?.name ?? `#${id}`);
 // a text with elements in its {places}
 export const richText = (t, key, parts, params) => t(key, params).split(/\{(\w+)\}/).map((x, i) => (i % 2 ? parts[x] ?? `{${x}}` : x));
 const bold = (text) => el("b", {}, text);
 export const trainText = (j, and = " + ") => [j.first.map((k) => STAT_LABELS[k]).join("/"), j.second && STAT_LABELS[j.second]].filter(Boolean).join(and);
 
-function natureLine(j, mon, t) {
-  const g = j.grade, parts = { nature: bold(NATURES[mon.natureId]), best: bold(NATURES[g.bestNature]), neutral: share(g.neutral), top: share(g.withBest) };
+// (named: the nature's name as the page writes it)
+export function natureLine(j, mon, t, named = bold(NATURES[mon.natureId])) {
+  const g = j.grade, parts = { nature: named, best: bold(NATURES[g.bestNature]), neutral: share(g.neutral), top: share(g.withBest) };
   const effect = natureEffectOn(j, mon.natureId);
   return richText(t, "qa.nature." + (effect === "none" && natureEffect(mon.natureId) ? "little" : effect), parts);
 }
-function ivLine(j, mon, t) {
+export function ivLine(j, mon, t) {
   const [stat, beats] = Object.entries(j.grade.with31).sort((a, b) => b[1] - a[1])[0] ?? [];
   return !stat || beats - j.grade.beats < 0.01 ? t("qa.ivs.none")
     : richText(t, "qa.ivs.cost", { stat: bold(`${STAT_LABELS[stat]} ${mon.ivs[stat]}`), pct: share(beats) });
@@ -574,10 +575,10 @@ function fold(key, title, hint, content) {
   });
   return box;
 }
+// The pieces of the whole analysis, for the card's back and the desktop's columns
 // (ctx.onAbout(title, lines): the popup that explains what is tapped, main.js)
-function analysisBack(j, mon, { snap, t, onAbout }) {
+export function analysisPieces(j, { snap, t, onAbout }) {
   const name = snap.catalog.species[j.final].name, g = j.grade;
-  const row = (label, cell) => el("tr", {}, el("th", {}, label), STAT_KEYS.map((k) => el("td", { class: "num" + (j.first.includes(k) || j.second === k ? " key" : "") }, cell(k))));
   // an underlined label: a tap tells what it is
   const about = (attrs, content, title, lines) => {
     const b = el("button", { type: "button", ...attrs }, content);
@@ -594,14 +595,32 @@ function analysisBack(j, mon, { snap, t, onAbout }) {
       j.now ? el("i", { style: `width:${j.now[key]}%` }) : null), pctMark(j.trained[key])], title, () => [t("qa.about." + key, { n: j.of, name }),
       j.now ? about1("now", j.now) : null, about1("then", j.trained), key === "hit" && j.move ? t("qa.about.move", { move: snap.catalog.moves[j.move.id].name }) : null]);
   };
+  return { about, tap, trains: (k) => j.first.includes(k) || j.second === k,
+    // the rows of a table by stat: [label, the cell of a stat]
+    weights: [label("qa.weight"), (k) => (j.weights[k] ? `×${+j.weights[k].toFixed(1)}` : "–")],
+    with31: g && [label("qa.with31"), (k) => (g.with31[k] != null ? share(g.with31[k]) : "–")],
+    strength: () => [meter("hit"), meter("resist"),
+      el("p", { class: "muted legend" }, j.now ? el("span", {}, swatch(false), t("qa.legend.now")) : null, el("span", {}, swatch(true), t("qa.legend.then")))] };
+}
+function analysisBack(j, mon, ctx) {
+  const { snap, t } = ctx, g = j.grade, x = analysisPieces(j, ctx);
+  const row = ([label, cell]) => el("tr", {}, el("th", {}, label), STAT_KEYS.map((k) => el("td", { class: "num" + (x.trains(k) ? " key" : "") }, cell(k))));
   return [el("h4", { class: "back-title" }, t("back.analysis")),
     g ? fold("grade", t("qa.l.grade"), el("b", { class: tierClass(g.letter) }, g.letter), [
       el("p", {}, richText(t, "qa.random", { count: pctMark(100 * g.beats, String(Math.min(99, Math.round(100 * g.beats)))), name: nameLink(snap, j.final) })),
       el("table", { class: "fold-table" }, el("tbody", {}, el("tr", {}, el("th", {}), STAT_KEYS.map((k) => el("th", { class: "num" }, STAT_LABELS[k]))),
-        row(t("row.iv"), (k) => String(mon.ivs[k])), row(label("qa.weight"), (k) => (j.weights[k] ? `×${+j.weights[k].toFixed(1)}` : "–")),
-        row(label("qa.with31"), (k) => (g.with31[k] != null ? share(g.with31[k]) : "–"))))]) : null,
-    fold("hits", t("qa.strength"), null, [meter("hit"), meter("resist"),
-      el("p", { class: "muted legend" }, j.now ? el("span", {}, swatch(false), t("qa.legend.now")) : null, el("span", {}, swatch(true), t("qa.legend.then")))])];
+        row([t("row.iv"), (k) => String(mon.ivs[k])]), row(x.weights), row(x.with31)))]) : null,
+    fold("hits", t("qa.strength"), null, x.strength())];
+}
+// the final form it is judged as: where there are several its name opens the choice (ctx.onForm(mon))
+export function finalName(j, mon, ctx) {
+  const name = ctx.snap.catalog.species[j.final].name;
+  if (!j.others.length || !ctx.onForm) return null;
+  const b = el("span", { class: "form-pick", role: "button", tabindex: 0 }, name, " ▾");
+  const open = (e) => { e?.stopPropagation?.(); e?.preventDefault?.(); ctx.onForm(mon, b); };
+  b.addEventListener("click", open);
+  b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") open(e); });
+  return b;
 }
 
 
@@ -693,19 +712,9 @@ export function monCard(mon, label, ctx) {
   // collapsible: the header line is the toggle (one shared state for every card of its group, see
   // main.js), the body opens with an animation
   const open = !!ctx.analysisOpen;
-  // (more than one final form: its name opens the choice, ctx.onForm(mon); the rest of the line is the toggle)
-  const finalName = () => {
-    const name = catalog.species[result.final].name;
-    if (!result.others.length || !ctx.onForm) return name;
-    const b = el("span", { class: "form-pick", role: "button", tabindex: 0 }, name, " ▾");
-    const open = (e) => { e?.stopPropagation?.(); e?.preventDefault?.(); ctx.onForm(mon); };
-    b.addEventListener("click", open);
-    b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") open(e); });
-    return b;
-  };
   const analysis = result ? el("div", { class: "analysis" + (open ? " open" : ""), "data-group": ctx.analysisGroup ?? null },
     el("button", { type: "button", class: "an-header", "aria-expanded": String(open) },
-      el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, richText(t, "qa.title", { name: finalName() }))),
+      el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, richText(t, "qa.title", { name: finalName(result, mon, ctx) ?? catalog.species[result.final].name }))),
     el("div", { class: "an-body" }, el("div", { class: "an-inner" }, quickAnalysis(result, mon, ctx))))
     : empty();
   if (result) analysis.children[0].addEventListener("click", () => ctx.onToggleAnalysis?.());

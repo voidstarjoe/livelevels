@@ -156,7 +156,7 @@ function updateDesk() {
   const game = snap.game?.romId;
   const dc = kind !== "daycare" ? null : { steps: e.mon.steps ?? 0,
     cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
-  deskEntry({ ctx: { snap, t: i18n.t, own: true, box: true, icons: (id, c) => (game ? icons.get(game, id, c) : null),
+  deskEntry({ ctx: { onAbout: popup, onForm: openForms, snap, t: i18n.t, own: true, box: true, icons: (id, c) => (game ? icons.get(game, id, c) : null),
     mark: (m) => heldMark(game, m), daycare: dc, baseStats: settings.baseStats, category: showCategory(settings, snap.game?.generation), barKey: kind === "daycare" && e.mon.pid != null ? `d${e.mon.pid}` : null } }, e, kind);
 }
 // the PC / Day Care pick moved by ↑ ↓ (the row brought into view)
@@ -914,7 +914,7 @@ function syncForms(snap) {
   setForms(all);
   boxView.key = daycareView.key = null;
 }
-function openForms(mon) {
+function openForms(mon, anchor = null) {
   const snap = lastSnap, key = gameKey(snap), S = snap.catalog.species, game = snap.game?.romId, j = judge(mon, snap.catalog, snap.game);
   const row = (x) => {
     const img = el("img", { class: "icon", alt: "" });
@@ -935,6 +935,7 @@ function openForms(mon) {
   };
   $("sheet-body").replaceChildren(el("div", { class: "sheet-section" }, el("div", { class: "sheet-label" }, i18n.t("atlas.judgedAs")),
     el("div", { class: "evo" }, [j, ...j.others].sort((a, b) => (b.grade?.beats ?? 0) - (a.grade?.beats ?? 0)).map(row))));
+  sheetAnchor = anchor; // (the desktop: a popover under the name)
   openSheet();
 }
 function refreshBox() { boxView.key = null; if (boxView.snap) renderBox(boxView.snap); }
@@ -2233,8 +2234,9 @@ async function main() {
     openSheet: (content, anchor) => { sheetAnchor = anchor; $("sheet-body").replaceChildren(...[content].flat()); openSheet(); } });
   // a Pokemon's name, wherever it is written: its species (and not what the card or the row around it does)
   document.addEventListener?.("click", (e) => {
-    const name = isDesk() ? null : e.target?.closest?.("[data-species]");
-    if (!name || e.defaultPrevented) return;
+    const name = e.target?.closest?.("[data-species]");
+    // (the desktop's lists: a click on a row, its name too, picks it)
+    if (!name || e.defaultPrevented || (isDesk() && name.closest(".box-row"))) return;
     e.stopPropagation();
     openSpecies(Number(name.dataset.species));
   }, true);

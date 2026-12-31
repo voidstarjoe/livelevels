@@ -13,8 +13,9 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   why, natures, whether its moves live up to its stats, moves with their strength, damage taken, evolutions, Abilities. Tap an underlined number to
   see what it means. How it is worked out: docs/app/atlas.md.
 - Phones: a **new grade** on the cards of your Pokémon and of the wild ones: how many of its species it is
-  better than (92% of Golem: B). Quick Analysis says which two stats to train, what its nature does for the
-  grade and which IV costs it most. On the card's back: what each IV counts, and how hard it hits and how much
+  better than (92% of Golem: B). The percentage is in the middle of the IV chart (the letter, if you prefer:
+  Settings → In the middle of the IV chart). Quick Analysis says which two stats to train, what its nature does for the
+  grade and which IV holds it back the most. On the card's back: what each IV counts, and how hard it hits and how much
   it resists, now and once trained. How it is worked out: docs/app/grading.md. The PC's
   list orders and filters by it; its Nature filter is now best, helps, doesn't help. The computer's layout
   still shows the previous grade, so the two can disagree.

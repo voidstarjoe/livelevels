@@ -76,7 +76,7 @@ html.desk #screen-settings h2 { padding-bottom: 0.45rem; margin-bottom: 0.3rem; 
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 400; }
 html.desk #screen-settings .set-group > label:not(.check) > span:first-child, html.desk #screen-settings form > label > span:first-child,
 html.desk #screen-settings .addr-row > :is(label, span), html.desk #screen-settings label.check > span { color: var(--muted); }
-html.desk #screen-settings label:has(#drawer-side) { display: none; } /* (the phone's drawer) */
+html.desk #screen-settings label:is(.not-desk, :has(#drawer-side)) { display: none; } /* (the phone's: the drawer, the new grade's percentage) */
 html.desk .games { max-width: 52rem; }
 /* the detail's own resets (the app's global form and table styles) */
 html.desk :is(#dlist, #ddetail) button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; min-height: 0; cursor: pointer; }

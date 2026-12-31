@@ -96,7 +96,7 @@ test("IV radar: vertices, labels with tiers, verdict, total", () => {
       labels[RADAR_AXES.indexOf(k)].children[2].textContent]));
   for (const l of labels) assert.match(l.attrs.class, /^label tier tier-/);
   const verdict = radar.findAll((e) => e.tag === "text" && e.attrs.class.startsWith("verdict"))[0];
-  assert.ok(verdict && /^[SABCDE][+-]?$/.test(verdict.textContent), "verdict in the center");
+  assert.ok(verdict && /^([<>]?\d+%)$/.test(verdict.textContent), "how many it beats, in the center");
   assert.ok(verdict.attrs.class.includes("tier-"), "verdict colored");
   const total = Object.values(ivs).reduce((a, b) => a + b, 0);
   assert.equal(card.findAll((e) => e.className === "iv-total").length, 0, "no IV line under the chart");
@@ -303,8 +303,8 @@ test("Quick Analysis: the grade, the two stats, what its nature and its worst IV
   const j = judge(mon, snap.catalog, snap.game), r = rows(mon);
   assert.deepEqual(Object.keys(r), ["Grade", "Train", "Nature", "IVs"]);
   assert.ok(r.Grade.startsWith(`${j.tier}, better than ${Math.round(100 * j.grade.beats)}% of PIDGEOT`), r.Grade);
-  assert.ok(r.Nature.startsWith("Docile neither helps nor hurts"), r.Nature);
-  assert.match(r.IVs, /^\w+ \d+ is the IV that costs it most: with 31, >?\d+%\.$/);
+  assert.ok(r.Nature.startsWith("Docile has no effect: with "), r.Nature);
+  assert.match(r.IVs, /^\w+ \d+ holds it back the most: with 31 it would be better than >?\d+%\.$/);
   // the best nature, the worst one; a perfect specimen
   assert.ok(rows({ ...mon, natureId: j.grade.bestNature }).Nature.includes("is its best nature"));
   const worst = [...Array(25).keys()].sort((a, b) => judge({ ...mon, natureId: a }, snap.catalog, snap.game).grade.beats - judge({ ...mon, natureId: b }, snap.catalog, snap.game).grade.beats)[0];
@@ -331,8 +331,14 @@ test("the back's Analysis: grade and bars in sections; a trainer's Pokemon has n
   const own = back({}), folds = own.findAll((e) => (e.className ?? "").startsWith("back-fold"));
   assert.deepEqual(folds.map((f) => [f.attrs["data-fold"], f.className]), [["grade", "back-fold"], ["hits", "back-fold"]], "closed at first");
   assert.equal(folds[0].findAll((e) => e.tag === "tr").length, 4, "stats, IV, weight, with 31");
-  assert.ok(folds[1].textContent.includes("as it is, with its EVs"));
-  assert.ok(back({ own: false }).textContent.includes("With 252 EVs in") && !back({ own: false }).textContent.includes("as it is, with its EVs"), "a wild one: no EVs known");
+  const legend = (c) => c.findAll((e) => e.className === "muted legend")[0].textContent;
+  assert.deepEqual([legend(own), legend(back({ own: false }))], ["nowfully trained", "fully trained"], "a wild one: no EVs known");
+  // what they mean: a tap, in the popup
+  const said = [], about = back({ onAbout: (title, lines) => said.push([title, lines.filter(Boolean).map((x) => x.textContent ?? x).join(" ")]) });
+  for (const b of about.findAll((e) => (e.className ?? "").startsWith("about"))) b.listeners.click[0]();
+  assert.deepEqual(said.map((x) => x[0]), ["Weight", "With 31", "Hits", "Resists"]);
+  assert.match(said[2][1], /^How hard it hits at Lv\.100, as PIDGEOT, .*With the EVs it has now: harder than \d+%\. ?With 252 EVs in .*: harder than \d+%\. ?Measured with /);
+  assert.ok(!said[3][1].includes("Measured") && !/\{\w+\}|undefined|qa\./.test(JSON.stringify(said)));
   assert.deepEqual(own.findAll((e) => e.attrs?.["data-species"] != null).map((e) => [e.textContent, e.attrs["data-species"]]), [["PIDGEOT", 18]], "its final form's name: a way to the Atlas");
   assert.equal(back({ own: false, trainer: true }).findAll((e) => (e.className ?? "").startsWith("back-fold")).length, 0);
   folds[0].children[0].listeners.click[0]();
@@ -819,10 +825,11 @@ test("the moves' category: shown from Gen 4 on, the user's choice per generation
 });
 
 test("doubles tile: two wild Pokemon show their overall grade; yours and a trainer's don't", () => {
-  const grade = (own, trainer) => battleTile(snap.party[0], { snap, t, own, trainer, icons: () => null }, () => {})
+  const grade = (own, trainer, center) => battleTile(snap.party[0], { snap, t, own, trainer, center, icons: () => null }, () => {})
     .findAll((e) => /\bbt-grade\b/.test(e.className ?? "")).map((e) => e.textContent);
   const tier = gradeOf(snap.party[0], snap.catalog, snap.game);
-  assert.deepEqual([grade(false, false), grade(false, true), grade(true, false)], [[tier], [], []]);
+  assert.deepEqual([grade(false, false, "grade"), grade(false, true), grade(true, false)], [[tier], [], []]);
+  assert.match(grade(false, false)[0], /^\d+%$/, "how many it beats, unless the setting says the grade");
 });
 
 test("the damage taken as a small table: weaknesses worst first, resistances with the immunities first, x1 left out", () => {

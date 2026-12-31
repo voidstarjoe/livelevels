@@ -273,14 +273,19 @@ function notes(id, f, p) {
 }
 
 // --- the popups: what a number says, and how it is made
-function popup(title, lines) {
+export function popup(title, lines) {
   closePopup();
+  if (!trail.length) env.pushBack({ livelevelsPop: true }); // (over a Pokemon's card: an entry of its own for the back button)
   const box = el("div", { class: "pop", role: "dialog", "aria-modal": "true", "aria-label": title },
     button("pop-x", "×", closePopup, { "aria-label": t("pair.close") }), el("h3", {}, title), lines.filter(Boolean).map((x) => (x instanceof Node ? x : el("p", {}, x))));
   $("atlas-pop").replaceChildren(box);
   $("atlas-pop").hidden = false;
 }
-function closePopup() { $("atlas-pop").hidden = true; $("atlas-pop").replaceChildren(); }
+function closePopup() {
+  $("atlas-pop").hidden = true;
+  $("atlas-pop").replaceChildren();
+  if (globalThis.history?.state?.livelevelsPop) globalThis.history.back();
+}
 const how = () => el("b", { class: "how" }, t("atlas.how"));
 const table = (pairs) => el("table", { class: "calc" }, el("tbody", {}, pairs.filter(Boolean).map(([a, b]) => el("tr", {}, el("td", {}, a), el("td", {}, b)))));
 const countedAs = (id, f) => (id === f ? null : t("atlas.countedAs", { name: nameOf(f) }));
@@ -505,6 +510,7 @@ export function atlasBack() {
 // The browser went back (its history already did): true when it was the Atlas' business.
 export function atlasPopState(state) {
   const depth = state?.livelevelsSpecies ?? 0;
+  if (!trail.length && !$("atlas-pop").hidden) { closePopup(); return true; }
   if (trail.length <= depth) return false;
   if (!$("atlas-pop").hidden) { closePopup(); env.pushBack({ livelevelsSpecies: trail.length }); return true; } // (only the popup closes)
   if (depth) { trail.length = depth; showCard(false); } else closeSpecies();

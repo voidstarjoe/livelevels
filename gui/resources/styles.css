@@ -741,6 +741,7 @@ table.moves.compact .type { min-width: 0; }
 .radar .label { font-size: 11px; }
 .radar .label.unknown { color: var(--muted); } /* a trainer's Pokemon: stat names, no values */
 .radar .verdict { font-size: 30px; font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
+.radar .verdict.in-pct { font-size: 24px; }
 /* a tap cycles through the charts stacked in one place (view.js chartWrap): the IV radar, the EV
    histogram (.evs-shown on the card), the damage radar (.mu-shown). "best": a radar shrinks away,
    then the histogram's columns grow from the baseline one after another (they drop when it goes)
@@ -830,12 +831,25 @@ html.anim-normal .back-fold.open .an-inner { opacity: 1; transform: none; transi
 .card-back .an-header .hint { margin-left: auto; color: var(--muted); font-size: 0.78rem; }
 .back-fold .an-inner { font-size: 0.84rem; line-height: 1.45; }
 .back-fold p { margin: 0 0 0.7rem; }
+/* what a tap explains (as in the Atlas: a dotted line under it) */
+.card-back .about { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.card-back .tapme { border-bottom: 1px dotted #6b7484; color: var(--muted); }
+/* a sample of a bar: full (as it is now), striped (trained) */
+.swatch { display: inline-block; flex: none; width: 0.8rem; height: 0.8rem; border-radius: 3px; background: var(--accent); }
+.swatch.then { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, #31486b 3px 6px); }
+.legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; font-size: 0.78rem; }
+.legend > span { display: inline-flex; align-items: center; gap: 0.45rem; }
+.with-swatch { display: flex; gap: 0.6rem; }
+.with-swatch > .swatch { margin-top: 0.25rem; }
 .fold-table { margin: 0 0 0.7rem; font-size: 0.78rem; table-layout: fixed; }
 .fold-table :is(th, td) { padding: 0.25rem 0.1rem; }
 .fold-table tr > th:first-child { width: 4.2rem; }
 .fold-table .key { color: var(--accent); font-weight: 700; }
+.card-back .fold-meter { width: 100%; padding: 0.2rem 0; }
 .fold-meter { display: grid; grid-template-columns: max-content 1fr 2.8rem; gap: 0.7rem; align-items: center; margin-bottom: 0.45rem; }
-.fold-meter > :first-child { min-width: 4.4rem; }
+.fold-meter > .bar { grid-column: 2; }
+.card-back .fold-meter { grid-template-columns: 4.4rem 1fr 2.8rem; }
+.fold-meter > .tapme { justify-self: start; }
 .fold-meter > b { text-align: right; }
 .fold-meter .bar { position: relative; height: 0.55rem; border-radius: 3px; background: #262b35; overflow: hidden; }
 .fold-meter .bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
@@ -1196,15 +1210,15 @@ html.anim-normal :is(#party, .rows > .row):has(> .drawer.open) > .carousel, html
 .tab-open .drawer-chev { rotate: -45deg; translate: -0.1rem 0; }
 .tab-close .drawer-chev { rotate: 135deg; translate: 0.1rem 0; }
 .drawer-mon {
-  position: relative; display: grid; justify-items: center; align-content: start; gap: 0.05rem; flex: 0 1 3.4rem; min-width: 0; min-height: 0;
-  padding: 0.15rem 0.1rem 0.2rem; border: 2px solid transparent; border-radius: 8px; background: none; color: var(--text);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; /* (narrower than its icon: that one stays in the middle) */ align-content: start; gap: 0.05rem; flex: 0 1 3.4rem; min-width: 0; min-height: 0;
+  padding: 0.15rem 0.1rem 0.4rem; border: 0; border-radius: 8px; background: none; color: var(--text);
 }
 .drawer-icon { display: grid; place-items: center; width: 48px; height: 48px; }
 .drawer-mon .icon { width: 48px; height: 48px; }
 .drawer-mon.invalid .icon { width: 41px; height: 41px; } /* the "?" icon: smaller */
 .drawer-lvl { font-size: 0.72rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .drawer-yield { display: grid; font-size: 0.66rem; line-height: 1.15; white-space: nowrap; }
-.drawer-mon.current { border-color: var(--text); }
+.drawer-mon.current { background: rgb(255 255 255 / 0.1); }
 .drawer-mon.fainted .drawer-icon { filter: grayscale(1); opacity: 0.45; }
 /* on the field: a small red dot (the color of the lit battle button) */
 .field-dot { position: relative; display: block; }

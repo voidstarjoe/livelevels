@@ -19,8 +19,9 @@ Each IV (0–31) has its own grade, shown on the radar chart: two IV values per 
 
 ## The overall grade
 
-On a phone, the grade in the middle of the radar chart says how rare a Pokémon this good is: **how many
-of its own species it is better than**. "B, better than 92% of Golem" means that 92 in 100 Golem
+On a phone, the number in the middle of the radar chart says how rare a Pokémon this good is: **how many
+of its own species it is better than**. *Settings → In the middle of the IV chart* shows its grade there
+instead, a letter for the same thing. "B, better than 92% of Golem" means that 92 in 100 Golem
 generated at random (any IVs, any nature) are worse.
 
 1. **It is judged as its final form at level 100**, where IVs and nature have their full effect. A
@@ -46,16 +47,16 @@ Under the half it is the same the other way round, from C (25% to 50%) down to E
 ## Quick Analysis, and the card's back
 
 - **Train**: the two stats worth 252 EVs each.
-- **Nature**: what the grade would be with a neutral nature, or with the best one. *Suboptimal* is worse
+- **Nature**: what it does for it, and how many it would be better than with the best one. *Suboptimal* is worse
   than a neutral one, *detrimental* is in the worse half of those. The nature's name at the top of the card
   has the same measure as a color: red the worst for the species, yellow as a neutral one, green, purple the best.
-- **IVs**: the one that costs it most, and the grade it would have with 31 there.
+- **IVs**: the one that holds it back the most, and how many it would be better than with 31 there.
 
-The back has the rest:
+The back has the rest (tap an underlined word to see what it means):
 
 - **Grade**: every IV, its weight, and how far the grade would go with a 31 there.
-- **Hits and Resists**: how hard it hits with the best move it can have (known or not), and how much
-  damage it stands, against every final form of the game at its best. The full bar is with the EVs it has
+- **Strength** (Hits and Resists): how hard it hits with the best move it can have (known or not), and how much
+  damage it stands, against every final form of the game at its best. The full part of the bar is with the EVs it has
   now, the striped one with 252 EVs in its two stats; a wild Pokémon has only the second.
 
 A tap on a species' name, wherever it is written, opens it in the Atlas.

@@ -24,7 +24,7 @@ import { createData, gameKey } from "./lib/data.js";
 import { barAnimation } from "./lib/bars.js";
 import { waitingEgg } from "./lib/eggs.js";
 import { deskParty, deskEntry, deskStep, deskSetup } from "./desk.js";
-import { atlasSetup, renderAtlas, atlasEnter, atlasLeave, atlasOpen, atlasBack, atlasPopState, atlasStep, openSpecies, closeSpecies } from "./atlas.js";
+import { atlasSetup, renderAtlas, atlasEnter, atlasLeave, atlasOpen, atlasBack, atlasPopState, atlasStep, openSpecies, closeSpecies, popup } from "./atlas.js";
 
 const $ = (id) => document.getElementById(id);
 let i18n, settings, connection, lastSnap = null, connState = "connecting";
@@ -1239,7 +1239,7 @@ function overlayCard(e) {
   // a Day Care's Pokemon: the steps and the fee (100 + 100 per level gained) under its EXP bar
   const dc = cardKind !== "daycare" ? null : { steps: e.mon.steps ?? 0,
     cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
-  const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc, baseStats: settings.baseStats, category: showCategory(settings, snap.game?.generation),
+  const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc, baseStats: settings.baseStats, center: settings.radarCenter, onAbout: popup, category: showCategory(settings, snap.game?.generation),
     radarHidden: radarHidden.overlay, analysisGroup: "pc", analysisOpen: analysisOpen.pc,
     onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipShown("pc", flipped.pc), onFlip: () => toggleFlip("pc"), chart: chartCtx("pc") });
   // each card carries its own swipe-down hint (it moves with the card)
@@ -1551,7 +1551,7 @@ function renderPage() {
       // × columns; for the ones on the bench too: what their moves would do)
       const targets = active.length ? fieldOrder(active, yours ? "opponent" : "player") : null;
       return { snap, t, own, ally, battle: a, onField: !!a, rival, targets, trainer: theirs, pokerusNote, icons: iconFor,
-        baseStats: settings.baseStats, category: showCategory(settings, snap.game?.generation),
+        baseStats: settings.baseStats, center: settings.radarCenter, onAbout: popup, category: showCategory(settings, snap.game?.generation),
         radarHidden: radarHidden[inBattle ? (yours ? "own" : "foe") : "party"],
         ...fold(own ? "own" : "wild"), chart: own ? chartCtx("party") : theirs ? null : chartCtx("wild") };
     };
@@ -2111,6 +2111,12 @@ async function main() {
   $("base-stats").checked = settings.baseStats;
   $("base-stats").addEventListener("change", async () => {
     settings = { ...settings, baseStats: $("base-stats").checked };
+    render();
+    await saveSettings(settings);
+  });
+  $("radar-center").value = settings.radarCenter;
+  $("radar-center").addEventListener("change", async () => {
+    settings = { ...settings, radarCenter: $("radar-center").value };
     render();
     await saveSettings(settings);
   });

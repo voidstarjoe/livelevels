@@ -3,7 +3,7 @@
 // ability, analysis, EV yield). Mobile first: see styles.css.
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, battleStat,
   expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState } from "./lib/mechanics.js";
-import { judge, gradeOf, natureEffectOn } from "./lib/judge.js";
+import { judge, natureEffectOn } from "./lib/judge.js";
 import { evYieldText, shortCount } from "./lib/format.js";
 import { abilityOf, speciesName, iconName, formName, monOf } from "./lib/model.js";
 import { hatchProgress } from "./lib/eggs.js";
@@ -58,7 +58,8 @@ export const RADAR_AXES = ["hp", "atk", "def", "spe", "spd", "spa"];
 // text relative to it, so it stays readable when scaled down.
 // unknown: IVs not known (a trainer's Pokemon): the chart's frame with the
 // stat names and a dash, uncolored, no polygon, no verdict.
-export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false, unknown = false } = {}) {
+// center: what is written in the middle, in the verdict's color (verdictText).
+export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false, unknown = false, center = verdict } = {}) {
   const [R, LABEL, LINE, box] = compact ? [72, 101, 15, CHART_BOX.compact] : [80, 110, 12, CHART_BOX.normal];
   const at = (i, r) => {
     const a = (i * 60 - 90) * Math.PI / 180;
@@ -78,7 +79,7 @@ export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false, unkn
       return svg("text", { class: "label " + (unknown ? "unknown" : tierClass(tier)), x, y: y - LINE + (unknown ? LINE / 2 : 0) },
         (unknown ? [STAT_LABELS[k], "–"] : [STAT_LABELS[k], ivs[k], tier]).map((line, j) => svg("tspan", { x, dy: j ? LINE : 0 }, line)));
     }),
-    verdict && !unknown ? svg("text", { class: "verdict " + tierClass(verdict), x: 0, y: 0 }, verdict) : null);
+    verdict && !unknown ? svg("text", { class: `verdict ${tierClass(verdict)}${center === verdict ? "" : " in-pct"}`, x: 0, y: 0 }, center) : null);
 }
 // the IV radar's and the EV histogram's box (the same: one takes the other's place)
 const CHART_BOX = { compact: "-124 -126 248 252", normal: "-140 -134 280 268" };
@@ -512,7 +513,10 @@ function waitingCard(mon, label, ctx) {
 const markColor = (v) => (Math.round(v) >= 99 ? "var(--ideal)" : `hsl(${Math.round(28 + 1.2 * v)} 72% 60%)`);
 export const pctMark = (v, text = `${Math.round(v)}%`) => el("b", { class: "pct", style: `color:${markColor(v)}` }, text);
 // how many of its species a specimen beats (0 to 1): never all of them, never none
-const share = (v) => pctMark(100 * v, v >= 0.995 ? ">99%" : v < 0.005 ? "<1%" : undefined);
+const shareText = (v) => (v >= 0.995 ? ">99%" : v < 0.005 ? "<1%" : `${Math.round(100 * v)}%`);
+const share = (v) => pctMark(100 * v, shareText(v));
+// the overall verdict where there is room for one thing: that percentage, or its letter (a setting, ctx.center)
+const verdictText = (j, ctx) => (!j?.grade ? null : ctx.center === "grade" ? j.tier : shareText(j.grade.beats));
 // a nature by its place among the 25 (species.js natureRanks): red the worst, yellow as a neutral one, green, the best "ideal" purple
 export function natureStyle(v) {
   return v == null ? null : `color:${v > 1 ? "var(--ideal)" : `hsl(${Math.round(v < 0 ? 55 * (1 + v) : 55 + 75 * v)} 72% 60%)`}`;
@@ -526,7 +530,8 @@ const trainText = (j, and = " + ") => [j.first.map((k) => STAT_LABELS[k]).join("
 
 function natureLine(j, mon, t) {
   const g = j.grade, parts = { nature: bold(NATURES[mon.natureId]), best: bold(NATURES[g.bestNature]), neutral: share(g.neutral), top: share(g.withBest) };
-  return richText(t, "qa.nature." + natureEffectOn(j, mon.natureId), parts);
+  const effect = natureEffectOn(j, mon.natureId);
+  return richText(t, "qa.nature." + (effect === "none" && natureEffect(mon.natureId) ? "little" : effect), parts);
 }
 function ivLine(j, mon, t) {
   const [stat, beats] = Object.entries(j.grade.with31).sort((a, b) => b[1] - a[1])[0] ?? [];
@@ -559,21 +564,34 @@ function fold(key, title, hint, content) {
   });
   return box;
 }
-function analysisBack(j, mon, { snap, t }) {
-  const g = j.grade, p = (v) => `${Math.round(v)}%`;
+// (ctx.onAbout(title, lines): the popup that explains what is tapped, main.js)
+function analysisBack(j, mon, { snap, t, onAbout }) {
+  const name = snap.catalog.species[j.final].name, g = j.grade;
   const row = (label, cell) => el("tr", {}, el("th", {}, label), STAT_KEYS.map((k) => el("td", { class: "num" + (j.first.includes(k) || j.second === k ? " key" : "") }, cell(k))));
-  const meter = (key) => el("div", { class: "fold-meter" }, el("span", { class: "muted" }, t(key === "hit" ? "atlas.hits" : "atlas.resists")),
-    el("span", { class: "bar" }, el("i", { class: "then", style: `width:${j.trained[key]}%` }), j.now ? el("i", { style: `width:${j.now[key]}%` }) : null), pctMark(j.trained[key]));
+  // an underlined label: a tap tells what it is
+  const about = (attrs, content, title, lines) => {
+    const b = el("button", { type: "button", ...attrs }, content);
+    b.addEventListener("click", () => onAbout?.(title, lines()));
+    return b;
+  };
+  const tap = (text) => el("span", { class: "tapme" }, text);
+  const label = (key) => about({ class: "about" }, tap(t(key)), t(key), () => [t(key + ".about", { name })]);
+  const swatch = (then) => el("span", { class: "swatch" + (then ? " then" : ""), "aria-hidden": "true" });
+  const meter = (key) => {
+    const title = t(key === "hit" ? "atlas.hits" : "atlas.resists"), about1 = (when, v) => el("p", { class: "with-swatch" }, swatch(when === "then"),
+      el("span", {}, richText(t, `qa.about.${key}.${when}`, { pct: pctMark(v[key]) }, { stats: trainText(j, t("atlas.and")) })));
+    return about({ class: "about fold-meter" }, [tap(title), el("span", { class: "bar" }, el("i", { class: "then", style: `width:${j.trained[key]}%` }),
+      j.now ? el("i", { style: `width:${j.now[key]}%` }) : null), pctMark(j.trained[key])], title, () => [t("qa.about." + key, { n: j.of, name }),
+      j.now ? about1("now", j.now) : null, about1("then", j.trained), key === "hit" && j.move ? t("qa.about.move", { move: snap.catalog.moves[j.move.id].name }) : null]);
+  };
   return [el("h4", { class: "back-title" }, t("back.analysis")),
-    g ? fold("grade", t("qa.l.grade"), [el("b", { class: tierClass(g.letter) }, g.letter), " ", share(g.beats)], [
-      el("p", {}, richText(t, "qa.random", { pct: share(g.beats), name: nameLink(snap, j.final) })),
+    g ? fold("grade", t("qa.l.grade"), el("b", { class: tierClass(g.letter) }, g.letter), [
+      el("p", {}, richText(t, "qa.random", { count: pctMark(100 * g.beats, String(Math.min(99, Math.round(100 * g.beats)))), name: nameLink(snap, j.final) })),
       el("table", { class: "fold-table" }, el("tbody", {}, el("tr", {}, el("th", {}), STAT_KEYS.map((k) => el("th", { class: "num" }, STAT_LABELS[k]))),
-        row(t("row.iv"), (k) => String(mon.ivs[k])), row(t("qa.weight"), (k) => (j.weights[k] ? `×${+j.weights[k].toFixed(1)}` : "–")),
-        row(t("qa.with31"), (k) => (g.with31[k] != null ? share(g.with31[k]) : "–")))),
-      el("p", {}, natureLine(j, mon, t))]) : null,
-    fold("hits", t("qa.hitsResists"), `${p(j.trained.hit)}, ${p(j.trained.resist)}`, [meter("hit"), meter("resist"),
-      el("p", { class: "muted" }, t(j.now ? "qa.bars.own" : "qa.bars.wild", { stats: trainText(j, t("atlas.and")), hits: j.now && p(j.now.hit), resists: j.now && p(j.now.resist) }), " ",
-        t(j.move ? "qa.bars.move" : "qa.bars.against", { n: j.of, move: j.move && snap.catalog.moves[j.move.id].name }))])];
+        row(t("row.iv"), (k) => String(mon.ivs[k])), row(label("qa.weight"), (k) => (j.weights[k] ? `×${+j.weights[k].toFixed(1)}` : "–")),
+        row(label("qa.with31"), (k) => (g.with31[k] != null ? share(g.with31[k]) : "–"))))]) : null,
+    fold("hits", t("qa.strength"), null, [meter("hit"), meter("resist"),
+      el("p", { class: "muted legend" }, j.now ? el("span", {}, swatch(false), t("qa.legend.now")) : null, el("span", {}, swatch(true), t("qa.legend.then")))])];
 }
 
 
@@ -597,7 +615,7 @@ export function monCard(mon, label, ctx) {
   const ivMax = rules?.ivMax ?? 31;
   // (a trainer's Pokemon: IVs unknown, the chart without values)
   const radar = foeOfTrainer ? matchupWrap(sp, catalog, t, !!ctx.battle) : chartWrap(mon, ctx,
-    ivRadar(mon.ivs, { ivMax, verdict: result?.tier ?? null, compact: !!ctx.battle, unknown }), unknown);
+    ivRadar(mon.ivs, { ivMax, verdict: result?.tier ?? null, center: verdictText(result, ctx), compact: !!ctx.battle, unknown }), unknown);
   const stages = ctx.battle
     ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null;
   // (a trainer's Pokemon on the field: the damage radar above the stage chart, not beside it; an
@@ -615,10 +633,10 @@ export function monCard(mon, label, ctx) {
   if (!unknown) {
     // the tiers (and the verdict under the total) are shown only when the
     // radar has no room (.card.no-radar, styles.css)
-    const tierUnder = (tier) => el("span", { class: "iv-tier " + tierClass(tier) }, tier);
+    const tierUnder = (tier, text = tier) => el("span", { class: "iv-tier " + tierClass(tier) }, text);
     const ivCells = Object.fromEntries(STAT_KEYS.map((k) => [k, [String(mon.ivs[k]), tierUnder(ivTier(mon.ivs[k]))]]));
     rows.push(statRow(t("row.iv"), ivCells, {
-      extra: [`${sum(mon.ivs)} / ${6 * ivMax}`, result?.tier ? tierUnder(result.tier) : null],
+      extra: [`${sum(mon.ivs)} / ${6 * ivMax}`, result?.tier ? tierUnder(result.tier, verdictText(result, ctx)) : null],
       cellClass: (k) => "num " + tierClass(ivTier(mon.ivs[k])) }));
   }
   if (ctx.own && !mon.isEgg) {
@@ -762,11 +780,11 @@ export function battleCard(mon, ctx, onOpen) {
   const catalog = snap.catalog;
   const sp = catalog.species[String(mon.speciesId)];
   const foeOfTrainer = !ctx.own && ctx.trainer;
-  const verdict = foeOfTrainer ? null : gradeOf(mon, catalog, snap.game);
+  const result = foeOfTrainer ? null : judge(mon, catalog, snap.game), verdict = result?.tier ?? null;
   const radar = foeOfTrainer ? matchupWrap(sp, catalog, t, true) : chartWrap(mon, ctx,
-    ivRadar(mon.ivs, { ivMax: snap.game?.rules?.ivMax ?? 31, verdict, compact: true, unknown: foeOfTrainer }), foeOfTrainer);
+    ivRadar(mon.ivs, { ivMax: snap.game?.rules?.ivMax ?? 31, verdict, center: verdictText(result, ctx), compact: true, unknown: foeOfTrainer }), foeOfTrainer);
   const fallback = verdict ? el("div", { class: "iv-fallback" }, el("span", { class: "muted" }, "IV"),
-    el("span", { class: tierClass(verdict) }, verdict)) : null;
+    el("span", { class: tierClass(verdict) }, verdictText(result, ctx))) : null;
   const stages = withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null, mon, ctx);
   const viz = el("div", { class: "viz" + (stages ? " battle" : "") }, radar, fallback, stages);
   // the back (ctx.onFlip: the Battle screen's own state): the moves only, behind the charts
@@ -813,7 +831,7 @@ export function battleTile(mon, ctx, onOpen) {
   if (stages) stages.append(...[tileStrip(mon, sp, ctx)].filter(Boolean));
   const exp = hp && ctx.own && mon.exp ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level)
     : ctx.ally ? expPlace() : null;
-  const grade = !ctx.own && !ctx.trainer && mon.ivs ? gradeOf(mon, catalog, snap.game) : null;
+  const result = !ctx.own && !ctx.trainer && mon.ivs ? judge(mon, catalog, snap.game) : null, grade = result?.tier;
   // the held item's line: an ally's in the place of the EXP bar; when the other one on the field
   // has the line (ctx.itemRoom), its room is kept, so the two tiles stay lined up
   const item = itemLine(mon, snap, t), itemInExp = ctx.ally && item && !ctx.itemRoom;
@@ -833,7 +851,7 @@ export function battleTile(mon, ctx, onOpen) {
         isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null),
       // (no nature, no IV grade: in a battle the stats already say what they do; the full card has them.
       // Only two wild ones get their overall grade: which one to catch)
-      grade ? el("strong", { class: "bt-grade " + tierClass(grade) }, grade) : null,
+      grade ? el("strong", { class: "bt-grade " + tierClass(grade) }, verdictText(result, ctx)) : null,
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : el("span"),
       sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(catalog.types[id]))) : null),
     hp ? el("div", { class: "bt-bars" }, hpBlock(hp, barKey(mon, ctx)), flip ? null : exp) : null,

@@ -416,7 +416,6 @@ html.desk :is(#dlist, #ddetail) .pane-in {grid-template-areas: "who stg ca dmg" 
 html.desk :is(#dlist, #ddetail) .pane.no-ca .pane-in {grid-template-areas: "who stg . dmg" "pv stg . dmg" "moves moves moves dmg";}
 html.desk :is(#dlist, #ddetail) .pane .pverdict {display: block; font-size: 0.9em;}
 html.desk :is(#dlist, #ddetail) .pverdict .v-label {margin-right: 0.3em;}
-html.desk :is(#dlist, #ddetail) .pverdict b {font-size: 1.3em; margin-right: 0.4em;}
 @container pane (max-width: 56em) {
 html.desk :is(#dlist, #ddetail) .pane-in, html.desk :is(#dlist, #ddetail) .pane.no-ca .pane-in {grid-template-columns: minmax(0, 1fr) minmax(12em, 0.8fr); grid-template-rows: auto auto auto minmax(5em, 1fr) auto; grid-template-areas: "who charts" "pv charts" "moves charts" "stg charts" "foot foot"; gap: 0.5em 1.4em;}
 html.desk :is(#dlist, #ddetail) .pcharts {grid-area: charts; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.3em; min-height: 0;}
@@ -670,12 +669,10 @@ html.desk #ddetail .dwrap.field { min-height: 49em; }
 }
 
 /* the field's verdict: on one line; a narrow pane with the room for it: as in the Party view */
-html.desk #ddetail .pane .pverdict .v-role { display: none; }
 @container pane (min-width: 560px) and (max-width: 896px) and (min-height: 440px) {
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .pverdict { display: grid; grid-template-columns: auto; justify-items: end; gap: 0.1em; font-size: 1em; }
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .pverdict .v-grade { font-size: 3em; }
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .pverdict .v-why { grid-column: auto; }
-  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pverdict .v-role { display: block; }
 }
 /* narrow pane: a higher stage chart, in the middle of the room under the moves */
 @container pane (max-width: 896px) and (min-height: 350.02px) {
@@ -699,26 +696,20 @@ html.desk #rail button.lit svg { color: #ff5a48; animation: lit-glow 2s ease-in-
 @media (prefers-reduced-motion: reduce) { html.desk #rail button.lit svg { animation: none; filter: drop-shadow(0 0 4px rgb(255 90 72 / 0.7)); } }
 html.desk #dlist .dvs b { color: #ff5a48; animation: lit-glow 2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { html.desk #dlist .dvs b { animation: none; filter: drop-shadow(0 0 4px rgb(255 90 72 / 0.7)); } }
-/* a wide pane: the verdict as in the Party view, at the right of the name, the HP bar stopping before it */
+/* the field's grade: above the HP and EXP bars, at the right (its words at its left); a pane too narrow
+   for it beside the name: over the charts, on one line */
 html.desk #ddetail .sverdict { display: none; }
-/* a narrow pane: the HP and EXP bars over the chart too, up to the right edge; the verdict above them:
-   the grade at the right, its words at its left */
 @container pane (max-width: 896px) {
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .pane-in {
     grid-template-areas: "who who" "pv charts" ". charts" "moves charts" ". charts" "stg charts" ". charts" "foot foot"; }
+}
+@container pane (max-width: 896px) or (min-width: 1240px) {
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .sverdict { grid-area: who; justify-self: end; align-self: start;
     display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto auto; column-gap: 1em; justify-items: end; text-align: right; }
   html.desk #ddetail .dwrap.field:not(.dbl) .sverdict .v-label { grid-area: 1 / 2; }
   html.desk #ddetail .dwrap.field:not(.dbl) .sverdict .v-grade { grid-area: 2 / 2 / span 2; }
   html.desk #ddetail .dwrap.field:not(.dbl) .sverdict .v-why { grid-area: 2 / 1; align-self: end; }
-  html.desk #ddetail .dwrap.field:not(.dbl) .sverdict .v-role { grid-area: 3 / 1; align-self: start; }
-  html.desk #ddetail .dwrap.field:not(.dbl) .pane .pcharts .pverdict { display: none; }
-  html.desk #ddetail .dwrap.field:not(.dbl) .pcharts:has(.pverdict) { row-gap: 0; }
-}
-@container pane (min-width: 1240px) {
-  html.desk #ddetail .dwrap.field:not(.dbl) .pane .sverdict { grid-area: who; justify-self: end; align-self: center; width: 17em;
-    display: grid; justify-items: end; text-align: right; gap: 0.1em; }
-  html.desk #ddetail .dwrap.field:not(.dbl) .pane-in:has(> .sverdict) > .who { margin-right: 18.5em; }
+  html.desk #ddetail .dwrap.field:not(.dbl) .sverdict :is(.v-nat, .v-role) { grid-area: 3 / 1; align-self: start; }
   html.desk #ddetail .dwrap.field:not(.dbl) .pane .pcharts .pverdict { display: none; }
   html.desk #ddetail .dwrap.field:not(.dbl) .pcharts:has(.pverdict) { row-gap: 0; }
 }
@@ -733,11 +724,18 @@ html.desk .mu-tip text { fill: currentColor; }
 /* the status on the icons, readable */
 html.desk #ddetail .icon-status .status { font-size: 0.7rem; }
 html.desk #dlist .icon-status .status { font-size: 0.62rem; }
-/* a double against wild Pokemon: each one's overall grade, at the right of the name, centered on
-   the icon's row */
-html.desk #ddetail .dbl .who > .wgrade { grid-area: 1 / 2; justify-self: end; align-self: center; font-size: 2.2em; font-weight: 700; line-height: 1; }
-html.desk #ddetail .dbl .who:has(> .wgrade) > .dicon { grid-area: 1 / 1; }
-html.desk #ddetail .dbl .who:has(> .wgrade) > .id { grid-area: 1 / 2; }
+/* a double against wild Pokemon: each one's grade beside the name, the nature under it; a wide pane: as in
+   a single battle */
+html.desk #ddetail .dbl .pane .sverdict { grid-area: who; justify-self: end; align-self: start; display: grid; justify-items: end; text-align: right; }
+html.desk #ddetail .dbl .sverdict .v-grade { font-size: 2.4em; line-height: 1.1; }
+html.desk #ddetail .dbl .sverdict :is(.v-label, .v-why) { display: none; }
+@container pane (min-width: 510px) {
+  html.desk #ddetail .dbl .pane .sverdict { grid-template-columns: auto auto; grid-template-rows: auto auto auto; column-gap: 1em; }
+  html.desk #ddetail .dbl .sverdict .v-label { display: block; grid-area: 1 / 2; }
+  html.desk #ddetail .dbl .sverdict .v-grade { grid-area: 2 / 2 / span 2; font-size: 3em; line-height: 1; }
+  html.desk #ddetail .dbl .sverdict .v-why { display: block; grid-area: 2 / 1; align-self: end; }
+  html.desk #ddetail .dbl .sverdict :is(.v-nat, .v-role) { grid-area: 3 / 1; align-self: start; }
+}
 /* a double's panes at their narrowest: the moves' columns closer, the names whole */
 @container pane (max-width: 350px) {
   html.desk #ddetail .dbl .pane .dmoves :is(th, td) { padding-left: 0.25em; padding-right: 0.25em; }
@@ -843,3 +841,11 @@ html.desk #ddetail .room, html.desk #ddetail .room * { visibility: hidden; }
 html.desk #ddetail .room td, html.desk #ddetail .room th { border-color: transparent; }
 html.desk #ddetail .roomy { display: grid; }
 html.desk #ddetail .roomy > * { grid-area: 1 / 1; min-width: 0; }
+/* the field: the same percentage, the species it is judged as and the nature under it */
+html.desk #ddetail .field :is(.sverdict, .pverdict) { line-height: 1.15; white-space: nowrap; }
+html.desk #ddetail .field .v-nat { position: relative; font-size: 0.95em; }
+html.desk #ddetail .field .sverdict .v-nat { margin-top: 0.25em; } /* (clear of the name's dotted line above) */
+/* (what the nature raises and lowers, under the pointer: over the rest, nothing moves) */
+html.desk #ddetail .nat-tip { position: absolute; top: calc(100% + 0.3em); right: 0; z-index: 2; padding: 0.25em 0.6em; border: 1px solid var(--border);
+  border-radius: 4px; background: var(--panel); color: var(--text); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.12s; }
+html.desk #ddetail .v-nat:hover > .nat-tip { opacity: 1; visibility: visible; }

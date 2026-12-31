@@ -8,7 +8,6 @@ import { el, monIcon, hpBlock, expBlock, expPlace, hatchBlock, statusBadge, tier
 import { judge, ranksOf, rarityGrade } from "./lib/judge.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, slowedByParalysis,
   hpBar, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress, HP_BAR_PIXELS } from "./lib/mechanics.js";
-import { analyze } from "./lib/analysis.js";
 import { evYieldText } from "./lib/format.js";
 import { abilityOf, speciesName, iconName, formName, monOf, opponentTeams, trainerName } from "./lib/model.js";
 import { hatchProgress } from "./lib/eggs.js";
@@ -17,8 +16,6 @@ const $ = (id) => document.getElementById(id);
 const sum = (o) => STAT_KEYS.reduce((a, k) => a + (o?.[k] ?? 0), 0);
 const typeSlug = (name) => String(name ?? "").toLowerCase().replace(/[^a-z]/g, "") || "unknown";
 const badge = (name, short = false) => el("span", { class: `dbadge type-${typeSlug(name)}` }, short ? String(name).slice(0, 3) : name);
-const VERDICT_KIND = { ideal: "best", good: "good", neutral: null, poor: "warn", harmful: "bad" };
-const verdictWord = (t, v) => el("span", { class: VERDICT_KIND[v] ? "an-" + VERDICT_KIND[v] : null }, t("verdict." + v));
 const RADAR_ORDER = ["hp", "atk", "def", "spe", "spd", "spa"]; // from the top, clockwise
 const HIDDEN_POWER = 237, RETURN = 216, FRUSTRATION = 218;
 const factorText = (f) => String(f).replace(/^0\./, ".");
@@ -44,8 +41,6 @@ const ringsOf = (cx, cy, R) => [5, 10, 16, 21, 26, 31].map((v) => s("circle", { 
   "stroke-dasharray": v < 31 ? "3 3" : null }));
 const spokesOf = (cx, cy, R) => RADAR_ORDER.map((_, k) => { const [x, y] = pt(cx, cy, R, k * Math.PI / 3);
   return s("line", { x1: cx, y1: cy, x2: x, y2: y, stroke: "#3a404c" }); });
-// the IVs' grade in the radar's middle: the one written beside the verdict (weighted for the species)
-const ivGrade = (result, mon) => result?.verdict.ivTier ?? ivTier(Math.round(sum(mon.ivs) / 6));
 // the IV radar: 0 at the center, 31 on the circle; at each vertex stat / IV / tier in the tier's
 // color (compact: "HP 18" on one line, also where three lines would leave too small a circle); in the
 // middle the IVs' own grade, or percentage: as wide as 30% of the circle, as on the phone's radar
@@ -461,23 +456,17 @@ function statsTable(mon, ctx) {
   return el("table", { class: "dstats" }, el("colgroup", {}, el("col", { class: "c-label" }), STAT_KEYS.map(() => el("col")), el("col", { class: "c-end" })),
     el("tbody", {}, rows));
 }
-const verdictBlock = (result, ctx, cls = "verdict") => {
-  const { t } = ctx, v = result.verdict;
-  const as = result.branched ? t("an.branched", { name: result.finalName }) : result.finalName;
+// top right: how many of its species it beats, and its grade (on the field its nature too, which is
+// nowhere else there)
+function gradeBlock(j, mon, ctx, cls = "verdict") {
+  const { t, snap } = ctx, g = j?.grade, eff = natureEffect(mon.natureId);
+  if (!g) return el("div", { class: cls }, j ? el("span", { class: "v-role muted" }, t("qa.noGrade")) : null);
   return el("div", { class: cls },
-    el("span", { class: "v-label" }, t("desk.verdict")),
-    el("span", { class: "v-grade " + tierClass(v.tier) }, v.tier),
-    el("span", { class: "v-why" }, t("desk.ivs"), " ", el("span", { class: tierClass(v.ivTier) }, v.ivTier), ", ", t("desk.nature"), " ", verdictWord(t, v.natureVerdict)),
-    el("span", { class: "v-role muted" }, t("desk.as", { as, role: t("role." + result.role) })));
-};
-// top right: how many of its species it beats, and its grade
-function gradeBlock(j, mon, ctx) {
-  const { t, snap } = ctx, g = j?.grade;
-  if (!g) return el("div", { class: "verdict" }, j ? el("span", { class: "v-role muted" }, t("qa.noGrade")) : null);
-  return el("div", { class: "verdict" },
     el("span", { class: "v-label" }, t("desk.betterThan")),
     el("span", { class: "v-grade " + tierClass(g.letter) }, shareText(g.beats), el("small", {}, g.letter)),
-    el("span", { class: "v-why" }, richText(t, "desk.ofAll", { name: finalName(j, mon, ctx) ?? nameLink(snap, j.final) })));
+    el("span", { class: "v-why" }, richText(t, "desk.ofAll", { name: finalName(j, mon, ctx) ?? nameLink(snap, j.final) })),
+    ctx.pane ? el("span", { class: "v-nat" }, el("span", { class: "muted" }, t("qa.l.nature") + ": "), el("b", { style: natureStyle(j.ranks?.[mon.natureId]) }, NATURES[mon.natureId]),
+      eff ? el("span", { class: "nat-tip", role: "tooltip" }, `+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]}`) : null) : null);
 }
 // the IVs alone in the radar's middle: how many it would beat with a neutral nature
 const ivsAlone = (j, mon) => (j?.grade ? [rarityGrade(j.grade.neutral), shareText(j.grade.neutral)] : [ivTier(Math.round(sum(mon.ivs) / 6))]);
@@ -597,11 +586,11 @@ function fieldView(env) {
     const own = a.side === "player", base = deskCtx(env, m, a.side), ctx = { ...base, pane: true, expRoom: base.ally || (!dbl && !own) };
     const sp = snap.catalog.species[String(m.speciesId)];
     const known = !own && !ctx.trainer && !!m.ivs;
-    const result = known ? analyze(m, snap.catalog, rules) : null;
+    const j = own || known ? judge(own ? m : { ...m, evs: null }, snap.catalog, snap.game) : null;
     const key = KEY[a.side] + m.slot;
     const ivCap = m.ivs ? `${sum(m.ivs)} / ${6 * (rules?.ivMax ?? 31)} IVs` : "";
     const evCap = `${sum(m.evs)} / ${rules?.evCapTotal ?? 510} EVs`;
-    const make = { iv: () => ivRadar(m.ivs, rules?.ivMax ?? 31, ivGrade(analyze(m, snap.catalog, rules), m), PLAIN || dbl), ev: () => evHist(m.evs), dmg: () => dmgRadar(sp, snap.catalog) };
+    const make = { iv: () => { const [grade, text] = ivsAlone(j, m); return ivRadar(m.ivs, rules?.ivMax ?? 31, grade, PLAIN || dbl, text); }, ev: () => evHist(m.evs), dmg: () => dmgRadar(sp, snap.catalog) };
     const caps = { iv: ivCap, ev: evCap, dmg: t("matchups.title") };
     const cycle = own ? ["iv", "ev", "dmg"] : known ? ["iv", "dmg"] : ["dmg"];
     const first = own ? (["iv", "ev", "dmg", "dmg"][env.settings.battleChart] ?? "ev") : (env.settings.wildChart === 2 ? "dmg" : cycle[0]);
@@ -632,15 +621,14 @@ function fieldView(env) {
         : el("div", { class: "dstrip" }, ivStrip({ ivs: Object.fromEntries(STAT_KEYS.map((k) => [k, 0])) }, rules ?? {})));
     }
     const who = whoBlock(m, ctx);
-    if (result && dbl) who.append(el("b", { class: "wgrade " + tierClass(result.verdict.tier) }, result.verdict.tier)); // (which one to catch)
     const p = el("div", { class: "pane" + (a.hp?.current === 0 ? " fainted" : "") + (ca ? "" : " no-ca") + (typeOf(m, snap) ? ` type-${typeSlug(typeOf(m, snap))}` : ""), "data-key": key },
       el("div", { class: "pane-in" },
         who,
-        result && !dbl ? verdictBlock(result, ctx, "sverdict") : null, // (wide pane: beside the name, instead of over the charts)
+        known ? gradeBlock(j, m, ctx, "sverdict") : null, // (beside the name; a pane without the room: a single's over the charts, a double's shorter)
         stages,
         strip,
         el("div", { class: "pcharts" },
-          result && !dbl ? verdictBlock(result, ctx, "pverdict") : null,
+          known && !dbl ? gradeBlock(j, m, ctx, "pverdict") : null,
           ca ? (() => { const d = drawEl(ca, lazy(ca), caps[ca]); d.classList.add("ca"); return d; })() : null,
           (() => { const d = drawEl("dmg", lazy("dmg"), caps.dmg); d.classList.add("dmg"); return d; })(),
           cyc),

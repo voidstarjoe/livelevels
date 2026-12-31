@@ -701,7 +701,7 @@ export function monCard(mon, label, ctx) {
   const table = rows.length > 1
     ? el("div", { class: "table-wrap" }, el("table", { class: "stats" }, el("tbody", {}, rows))) : empty();
 
-  const hp = mon.ivs ? hiddenPower(mon.ivs) : null;
+  const hp = unknown ? null : hiddenPower(mon.ivs); // (a trainer's: it would come from the IVs, not shown)
   const ability = abilityOf(catalog, mon);
   const facts = el("dl", { class: "facts" },
     hp ? [el("dt", {}, t("fact.hiddenPower")), el("dd", {}, `${catalog.types[hp.typeId] ?? "#" + hp.typeId} ${hp.power}`)] : null,

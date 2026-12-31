@@ -39,6 +39,8 @@ taught by people in the game are counted.
   one; its Nature filter is now *best*, *helps*, *doesn't help*.
 - Phones: *Games* and *Settings* are in the menu under the three dots, at the top right.
 - Phones: the analysis starts open on a wild Pokémon's card too.
+- Phones: a trainer's Pokémon no longer shows its Hidden Power, as on the computer; if it knows the move, its type and
+  power are among the moves.
 - Computer: a Pokémon's page is laid out alike for yours, the wild ones and the trainers': nothing moves from one
   to the next.
 - Computer: *Games* is at the bottom of the sidebar; the list on the left shows the gender.

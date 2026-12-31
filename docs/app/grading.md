@@ -78,7 +78,8 @@ A tap on a species' name opens it in the Atlas.
 ## Who gets what
 
 - **Your Pokémon** (party, PC, Day Care) and **wild opponents**: everything.
-- **Trainers' Pokémon**: no IVs, no grade and no analysis (you can't catch them).
+- **Trainers' Pokémon**: no grade and no analysis, and their IVs and EVs are not shown: you can't catch them, and
+  the games give them the same IV in every stat (often 0) and no EVs.
 - **Eggs**: their IVs are already decided, so they are graded like any Pokémon. The egg still waiting at the Day
   Care has no IVs yet: the game decides them when you collect it.
 - **Unown**, whose only attack is Hidden Power: no grade, because each one attacks in its own way.

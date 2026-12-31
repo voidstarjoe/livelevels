@@ -139,7 +139,7 @@ Principles:
 - **The backend publishes facts, the GUI derives everything else.** Facts are values read from
   the game (IVs, EVs, level, stats, stat stages…) and data the game needs to interpret them
   (species base stats, names, abilities, evolutions, EXP thresholds), because ROM hacks can
-  change them. Tiers, analysis, stat projections, EXP percentages, Hidden Power are computed
+  change them. Grades, analysis, stat projections, EXP percentages, Hidden Power are computed
   by the GUI.
 - **Game rules are explicit.** Anything that differs between games or hacks (EV cap per stat,
   physical/special split…) travels in `game.rules`; the GUI never hardcodes it.

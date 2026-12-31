@@ -68,6 +68,11 @@ Commands*, which its backend needs, let other devices on your network do more:
 No. The app keeps the last data of every game it has seen, PC boxes included: you can look
 at them later. They update the next time you play.
 
+### Does it send my data anywhere?
+
+No. The app talks only to the backend on your computer, over your network, and keeps what it has read on
+the device. No account, no ads, no statistics. On Android it asks for the camera only to scan the QR code.
+
 ### The PC is empty / "PC data not available"
 
 The app reads the PC boxes while you play. Play once with the app connected and they show
@@ -84,4 +89,15 @@ the PC or at the Day Care) assume the default options.
 
 ### How are the grades computed?
 
-See [Grades and analysis](app/grading.md).
+See [Grades and analysis](app/grading.md) for a Pokémon of yours, [The Atlas](app/atlas.md) for the species.
+
+### Why does it suggest those two stats?
+
+They come from the species' base stats and from the moves it can learn in **your game**, so the same species
+can be told to train differently in two games ([the rules](app/atlas.md#the-two-stats-to-train)). It is a
+measure, not an order: support moves, Abilities and the rest of your team are up to you.
+
+### Some Pokémon got another grade after an update
+
+App 0.5.0 changed how the grade is computed: it now says how many of its species a Pokémon is better than. The
+Pokémon are the same, the scale is another.

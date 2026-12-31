@@ -7,38 +7,45 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 
 ## Unreleased
 
+**The Atlas, and a new grade**: every species of your game, how to train it and why; and for each of your
+Pokémon, how many of its species it is better than.
+
+Update the phone and the computer. If you play in mGBA, update its script too (0.4.0), so that the moves
+taught by people in the game are counted.
+
 ### New
-- **Atlas**: every species of your game, also away from the computer. A list to search, order and filter,
-  and a card for each: how it compares with the other final forms, which two stats are worth training and
-  why, natures, whether its moves live up to its stats, moves with their strength, damage taken, evolutions, Abilities. Tap an underlined number to
-  see what it means. On the computer the list and the species' page are side by side (↑ ↓: the previous and the next).
-  How it is worked out: docs/app/atlas.md.
-- Phones: a **new grade** on the cards of your Pokémon and of the wild ones: how many of its species it is
-  better than (92% of Golem: B). The percentage is in the middle of the IV chart (the letter, or both, if you prefer:
-  Settings → In the middle of the IV chart). Quick Analysis says which two stats to train, what its nature does for the
-  grade and which IV holds it back the most. On the card's back: what each IV counts, and how hard it hits and how much
-  it resists, now and once trained. How it is worked out: docs/app/grading.md. The PC's
-  list orders and filters by it; its Nature filter is now best, helps, doesn't help. On the computer it is at the top
-  right of a Pokémon's page, whose three columns say the rest, and on the wild ones in the VS view of a battle.
-- A tap on a Pokémon's name, wherever it is written, opens its species in the Atlas (on the computer, not in the
-  lists on the left: there it picks the Pokémon).
-- Phones: an Eevee, or any species with more than one final form, is judged as the one it is best as, or as the
-  one you choose for it: tap the form's name in Quick Analysis.
-- Phones: a Wurmple is judged as the one it will be, Beautifly or Dustox: it is decided at birth. The same for the
-  evolutions that need a gender (Ralts, Snorunt, Burmy).
-- Phones: a nature's name is colored by how much it suits the Pokémon: from red to green, purple the best.
-- Desktop: the gender beside the name in the list of Pokémon on the left.
+- **Atlas**: every species of your game, also when you are not playing. A list to search, order and filter, and
+  a page for each species: how it compares with the other final forms, which two stats are worth training and
+  why, EVs, IVs and natures, its moves by strength, damage taken, evolutions, Abilities. Tap an underlined
+  number to see what it means. [How it works](https://github.com/voidstarjoe/livelevels/blob/master/docs/app/atlas.md).
+  - Phones: it is in the bar at the bottom.
+  - Computer: the list and the species side by side; ↑ and ↓ go through the list.
+- **A new grade**, for your Pokémon and the wild ones: how many of its species it is better than ("92%, B").
+  [How it works](https://github.com/voidstarjoe/livelevels/blob/master/docs/app/grading.md).
+  - Phones: the percentage is in the middle of the IV chart. If you prefer the letter, or both: *Settings → In
+    the middle of the IV chart*.
+  - Computer: at the top right of a Pokémon's page, and of the wild ones in the VS view.
+- **A new analysis**: which two stats to train, what its nature does for the grade, which IV holds it back the
+  most, how much each IV counts, how hard it hits and how much it resists, now and once trained.
+  - Phones: the short one in *Quick Analysis*, the rest on the card's back.
+- **Eevee and the like** are judged as the form they are best as, or as the one you choose for each of them: tap
+  the form's name. A Wurmple is judged as the one it will be, Beautifly or Dustox, decided at birth like the gender
+  some evolutions need.
+- **Natures in color**, by how much they suit the Pokémon: from red to green, purple the best.
+- **A tap on a Pokémon's name** opens its species in the Atlas.
 
 ### Changed
-- Desktop: every Pokémon's page, yours, wild or a trainer's, is laid out alike: nothing moves from one to the next.
-- Desktop: Games is at the bottom of the sidebar, over Settings.
-- Phones: the Atlas takes the place of Settings in the bar at the bottom; Settings and Games are in the
-  menu under the three dots, at the top right.
+- The grades are not the ones of before: the scale is another. The PC's list orders and filters by the new
+  one; its Nature filter is now *best*, *helps*, *doesn't help*.
+- Phones: *Games* and *Settings* are in the menu under the three dots, at the top right.
 - Phones: the analysis starts open on a wild Pokémon's card too.
+- Computer: a Pokémon's page is laid out alike for yours, the wild ones and the trainers': nothing moves from one
+  to the next.
+- Computer: *Games* is at the bottom of the sidebar; the list on the left shows the gender.
 
 ### Fixed
 - Android 17: the app could not connect to the computer and stayed on "connecting".
-- Phones, Battle screen: the party bars did not mark the Pokémon shown.
+- Phones: the party bars on the Battle screen did not mark the Pokémon shown.
 - Phones, double battles: the held item was above the EXP bar; on a card's back, all four moves fit without
   scrolling.
 

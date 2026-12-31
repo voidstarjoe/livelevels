@@ -1,7 +1,8 @@
 # The Atlas: how a species is judged
 
 The Atlas lists every species of the game you play: what it is worth among the others, which two
-stats are worth training, how strong its moves are. This page explains where its numbers come from.
+stats are worth training, how strong its moves are. It works away from your computer too, once the app has
+seen the game. This page explains where its numbers come from.
 They are a guide: the app measures, the trainer decides.
 
 How one Pokémon of yours is judged within its species: [grading.md](grading.md).
@@ -11,9 +12,8 @@ How one Pokémon of yours is judged within its species: [grading.md](grading.md)
 - Everything is compared with **every final form of the same game** (214 in FRLG+ and Emerald, 346 in
   Pokémon White), at Lv.100. The same species can be judged differently in two games.
 - A species that still evolves shows its own base stats, but is judged as its **final form**. With more
-  than one (Eevee), you choose which.
+  than one (Eevee), tap the form's name to choose which.
 - A percentage says how many of those final forms it is above. In the bars, the line in the middle is 50%.
-
 - Everyone is compared **at its best**: IVs of 31, 252 EVs in each of its two stats to train, and the
   nature that suits them (the one with the best grade among those that raise one of the two and don't
   lower the attack it uses).
@@ -43,7 +43,7 @@ A note under the base stats tells when a species hits much less, or much more, t
 stats promise: Venusaur's SpA has no strong special move in FRLG+, and Petal Dance in White. It compares
 two places among the final forms: its higher attacking stat (Atk or SpA) against the higher one of each
 of them, and its hit, both before any training. The note shows when they are at least 25 points apart and one of them is 60% or more. The percentage it
-writes is the one of the stat's own bar, that compares SpA with SpA: Venusaur's is 80% there.
+writes is the one of the stat's own bar, which compares SpA with SpA: Venusaur's is 80% there in FRLG+.
 
 ## The two stats to train
 
@@ -86,7 +86,7 @@ Hustle count in the Atk; other Abilities only give a warning (Truant, Wonder Gua
 
 ## Moves
 
-For the species at its best. The strongest is 100, the others in proportion; next to it, the place among the final forms that learn
-the same move.
+For the species at its best. The strongest is 100, the others in proportion; under it, the place among the final forms that
+learn the same move.
 
 The code is in `gui/resources/js/lib/species.js`.

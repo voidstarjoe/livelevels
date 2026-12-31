@@ -58,6 +58,9 @@ when they speak the same version of the [contract](../dev/README.md#the-contract
 |---|---|---|
 | v2 | 0.1.0 and later | 0.3.0 and later |
 
+With an mGBA script older than 0.4.0 the Atlas and the grades don't know the moves taught by people in the
+game (tutors): update it to have them.
+
 The RetroArch backend has no version of its own: it is inside the desktop app. For Pokémon White the
 phone's app must be 0.4.0 or later too. A backend's release title says the oldest app it works
 with. When the two don't match, the app says which one to update.
@@ -100,9 +103,9 @@ backend's address and port. (Without the desktop app, the mGBA script shows it w
 - or **from the app**: the QR button next to *Host address*, on the first screen or in
   *Settings → Connection*.
 
-### By hand
-
 On a phone, *Settings* is in the menu under the three dots, at the top right.
+
+### By hand
 
 Type the host's address in *Host address* and tap *Connect* (or *Apply* in *Settings →
 Connection*). The port is *Backend port* in the same place.
@@ -118,7 +121,10 @@ The phone must be able to reach the host: usually, both on the same Wi-Fi networ
 - The app updates as you play: party, battles, PC boxes, Day Care.
 - When the host stops answering, the app keeps showing the last data with an *offline* mark,
   and reconnects by itself.
-- The app remembers every game it has seen (the switch button at the top): you can look at
-  them even when the host is off.
+- The app remembers every game it has seen: *Games* (on a phone in the menu under the three dots, on a
+  computer at the bottom of the sidebar) lists them, and you can look at them even when the host is off. The
+  Atlas works offline too.
+
+How it judges your Pokémon: [Grades and analysis](grading.md) and [The Atlas](atlas.md).
 
 Something not working? See the [FAQ](../faq.md).

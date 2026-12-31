@@ -14,11 +14,13 @@ livelevels follows the Pokémon game you are playing and shows, as you play:
 - **your party**: IVs, EVs, stats, nature, ability, moves, the EXP and HP bars;
 - **battles**: the opponent's Pokémon, stat stages, hit chances, type matchups of your moves;
 - **your PC boxes and the Day Care**, with search, sorting and filters, eggs included;
-- **a grade and an analysis for every Pokémon**: how good its IVs and nature are for its
-  species, which EVs to train, whether its Hidden Power is worth using
-  ([how it works](docs/app/grading.md)).
+- **a grade for every Pokémon**, wild ones too: how many of its species it is better than, which two stats to
+  train, what its nature does for it and which IV holds it back ([how it works](docs/app/grading.md));
+- **the Atlas**: every species of your game, how it compares with the others, how to train it, how strong its
+  moves are ([how it works](docs/app/atlas.md)).
 
-It never changes your game or your save: it only reads.
+It never changes your game or your save: it only reads. What it has read stays on your devices, to look at
+when you are not playing too.
 
 ## How it works
 

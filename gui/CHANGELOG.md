@@ -19,7 +19,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   it resists, now and once trained. How it is worked out: docs/app/grading.md. The PC's
   list orders and filters by it; its Nature filter is now best, helps, doesn't help. On the computer it is at the top
   right of a Pokémon's page, whose three columns say the rest, and on the wild ones in the VS view of a battle.
-- Phones: a tap on a Pokémon's name, wherever it is written, opens its species in the Atlas.
+- A tap on a Pokémon's name, wherever it is written, opens its species in the Atlas (on the computer, not in the
+  lists on the left: there it picks the Pokémon).
 - Phones: an Eevee, or any species with more than one final form, is judged as the one it is best as, or as the
   one you choose for it: tap the form's name in Quick Analysis.
 - Phones: a Wurmple is judged as the one it will be, Beautifly or Dustox: it is decided at birth. The same for the

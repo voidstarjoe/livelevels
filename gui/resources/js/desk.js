@@ -367,7 +367,7 @@ function whoBlock(mon, ctx) {
   const url = ctx.icons(iconName(mon), true);
   const eff = natureEffect(mon.natureId);
   const form = formName(catalog, mon);
-  const names = [name, " ", genderOfMon(mon, sp),
+  const names = [el("span", { "data-species": sp ? mon.speciesId : null }, name), " ", genderOfMon(mon, sp),
     isShiny(mon.pid, mon.otId) ? el("span", { class: "dshiny", title: "Shiny" }, "★") : null];
   return el("div", { class: "who" },
     dmonIcon(url, ctx.mark(mon), true, [

@@ -11,7 +11,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 - **Atlas**: every species of your game, also away from the computer. A list to search, order and filter,
   and a card for each: how it compares with the other final forms, which two stats are worth training and
   why, natures, whether its moves live up to its stats, moves with their strength, damage taken, evolutions, Abilities. Tap an underlined number to
-  see what it means. How it is worked out: docs/app/atlas.md.
+  see what it means. On the computer the list and the species' page are side by side (↑ ↓: the previous and the next).
+  How it is worked out: docs/app/atlas.md.
 - Phones: a **new grade** on the cards of your Pokémon and of the wild ones: how many of its species it is
   better than (92% of Golem: B). The percentage is in the middle of the IV chart (the letter, or both, if you prefer:
   Settings → In the middle of the IV chart). Quick Analysis says which two stats to train, what its nature does for the
@@ -30,6 +31,7 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 
 ### Changed
 - Desktop: every Pokémon's page, yours, wild or a trainer's, is laid out alike: nothing moves from one to the next.
+- Desktop: Games is at the bottom of the sidebar, over Settings.
 - Phones: the Atlas takes the place of Settings in the bar at the bottom; Settings and Games are in the
   menu under the three dots, at the top right.
 - Phones: the analysis starts open on a wild Pokémon's card too.

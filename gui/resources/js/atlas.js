@@ -1,6 +1,7 @@
 // The Atlas: every species of the game, what it is worth and how to train it (lib/species.js does the
 // analysis). A list (search, order, filters) and a card per species over it, as the PC's: up from the
 // bottom, sideways to the next one, down to close (from its bar, or from anywhere when it is at its top).
+// On the desktop a page: the list, and beside it the species picked in it (no card, nothing to close).
 // main.js owns the screens, the bottom sheets and the back button: atlasSetup() gets what it needs of them.
 import { el, svg, typeBadge, typeRadar, tierClass, hiddenTag, DAMAGE_TIERS, factorText, pctMark, natureStyle, richText, GROWTH, GROWTH_KEY } from "./view.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, typeFactor } from "./lib/mechanics.js";
@@ -102,7 +103,7 @@ function fillList() {
   list = index.ids.filter(matches).sort((a, b) => dir * (valueOf(a) - valueOf(b)) || isFinal(b) - isFinal(a) || S(a).nationalDex - S(b).nationalDex);
   const shown = view.sort === "dex" ? "bst" : view.sort;
   $("atlas-list").replaceChildren(...list.map((id) => {
-    if (!rows.has(id)) rows.set(id, makeRow(id));
+    if (!rows.has(id)) { rows.set(id, makeRow(id)); markRow(id); }
     const { row, value } = rows.get(id), v = valueOf(id, shown);
     value.replaceChildren(shown === "hit" || shown === "resist" ? pct(v) : String(v));
     return row;
@@ -122,11 +123,16 @@ function fillList() {
   $("atlas-filter-count").hidden = !chips.length;
   $("atlas-filter-count").textContent = String(chips.length);
 }
-const toTop = () => { if (env.isDesk()) $("screen-atlas").scrollTop = 0; else globalThis.scrollTo?.(0, 0); };
+const toTop = () => { if (env.isDesk()) $("atlas-list").scrollTop = 0; else globalThis.scrollTo?.(0, 0); };
 // main.js, after every render while the Atlas shows: draws only what changed
 export function renderAtlas(snap) {
   const other = snap.catalog !== catalog || env.lang() !== lang;
-  if (!other) return;
+  if (other) readGame(snap);
+  if (!env.isDesk()) return;
+  if (trail.length) { picked = trail.at(-1); closeSpecies(false); } // (the window became wide: no card any more)
+  if (other || !$("atlas-detail").children.length) pick(index.has(picked) ? picked : list[0] ?? index.ids[0]);
+}
+function readGame(snap) {
   catalog = snap.catalog; game = snap.game?.romId; lang = env.lang();
   index = speciesIndex(catalog, snap.game);
   rows = new Map();
@@ -137,7 +143,7 @@ export function renderAtlas(snap) {
 }
 // (the page's scroll is shared by the screens: the list's is put back)
 export function atlasLeave() { scrollY = env.isDesk() ? 0 : globalThis.scrollY ?? 0; closeSpecies(false); }
-export function atlasEnter() { if (!env.isDesk()) globalThis.scrollTo?.(0, scrollY); }
+export function atlasEnter() { if (env.isDesk()) toRow(); else globalThis.scrollTo?.(0, scrollY); }
 
 function openSort() {
   const body = el("div", { class: "sheet-section" });
@@ -184,8 +190,10 @@ let shown = []; // the carousel's species: the list's, or a species alone when i
 let closing = null;
 const chosen = {}; // for the species with several final forms: the one it is judged as
 const opened = new Set(); // the sections open, the same for every species
+const openedWide = new Set(["training", "moves", "damage", "evolutions", "abilities", "details"]); // (the desktop's, in columns)
 const formOf = (id) => { const all = finalsOf(id); return all.includes(chosen[id]) ? chosen[id] : all[0]; };
-const now = () => trail.at(-1);
+let picked = null; // the desktop's: the species beside the list
+const now = () => (env.isDesk() ? picked : trail.at(-1));
 const at = () => shown.indexOf(now());
 
 const link = (id) => button("link", nameOf(id), () => openSpecies(id));
@@ -196,48 +204,90 @@ const track = (v, then = 0) => el("span", { class: "track" },
   el("span", { class: "fill", style: `width:${v}%` }), el("span", { class: "tick" }));
 const strokes = (path) => { const s = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round" }); s.innerHTML = path; return s; };
 
-function speciesCard(id) {
+// a species' parts: the card's (one under the other) and the desktop page's
+function speciesParts(id) {
   const s = S(id), f = formOf(id), p = index.profile(f), all = finalsOf(id), attacks = p.first[0] === "atk" || p.first[0] === "spa";
   const meter = (key, v, win, info) => button("meter" + (win ? " win" : ""), [el("span", {}, tap(t(key))), track(v), pctMark(v)], () => popup(...info(id, f)));
   const weak = catalog.types.filter((_, x) => x !== 9 && typeFactor(catalog.typeChart, x, s.types) > 1).length;
   const top = p.attack && p.best[p.attack];
-  const grab = el("div", { class: "grab" }, el("span", { class: "card-handle", "aria-hidden": "true" }));
-  const card = (body) => { dragToClose(grab, body); return el("div", { class: `sp type-${String(catalog.types[s.types[0]]).toLowerCase()}` }, grab, body); };
-  return card(el("div", { class: "sp-body" },
-    el("header", { class: "sp-head" },
+  return {
+    cls: `sp type-${String(catalog.types[s.types[0]]).toLowerCase()}`,
+    head: el("header", { class: "sp-head" },
       el("div", { class: "icon-col" }, picture(id), el("span", { class: "dex" }, dexNo(id))),
       el("div", {}, el("div", { class: "name" }, nameOf(id)), badges(id),
         f === id ? null : el("div", { class: "final-form" }, t("atlas.finalForm") + " ",
-          all.length > 1 ? button("link", nameOf(f) + " ▾", () => pickForm(id, f)) : link(f))),
+          all.length > 1 ? button("link", nameOf(f) + " ▾", (e) => pickForm(id, f, e.currentTarget)) : link(f))),
       button("bst", [tap("BST"), " ", el("b", {}, String(index.bst(id))), el("div", {}, pctMark(index.bstPct(id)))], () => popup(...aboutBst(id, f)))),
-    el("div", { class: "profile" }, button("big", [pair(p), el("small", {}, tap(t("atlas.toTrain")))], () => popup(...aboutPair(id, f))),
+    profile: el("div", { class: "profile" }, button("big", [pair(p), el("small", {}, tap(t("atlas.toTrain")))], () => popup(...aboutPair(id, f))),
       meter("atlas.hits", p.hit, attacks, aboutHits), meter("atlas.resists", p.resist, !attacks, aboutResists)),
-    el("div", { class: "bars" },
+    bars: el("div", { class: "bars" },
       el("div", { class: "bars-head" }, el("span", {}, t("atlas.baseStats")), button("info", strokes(PIC.info), () => popup(...aboutStats(id, f)), { "aria-label": t("atlas.about") })),
       ORDER.map((k) => button("bar-row" + (trains(p, k) ? " key" : ""),
         [tap(STAT_LABELS[k]), el("b", {}, String(s.baseStats[k])), track(index.statPct(id, k), f === id ? 0 : index.statPct(f, k)), pctMark(index.statPct(id, k))], () => popup(...aboutStat(id, f, k))))),
-    notes(id, f, p),
-    el("div", { class: "sections" },
-      section("training", null, () => training(f, p)),
-      section("moves", top ? moveName(top.id) : null, () => moves(id, f)),
-      section("damage", weak === 1 ? t("atlas.weakness") : t("atlas.weaknesses", { n: weak }), () => damage(id)),
-      section("evolutions", index.parent(id) || s.evolutions.length ? null : t("atlas.none"), () => evolutions(id)),
-      section("abilities", abilitiesOf(id).map((a) => catalog.abilities[a].name).join(", "), () => abilities(id, f)),
-      section("details", null, () => details(id)))));
+    notes: notes(id, f, p),
+    sections: (...only) => el("div", { class: "sections" }, [
+      ["training", null, () => training(f, p)],
+      ["moves", top ? moveName(top.id) : null, () => moves(id, f)],
+      ["damage", weak === 1 ? t("atlas.weakness") : t("atlas.weaknesses", { n: weak }), () => damage(id)],
+      ["evolutions", index.parent(id) || s.evolutions.length ? null : t("atlas.none"), () => evolutions(id)],
+      ["abilities", abilitiesOf(id).map((a) => catalog.abilities[a].name).join(", "), () => abilities(id, f)],
+      ["details", null, () => details(id)]].filter(([key]) => !only.length || only.includes(key)).map((x) => section(...x))),
+  };
+}
+function speciesCard(id) {
+  const x = speciesParts(id), grab = el("div", { class: "grab" }, el("span", { class: "card-handle", "aria-hidden": "true" }));
+  const body = el("div", { class: "sp-body" }, x.head, x.profile, x.bars, x.notes, x.sections());
+  dragToClose(grab, body);
+  return el("div", { class: x.cls }, grab, body);
+}
+// The desktop's page. Narrow: one column, as the card. Wider: two or three, about as high as each other, with
+// every section open (they still close).
+const COLUMNS = { 1: [[]], 2: [["moves", "damage"], ["training", "evolutions", "abilities", "details"]],
+  3: [["evolutions", "abilities", "details"], ["training"], ["moves", "damage"]] };
+let columns = 1; // (as the room allows: pageColumns)
+const pageColumns = () => { const w = $("atlas-detail").clientWidth || 0; return w >= 1080 ? 3 : w >= 800 ? 2 : 1; };
+function speciesPage(id) {
+  columns = pageColumns();
+  const x = speciesParts(id);
+  return el("div", { class: `${x.cls} cols-${columns}` }, el("div", { class: "sp-body" }, COLUMNS[columns].map((keys, i) =>
+    el("div", { class: "sp-col" }, i ? null : [x.head, x.profile, x.bars, x.notes], x.sections(...keys)))));
+}
+function markRow(id) { rows.get(id)?.row.classList.toggle("on", env.isDesk() && id === picked); }
+const toRow = () => rows.get(picked)?.row.scrollIntoView?.({ block: "nearest" });
+function pick(id) {
+  if (!pagesDrawn) opened.add("training"); // (the first time: there is the room)
+  pagesDrawn = true;
+  const before = picked;
+  picked = id;
+  markRow(before);
+  markRow(id);
+  const page = speciesPage(id);
+  $("atlas-detail").className = page.className.split(" ").find((c) => c.startsWith("type-")) ?? ""; // (its color, over the scrollbar's room too)
+  $("atlas-detail").replaceChildren(page);
+  $("atlas-detail").scrollTop = 0;
+}
+let pagesDrawn = false;
+// the desktop's ↑ ↓: the previous / next of the list
+export function atlasMove(d) {
+  if (!list.length) return;
+  const i = list.indexOf(picked);
+  pick(list[i < 0 ? 0 : Math.max(0, Math.min(list.length - 1, i + d))]);
+  toRow();
 }
 // a section: its content is made when it opens
 function section(key, hint, content) {
+  const open = env.isDesk() && columns > 1 ? openedWide : opened;
   const inner = el("div", { class: "an-inner" });
-  const box = el("div", { class: "analysis" + (opened.has(key) ? " open" : ""), "data-section": key });
-  if (opened.has(key)) inner.append(...[content()].flat(Infinity).filter(Boolean));
+  const box = el("div", { class: "analysis" + (open.has(key) ? " open" : ""), "data-section": key });
+  if (open.has(key)) inner.append(...[content()].flat(Infinity).filter(Boolean));
   box.append(button("an-header", [el("span", { class: "chev", "aria-hidden": "true" }, "▸"), t("atlas.section." + key), hint ? el("span", { class: "hint" }, hint) : null], (e) => {
-    const on = !opened.delete(key);
-    if (on) opened.add(key);
+    const on = !open.delete(key);
+    if (on) open.add(key);
     if (on && !inner.children.length) inner.append(...[content()].flat(Infinity).filter(Boolean));
     box.classList.toggle("open", on);
     e.currentTarget.setAttribute("aria-expanded", String(on));
     fillCards(true);
-  }, { "aria-expanded": String(opened.has(key)) }), el("div", { class: "an-body" }, inner));
+  }, { "aria-expanded": String(open.has(key)) }), el("div", { class: "an-body" }, inner));
   return box;
 }
 
@@ -438,9 +488,9 @@ function details(id) {
     [t("atlas.evYield"), yields || t("atlas.none")], [t("atlas.eggGroups"), [...new Set(s.eggGroups)].map((x) => EGG_GROUPS[x] ?? "?").join(", ")],
     [t("atlas.genderLabel"), gender], [t("atlas.hatch"), t("atlas.hatchSteps", { steps: num(s.eggCycles * 256) })]].map(([a, b], i) => [el("dt", {}, a), el("dd", { class: i ? null : "growth" }, b)]));
 }
-function pickForm(id, f) {
+function pickForm(id, f, anchor) {
   env.openSheet(el("div", { class: "sheet-section" }, el("div", { class: "sheet-label" }, t("atlas.judgedAs")), el("div", { class: "evo" }, finalsOf(id).map((x) =>
-    button("evo-row" + (x === f ? " here" : ""), [picture(x), el("span", {}, nameOf(x)), pair(index.profile(x))], () => { chosen[id] = x; env.closeSheet(); refresh(); })))), null);
+    button("evo-row" + (x === f ? " here" : ""), [picture(x), el("span", {}, nameOf(x)), pair(index.profile(x))], () => { chosen[id] = x; env.closeSheet(); refresh(); })))), anchor);
 }
 
 // --- the card's carousel, opening and closing
@@ -455,6 +505,7 @@ function fillCards(fresh = false) {
 }
 // draws the shown card again where it was scrolled
 function refresh() {
+  if (env.isDesk()) { const box = $("atlas-detail"), y = box.scrollTop; pick(picked); box.scrollTop = y; return; }
   const slot = $("atlas-track").children[at()], y = slot?.children[0]?.children[1]?.scrollTop ?? 0;
   if (!slot) return;
   slot.replaceChildren(speciesCard(now()));
@@ -468,13 +519,14 @@ function showCard(fromClosed) {
   fillCards();
   track.scrollTo?.({ left: at() * track.clientWidth, behavior: "instant" });
 }
-// Opens a species' card, over whatever shows (the list, a Pokemon's card, another species).
+// Opens a species' card, over whatever shows (the list, a Pokemon's card, another species); the desktop: its page.
 export function openSpecies(id) {
   const snap = env.snap();
   if (!snap?.catalog) return;
   renderAtlas(snap); // (another game since the last time)
   id = S(id)?.baseSpecies ?? id; // (a form with data of its own: its species)
   if (!index.has(id)) return;
+  if (env.isDesk()) { pick(id); if (env.onScreen()) toRow(); else env.show(); return; } // (the Atlas's page, on it)
   const first = !trail.length;
   if (closing) { clearTimeout(closing); closed(); }
   trail.push(id);
@@ -497,7 +549,7 @@ export function closeSpecies(animated = true) {
   trail = [];
   closePopup();
   if (globalThis.history?.state?.livelevelsSpecies) globalThis.history.go(-depth);
-  if (!animated || env.isDesk() || typeof requestAnimationFrame === "undefined") { closed(); return; }
+  if (!animated || typeof requestAnimationFrame === "undefined") { closed(); return; }
   $("atlas-card").classList.add("closing"); // (the screen underneath takes the taps already)
   requestAnimationFrame(() => setPull("100%", 0));
   closing = setTimeout(closed, 240);
@@ -519,7 +571,7 @@ export function atlasPopState(state) {
   return true;
 }
 export const atlasOpen = () => trail.length > 0;
-// (the desktop's arrow keys)
+// (the arrow keys, with the card open)
 export function atlasStep(d) {
   const i = at() + d;
   if (i < 0 || i >= shown.length) return;
@@ -581,7 +633,7 @@ function dragToClose(grab, body) {
   for (const type of ["touchend", "touchcancel"]) body.addEventListener(type, (e) => { if (f.mode === "close") end(e.timeStamp, type === "touchcancel"); f.mode = "off"; });
 }
 
-// what main.js gives: t(), lang(), snap(), generation(), rules(), icons, onScreen() (the Atlas is the screen shown),
+// what main.js gives: t(), lang(), snap(), generation(), rules(), icons, onScreen() (the Atlas is the screen shown), show() (shows it),
 // isDesk(), openSheet(content, anchor), closeSheet(), pushBack(state), place(), updateModal()
 export function atlasSetup(given) {
   env = given;
@@ -593,6 +645,7 @@ export function atlasSetup(given) {
   $("atlas-filter").addEventListener("click", openFilter);
   $("atlas-clear").addEventListener("click", () => { Object.assign(view, { types: [], profiles: [], finals: false }); fillList(); });
   $("atlas-track").addEventListener("scroll", onCardsScroll, { passive: true });
-  $("atlas-card").addEventListener("click", (e) => { if (env.isDesk() && (e.target === $("atlas-card") || e.target === $("atlas-track") || e.target?.className === "slot")) closeSpecies(); });
+  // (the desktop's page: another number of columns)
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (env.isDesk() && picked && $("atlas-detail").clientWidth && pageColumns() !== columns) refresh(); }).observe($("atlas-detail"));
   $("atlas-pop").addEventListener("click", (e) => { if (e.target === $("atlas-pop")) closePopup(); });
 }

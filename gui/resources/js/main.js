@@ -25,7 +25,7 @@ import { createData, gameKey } from "./lib/data.js";
 import { barAnimation } from "./lib/bars.js";
 import { waitingEgg } from "./lib/eggs.js";
 import { deskParty, deskEntry, deskStep, deskSetup } from "./desk.js";
-import { atlasSetup, renderAtlas, atlasEnter, atlasLeave, atlasOpen, atlasBack, atlasPopState, atlasStep, openSpecies, closeSpecies, popup } from "./atlas.js";
+import { atlasSetup, renderAtlas, atlasEnter, atlasLeave, atlasOpen, atlasBack, atlasPopState, atlasStep, atlasMove, openSpecies, closeSpecies, popup } from "./atlas.js";
 
 const $ = (id) => document.getElementById(id);
 let i18n, settings, connection, lastSnap = null, connState = "connecting";
@@ -2230,7 +2230,7 @@ async function main() {
   $("box-clear").addEventListener("click", clearFilters);
   $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeSheet(); }); // the backdrop
   atlasSetup({ t: () => i18n.t, lang: () => i18n.lang, snap: () => lastSnap, generation: () => lastSnap?.game?.generation ?? 3, rules: () => lastSnap?.game?.rules,
-    icons, onScreen: () => screen === "atlas", isDesk, closeSheet, pushBack: pushBackEntry, place: placeOverlay, updateModal,
+    icons, onScreen: () => screen === "atlas", show: () => { showScreen("atlas"); render(); }, isDesk, closeSheet, pushBack: pushBackEntry, place: placeOverlay, updateModal,
     openSheet: (content, anchor) => { sheetAnchor = anchor; $("sheet-body").replaceChildren(...[content].flat()); openSheet(); } });
   // a Pokemon's name, wherever it is written: its species (and not what the card or the row around it does)
   document.addEventListener?.("click", (e) => {
@@ -2283,6 +2283,7 @@ async function main() {
       const d = e.key === "ArrowDown" ? 1 : -1;
       if (screen === "party" || screen === "battle") { deskStep(d); updateDesk(); e.preventDefault(); return; }
       if (screen === "box" || screen === "daycare") { deskMoveEntry(d); e.preventDefault(); return; }
+      if (screen === "atlas") { atlasMove(d); e.preventDefault(); return; }
     }
     if (e.key === "Escape" && screen === "daycare" && !isDesk()) { showPage("box"); return; }
     if ($("overlay").hidden) return;

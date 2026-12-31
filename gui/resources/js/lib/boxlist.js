@@ -9,7 +9,7 @@ export const GRADES = TIERS;
 const gradeIndex = (tier) => (tier ? GRADES.indexOf(tier) : -1);
 
 export const NATURE_FITS = ["best", "helps", "no"];
-const FIT = { best: "best", tie: "best", helps: "helps", none: "no", costs: "no" };
+const FIT = { best: "best", tie: "best", helps: "helps", none: "no", costs: "no", harms: "no" };
 
 // boxes: the cached boxes (null = not fetched yet), snap: snapshot + catalog.
 // One entry per valid Pokemon: { mon, box (0-based), slot, name, types,

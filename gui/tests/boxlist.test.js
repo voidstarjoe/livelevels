@@ -29,6 +29,8 @@ test("entries from the cached boxes: every valid Pokemon, with what the list sho
   assert.match(x.grade, /^[A-ES][+-]?$/);
   assert.equal(x.ivTotal, Object.values(x.mon.ivs).reduce((a, v) => a + v, 0));
   assert.ok(NATURE_FITS.includes(x.natureFit));
+  const all = [...Array(25).keys()].map((natureId) => ({ ...x.mon, natureId }));
+  assert.deepEqual(boxEntries([{ ...boxExample, mons: all }], snap).filter((y) => !NATURE_FITS.includes(y.natureFit)), [], "every nature has its place in the filter");
   assert.equal(x.grade, gradeOf(x.mon, snap.catalog, snap.game), "the same letter as on its card");
   assert.ok(Number.isInteger(x.hpType) && x.hpType !== 0 && x.hpType !== 9);
 });

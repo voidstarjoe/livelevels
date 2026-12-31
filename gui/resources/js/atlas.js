@@ -1,10 +1,10 @@
 // The Atlas: every species of the game, what it is worth and how to train it (lib/species.js does the
 // analysis). A list (search, order, filters) and a card per species over it, as the PC's: up from the
-// bottom, sideways to the next one, down to close, from the bar at its top only (the card scrolls).
+// bottom, sideways to the next one, down to close (from its bar, or from anywhere when it is at its top).
 // main.js owns the screens, the bottom sheets and the back button: atlasSetup() gets what it needs of them.
-import { el, svg, typeBadge, typeRadar, tierClass, hiddenTag, DAMAGE_TIERS, factorText, pctMark, richText, GROWTH, GROWTH_KEY } from "./view.js";
+import { el, svg, typeBadge, typeRadar, tierClass, hiddenTag, DAMAGE_TIERS, factorText, pctMark, natureStyle, richText, GROWTH, GROWTH_KEY } from "./view.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, typeFactor } from "./lib/mechanics.js";
-import { speciesIndex, rarityGrade, machineName, ABILITY_WARNINGS } from "./lib/species.js";
+import { speciesIndex, machineName, ABILITY_WARNINGS } from "./lib/species.js";
 
 const $ = (id) => document.getElementById(id);
 const ORDER = ["hp", "atk", "def", "spa", "spd", "spe"]; // (as the games' summary)
@@ -200,8 +200,8 @@ function speciesCard(id) {
   const weak = catalog.types.filter((_, x) => x !== 9 && typeFactor(catalog.typeChart, x, s.types) > 1).length;
   const top = p.attack && p.best[p.attack];
   const grab = el("div", { class: "grab" }, el("span", { class: "card-handle", "aria-hidden": "true" }));
-  dragToClose(grab);
-  return el("div", { class: `sp type-${String(catalog.types[s.types[0]]).toLowerCase()}` }, grab, el("div", { class: "sp-body" },
+  const card = (body) => { dragToClose(grab, body); return el("div", { class: `sp type-${String(catalog.types[s.types[0]]).toLowerCase()}` }, grab, body); };
+  return card(el("div", { class: "sp-body" },
     el("header", { class: "sp-head" },
       el("div", { class: "icon-col" }, picture(id), el("span", { class: "dex" }, dexNo(id))),
       el("div", {}, el("div", { class: "name" }, nameOf(id)), badges(id),
@@ -352,7 +352,7 @@ function weightsNote(p) {
     t(out, { other: STAT_LABELS[p.attack === "atk" ? "spa" : "atk"], attack: STAT_LABELS[p.attack] })].join(" ");
 }
 function training(f, p) {
-  const natures = index.natures(f), top = natures && Math.max(...natures);
+  const natures = index.natures(f), ranks = index.natureRanks(f);
   const table = (cell) => el("table", { class: "points" }, el("tbody", {}, el("tr", {}, ORDER.map((k) => el("th", {}, STAT_LABELS[k]))),
     el("tr", {}, ORDER.map((k) => el("td", { class: trains(p, k) ? "key" : null }, cell(k))))));
   const lowered = [0, 1, 2, 3, 4].map((i) => natureEffect(((i + 1) % 5) * 5 + i).down), raised = [0, 1, 2, 3, 4].map((i) => natureEffect(i * 5 + ((i + 1) % 5)).up);
@@ -361,7 +361,7 @@ function training(f, p) {
     el("p", { class: "cap" }, weightsNote(p)),
     natures ? [heading("atlas.natures"), el("div", { class: "natures" }, el("span", {}), lowered.map((k) => el("span", { class: "h" }, `-${STAT_LABELS[k]}`)),
       raised.map((k, i) => [el("span", { class: "h" }, `+${STAT_LABELS[k]}`), lowered.map((_, j) => { const x = natures[i * 5 + j];
-        return el("span", { class: "nat" + (x >= top - 0.002 ? " best" : "") }, NATURES[i * 5 + j], el("b", { class: tierClass(rarityGrade(x)) }, pct(100 * x))); })])),
+        return el("span", { class: "nat" + (ranks[i * 5 + j] > 1 ? " best" : "") }, NATURES[i * 5 + j], el("b", { style: natureStyle(ranks[i * 5 + j]) }, pct(100 * x))); })])),
     el("p", { class: "cap" }, t("atlas.naturesNote", { name: nameOf(f) }))] : null];
 }
 
@@ -525,31 +525,52 @@ function onCardsScroll() {
   trail[trail.length - 1] = shown[i];
   fillCards();
 }
-// Only the strip with the bar closes the card: anywhere else a vertical drag scrolls it
-function dragToClose(grab) {
+// A drag down closes the card: from the strip with the bar always, from the card itself when it is
+// scrolled to its top (elsewhere it scrolls, as any page does)
+function dragToClose(grab, body) {
   const d = { y: null, dy: 0, t: 0 }, card = $("atlas-card");
-  grab.addEventListener("pointerdown", (e) => {
-    if (e.button > 0 || closing) return;
-    Object.assign(d, { y: e.clientY, dy: 0, t: e.timeStamp });
-    grab.setPointerCapture?.(e.pointerId);
-    card.classList.add("dragging");
-  });
-  grab.addEventListener("pointermove", (e) => {
-    if (d.y == null) return;
-    d.dy = Math.max(0, e.clientY - d.y);
+  const start = (y, t) => { Object.assign(d, { y, dy: 0, t }); card.classList.add("dragging"); };
+  const move = (y) => {
+    d.dy = Math.max(0, y - d.y);
     setPull(`${d.dy}px`, Math.max(0, 1 - d.dy / Math.max(1, card.clientHeight)));
-  });
-  const up = (e) => {
-    if (d.y == null) return;
+  };
+  const end = (t, cancelled) => {
     d.y = null;
     card.classList.remove("dragging");
-    const flick = d.dy > 40 && d.dy / Math.max(1, e.timeStamp - d.t) > 0.6;
-    if (e.type !== "pointercancel" && (d.dy > card.clientHeight / 4 || flick)) closeSpecies(); else setPull(0, 1);
+    const flick = d.dy > 40 && d.dy / Math.max(1, t - d.t) > 0.6;
+    if (!cancelled && (d.dy > card.clientHeight / 4 || flick)) closeSpecies(); else setPull(0, 1);
   };
-  grab.addEventListener("pointerup", up);
-  grab.addEventListener("pointercancel", up);
+  grab.addEventListener("pointerdown", (e) => {
+    if (e.button > 0 || closing) return;
+    grab.setPointerCapture?.(e.pointerId);
+    start(e.clientY, e.timeStamp);
+  });
+  grab.addEventListener("pointermove", (e) => { if (d.y != null) move(e.clientY); });
+  for (const type of ["pointerup", "pointercancel"]) grab.addEventListener(type, (e) => { if (d.y != null) end(e.timeStamp, type === "pointercancel"); });
   // (the drag is ours: no scroll "fling" that would swallow the next tap, see main.js)
   grab.addEventListener("touchmove", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  // The card's body scrolls by itself: touch events, since the browser cancels the pointer ones when it
+  // starts a scroll. The first move decides: down, at the top = ours (prevented, the browser leaves us
+  // the whole gesture); anything else is a scroll, or a swipe to the next species.
+  const f = { x: 0, y: 0, t: 0, mode: "off" };
+  body.addEventListener("touchstart", (e) => {
+    if (f.mode === "close") end(e.timeStamp, true); // (a second finger)
+    const p = e.touches[0];
+    Object.assign(f, { x: p.clientX, y: p.clientY, t: e.timeStamp, mode: e.touches.length > 1 || closing || body.scrollTop > 0 ? "off" : "maybe" });
+  }, { passive: true });
+  body.addEventListener("touchmove", (e) => {
+    if (f.mode === "off") return;
+    const p = e.touches[0], dx = p.clientX - f.x, dy = p.clientY - f.y;
+    if (f.mode === "maybe") {
+      if (!dx && !dy) return;
+      f.mode = dy > Math.abs(dx) && e.cancelable ? "close" : "off";
+      if (f.mode === "off") return;
+      start(p.clientY, f.t);
+    }
+    e.preventDefault();
+    move(p.clientY);
+  }, { passive: false });
+  for (const type of ["touchend", "touchcancel"]) body.addEventListener(type, (e) => { if (f.mode === "close") end(e.timeStamp, type === "touchcancel"); f.mode = "off"; });
 }
 
 // what main.js gives: t(), lang(), snap(), generation(), rules(), icons, onScreen() (the Atlas is the screen shown),

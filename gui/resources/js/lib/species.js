@@ -346,6 +346,17 @@ function createIndex(catalog, rules, generation) {
     return natureLists.get(key);
   }
 
+  // Where each nature stands for a specimen (ivs; left out: the average one): -1 the worst, 0 as a
+  // neutral one, 1 the best (2: it, or one as good). By stats, not by percentile: that one flattens for
+  // the specimens better, or worse, than nearly all. null: no order among them.
+  function natureRanks(final, ability = firstAbility(final), ivs = null) {
+    const of = natures(final, ability);
+    if (!of) return null;
+    const at = NATURES.map((_, n) => (ivs ? position(final, ability, ivs, n) : (position(final, ability, same(15), n) + position(final, ability, same(16), n)) / 2));
+    const best = of.indexOf(Math.max(...of)), none = at[0], top = Math.max(...at), low = Math.min(...at);
+    return at.map((v, n) => { const r = v >= none ? (v - none) / (top - none || 1) : (v - none) / (none - low || 1); return n === best || r > 0.99 ? 2 : r; });
+  }
+
   // --- one Pokemon, judged as `final` at Lv.100 ---
   // Two readings of how it hits and resists, both against every final form at its best: `trained`
   // (with 252 EVs in its two stats) and `now` (with its own EVs). The grade is about IVs and nature
@@ -373,7 +384,7 @@ function createIndex(catalog, rules, generation) {
   }
 
   return { ids, finals, specimen, parent: (id) => parent.get(id) ?? null, has: (id) => listed.has(id),
-    finalForms: (id) => finalForms(id), profile, moves, natures,
+    finalForms: (id) => finalForms(id), profile, moves, natures, natureRanks,
     bst: (id) => bstOf(S[id].baseStats), bstPct: (id) => percentile(all.bst, bstOf(S[id].baseStats)),
     statPct: (id, k) => percentile(all.stats[k], S[id].baseStats[k]), median: (k) => median(all.stats[k]) };
 }

@@ -11,11 +11,11 @@ import { hiddenPower } from "../resources/js/lib/mechanics.js";
 // the example box's Pokemon: its nature fit, IVs and Hidden Power type name
 function boxExampleMon() {
   const m = boxExample.mons[0];
-  return { fit: { best: "best", tie: "best", helps: "helps", none: "doesn't help", costs: "doesn't help" }[natureEffectOn(judge(m, catalog, snap.game), m.natureId)], ivs: m.ivs, hp: catalog.types[hiddenPower(m.ivs).typeId] };
+  return { fit: { best: "best", tie: "best", helps: "helps", none: "doesn't help", costs: "doesn't help", harms: "doesn't help" }[natureEffectOn(judge(m, catalog, snap.game), m.natureId)], ivs: m.ivs, hp: catalog.types[hiddenPower(m.ivs).typeId] };
 }
 
 const IDS = ["dlist", "ddetail", "dwrap", "rail", "rail-menu", "conn", "info", "game", "settings-form", "settings-apply", "port", "lang", "status", "party", "rows",
-  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "screen-daycare", "page-dots", "daycare", "daycare-empty", "games", "more-btn", "more-menu", "more-back", "more-game", "screen-atlas", "atlas", "atlas-list", "atlas-none", "atlas-search", "atlas-search-clear",
+  "battle", "box", "nav", "screen-box", "screen-party", "screen-battle", "screen-settings", "screen-games", "screen-daycare", "page-dots", "daycare", "daycare-empty", "games", "more-btn", "more-menu", "more-back", "screen-atlas", "atlas", "atlas-list", "atlas-none", "atlas-search", "atlas-search-clear",
   "atlas-sort", "atlas-filter", "atlas-filter-count", "atlas-active", "atlas-active-line", "atlas-clear", "atlas-card", "atlas-track", "atlas-pop", "view-title",
   "box-search", "box-search-clear", "box-sort", "box-filter", "box-filter-count", "box-active-line", "box-clear", "box-active", "topbar",
   "sheet", "sheet-panel", "sheet-body", "overlay", "overlay-track", "loading", "drawer-side", "animations",
@@ -166,17 +166,16 @@ test("a battle snapshot draws the battle cards", () => {
     "the Pokemon on the field are marked");
   assert.ok(ownSlides.every((s) => s.children[1]?.className === "row-hint up"), "an arrow up on every own card");
   assert.ok(foeSlides.every((s) => s.children[1]?.className === "row-hint down"), "an arrow down under every opponent card");
-  // analysis: yours open, the opponent's closed (by default); separate states
+  // analysis: open by default, yours and the wild opponent's; separate states
   const an = (slides) => slides[0].findAll((e) => (e.className ?? "").startsWith("analysis"))[0];
-  assert.equal(an(foeSlides).className, "analysis");
+  assert.equal(an(foeSlides).className, "analysis open");
   assert.equal(an(foeSlides).attrs["data-group"], "wild");
   assert.equal(an(ownSlides).className, "analysis open");
   assert.equal(an(ownSlides).attrs["data-group"], "own");
-  // opening the opponent's doesn't touch yours (and vice versa)
-  an(foeSlides).children[0].listeners.click[0]();
+  // closing one doesn't touch the other
   source.handlers.snapshot({ data: JSON.stringify({ ...battle, seq: 45 }) });
   const rowsNow = dom.rows.children;
-  assert.equal(an(rowsNow[0].children[0].children).className, "analysis open", "opponent: open now");
+  assert.equal(an(rowsNow[0].children[0].children).className, "analysis open", "opponent: open");
   assert.equal(an(rowsNow[1].children[0].children).className, "analysis open", "yours: still open");
   an(rowsNow[1].children[0].children).children[0].listeners.click[0]();
   source.handlers.snapshot({ data: JSON.stringify({ ...battle, seq: 46 }) });

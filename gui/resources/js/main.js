@@ -35,12 +35,11 @@ const isDataScreen = (s) => s === "party" || s === "battle" || s === "box" || s 
 const PAGES = ["box", "daycare"];
 let lastPage = "box"; // the PC section's page shown last: the PC button goes back there
 let screen = "party";
-// Analysis sections, one open/closed state per group: "own" (your Pokemon,
-// closed at start) and "wild" (the wild Pokemon you are fighting: open at the
-// start of every battle). Opening/closing one card does it on every card of
+// Analysis sections, one open/closed state per group: "own" (your Pokemon)
+// and "wild" (the wild Pokemon you are fighting). Opening/closing one card does it on every card of
 // its group (also the ones swiped to later). Toggled in place so the CSS
 // animation runs.
-const analysisOpen = { own: true, wild: false, pc: true }; // open by default but the opponent's (wild); pc: PC and Day Care cards
+const analysisOpen = { own: true, wild: true, pc: true }; // open by default; pc: PC and Day Care cards
 function toggleAnalysis(group) {
   analysisOpen[group] = !analysisOpen[group];
   for (const a of document.querySelectorAll(`.analysis[data-group="${group}"]`)) {
@@ -389,7 +388,6 @@ function onNav(name) {
 function openMore() {
   const bar = $("topbar")?.getBoundingClientRect?.();
   $("more-menu").style.top = `${(bar?.bottom ?? 0) + 4}px`;
-  $("more-game").textContent = lastSnap?.game?.name ? i18n.t("more.games", { name: lastSnap.game.name }) : "";
   $("more-menu").hidden = $("more-back").hidden = false;
   $("more-btn").setAttribute("aria-expanded", "true");
 }
@@ -1536,7 +1534,7 @@ function renderPage() {
     const inBattle = !!snap.battle; // also while the field isn't set yet (pending)
     const started = inBattle && !wasInBattle, ended = !inBattle && wasInBattle;
     wasInBattle = inBattle;
-    if (started) { analysisOpen.wild = false; battleFlipped.clear(); stripPick.clear(); } // a new battle: the opponent's analysis closed, the cards' fronts
+    if (started) { battleFlipped.clear(); stripPick.clear(); } // a new battle: the cards' fronts
     // where you were when the battle ended (read before the rows get hidden)
     const endIndex = !ended ? null : screen === "party" && currentRow() === "own" ? slideIndex(rowsView.own)
       : battleNav.ownOnField[0] ?? 0;
@@ -2180,11 +2178,13 @@ async function main() {
   atlasSetup({ t: () => i18n.t, lang: () => i18n.lang, snap: () => lastSnap, generation: () => lastSnap?.game?.generation ?? 3, rules: () => lastSnap?.game?.rules,
     icons, onScreen: () => screen === "atlas", isDesk, closeSheet, pushBack: pushBackEntry, place: placeOverlay, updateModal,
     openSheet: (content, anchor) => { sheetAnchor = anchor; $("sheet-body").replaceChildren(...[content].flat()); openSheet(); } });
-  // a Pokemon's name on its card: its species
+  // a Pokemon's name, wherever it is written: its species (and not what the card or the row around it does)
   document.addEventListener?.("click", (e) => {
-    const name = e.target?.closest?.("[data-species]");
-    if (name && !isDesk() && !name.closest(".bcard")) openSpecies(Number(name.dataset.species));
-  });
+    const name = isDesk() ? null : e.target?.closest?.("[data-species]");
+    if (!name || e.defaultPrevented) return;
+    e.stopPropagation();
+    openSpecies(Number(name.dataset.species));
+  }, true);
   $("sheet-panel").addEventListener("pointerdown", onSheetDown);
   $("sheet-panel").addEventListener("pointermove", onSheetMove);
   $("sheet-panel").addEventListener("pointerup", onSheetUp);

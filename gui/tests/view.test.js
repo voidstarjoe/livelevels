@@ -12,7 +12,7 @@ import { installFakeDom } from "./fakedom.js";
 
 installFakeDom();
 
-const { monCard, battleCard, battleTile, boxRow, ivRadar, RADAR_AXES } = await import("../resources/js/view.js");
+const { monCard, natureStyle, battleCard, battleTile, boxRow, ivRadar, RADAR_AXES } = await import("../resources/js/view.js");
 const { hiddenPower, isSpecialType } = await import("../resources/js/lib/mechanics.js");
 import { snap } from "./example.js";
 const en = JSON.parse(readFileSync(new URL("../resources/i18n/en.json", import.meta.url)));
@@ -308,7 +308,7 @@ test("Quick Analysis: the grade, the two stats, what its nature and its worst IV
   // the best nature, the worst one; a perfect specimen
   assert.ok(rows({ ...mon, natureId: j.grade.bestNature }).Nature.includes("is its best nature"));
   const worst = [...Array(25).keys()].sort((a, b) => judge({ ...mon, natureId: a }, snap.catalog, snap.game).grade.beats - judge({ ...mon, natureId: b }, snap.catalog, snap.game).grade.beats)[0];
-  assert.ok(rows({ ...mon, natureId: worst }).Nature.includes("costs it"));
+  assert.ok(rows({ ...mon, natureId: worst }).Nature.includes("is detrimental"));
   const best = rows({ ...mon, natureId: j.grade.bestNature, ivs: { hp: 31, atk: 31, def: 31, spe: 31, spa: 31, spd: 31 } });
   assert.deepEqual([best.Grade, best.IVs], ["S, better than >99% of PIDGEOT", "No IV holds it back."]);
   // more than one final form: the best one by name, the others with theirs
@@ -319,14 +319,21 @@ test("Quick Analysis: the grade, the two stats, what its nature and its worst IV
   assert.match(b.Others, /^(PIDGEOT|OTHER) [A-ES][+-]?$/);
 });
 
-test("the back's Analysis: grade and bars in sections, a way to the species in the Atlas; a trainer's Pokemon has none", () => {
+test("a nature's color: red the worst, yellow a neutral one, purple the best; the Atlas' order", () => {
+  const mon = snap.party[0], j = judge(mon, snap.catalog, snap.game), low = j.ranks.indexOf(-1), top = j.grade.bestNature;
+  const color = (natureId) => monCard({ ...mon, natureId }, "#1", { snap, t, own: true, icons: () => null }).findAll((e) => e.className === "nature")[0].children[0].style.cssText;
+  assert.deepEqual([low, 0, top].map(color), ["color:hsl(0 72% 60%)", "color:hsl(55 72% 60%)", "color:var(--ideal)"]);
+  assert.equal(natureStyle(undefined), null, "no order among them (Unown): no color");
+});
+
+test("the back's Analysis: grade and bars in sections; a trainer's Pokemon has none", () => {
   const back = (ctx) => monCard(snap.party[0], "#1", { snap, t, own: true, icons: () => null, onFlip() {}, ...ctx }).findAll((e) => e.className === "card-back")[0];
   const own = back({}), folds = own.findAll((e) => (e.className ?? "").startsWith("back-fold"));
   assert.deepEqual(folds.map((f) => [f.attrs["data-fold"], f.className]), [["grade", "back-fold"], ["hits", "back-fold"]], "closed at first");
   assert.equal(folds[0].findAll((e) => e.tag === "tr").length, 4, "stats, IV, weight, with 31");
   assert.ok(folds[1].textContent.includes("as it is, with its EVs"));
   assert.ok(back({ own: false }).textContent.includes("With 252 EVs in") && !back({ own: false }).textContent.includes("as it is, with its EVs"), "a wild one: no EVs known");
-  assert.equal(own.findAll((e) => e.className === "an-header back-link")[0].attrs["data-species"], 18);
+  assert.deepEqual(own.findAll((e) => e.attrs?.["data-species"] != null).map((e) => [e.textContent, e.attrs["data-species"]]), [["PIDGEOT", 18]], "its final form's name: a way to the Atlas");
   assert.equal(back({ own: false, trainer: true }).findAll((e) => (e.className ?? "").startsWith("back-fold")).length, 0);
   folds[0].children[0].listeners.click[0]();
   assert.equal(back({}).findAll((e) => e.attrs?.["data-fold"] === "grade")[0].className, "back-fold open", "open on every card drawn after");
@@ -383,7 +390,7 @@ test("analysis: collapsible, closed unless the shared state is open; the header 
   const btn = closed.children[0];
   assert.equal(btn.tag, "button");
   assert.equal(btn.attrs["aria-expanded"], "false");
-  assert.ok(btn.textContent === "▸Quick Analysis", "the chevron first: " + btn.textContent);
+  assert.ok(btn.textContent === "▸Quick Analysis (as PIDGEOT)", "the chevron first: " + btn.textContent);
   assert.ok(closed.children[1].textContent.includes("Grade"), "the body is there (height animated by CSS)");
   btn.listeners.click[0]();
   assert.equal(toggled, 1);

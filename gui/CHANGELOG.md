@@ -18,12 +18,14 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   it resists, now and once trained. How it is worked out: docs/app/grading.md. The PC's
   list orders and filters by it; its Nature filter is now best, helps, doesn't help. The computer's layout
   still shows the previous grade, so the two can disagree.
-- Phones: a tap on a Pokémon's name, on its card, opens its species in the Atlas.
+- Phones: a tap on a Pokémon's name, wherever it is written, opens its species in the Atlas.
+- Phones: a nature's name is colored by how much it suits the Pokémon: from red to green, purple the best.
 - Desktop: the gender beside the name in the list of Pokémon on the left.
 
 ### Changed
 - Phones: the Atlas takes the place of Settings in the bar at the bottom; Settings and Games are in the
   menu under the three dots, at the top right.
+- Phones: the analysis starts open on a wild Pokémon's card too.
 
 ### Fixed
 - Android 17: the app could not connect to the computer and stayed on "connecting".

@@ -22,15 +22,15 @@ function make(mon, catalog, game) {
   const all = forms.map((f) => {
     // its Ability once evolved: the one in the same place (the first, where there is none)
     const its = S[f].abilities ?? [], ability = (f === mon.speciesId && mon.abilityId) || its[mon.abilitySlot ?? 0] || its.find((a) => a) || 0;
-    return index.specimen(f, { ability, ivs: mon.ivs, nature: mon.natureId, evs: mon.evs ?? null });
+    return { ...index.specimen(f, { ability, ivs: mon.ivs, nature: mon.natureId, evs: mon.evs ?? null }), ranks: index.natureRanks(f, ability, mon.ivs) };
   }).sort((a, b) => (b.grade?.beats ?? 0) - (a.grade?.beats ?? 0));
   return all.length ? { ...all[0], tier: all[0].grade?.letter ?? null, others: all.slice(1), of: index.finals.length } : null;
 }
-// what its nature does for the grade: "best" (or as good as it: "tie"), "helps", "none", "costs"
+// what its nature does for the grade (its place among the 25, species.js natureRanks): "best" (or as good
+// as it: "tie"), "helps", "none", "costs" (worse than a neutral one), "harms" (in the worse half of those)
 export function natureEffectOn(j, nature) {
-  const g = j?.grade;
-  if (!g) return null;
-  return nature === g.bestNature ? "best" : g.beats >= g.withBest - 0.002 ? "tie"
-    : Math.abs(g.beats - g.neutral) < 0.02 ? "none" : g.beats > g.neutral ? "helps" : "costs";
+  if (!j?.grade || !j.ranks) return null;
+  const v = j.ranks[nature];
+  return nature === j.grade.bestNature ? "best" : v > 1 ? "tie" : Math.abs(v) < 0.08 ? "none" : v > 0 ? "helps" : v > -0.5 ? "costs" : "harms";
 }
 export const gradeOf = (mon, catalog, game) => judge(mon, catalog, game)?.tier ?? null;

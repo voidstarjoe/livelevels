@@ -313,7 +313,7 @@ function cardHeader(mon, ctx) {
       sp ? el("div", { class: "types" }, sp.types.map((id) => typeBadge(snap.catalog.types[id]))) : null),
     el("div", { class: "lvl-col" },
       mon.level != null ? el("div", { class: "level" }, `Lv.${mon.level}`) : null,
-      el("div", { class: "nature" }, el("strong", {}, NATURES[mon.natureId]),
+      el("div", { class: "nature" }, el("strong", { style: natureStyle(judge(mon, snap.catalog, snap.game)?.ranks?.[mon.natureId]) }, NATURES[mon.natureId]),
         eff ? [" ", el("span", { class: "nature-eff" }, `(+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]})`)] : null)),
     hp && !mon.isEgg ? hpBlock(hp, barKey(mon, ctx)) : null,
     ctx.own && mon.exp && !mon.isEgg ? expBlock(mon.exp, t, barKey(mon, ctx), mon.level) : null,
@@ -449,11 +449,11 @@ function friendshipRow(mon, { snap, t }) {
   if (evos.length) {
     const when = (e) => (EVO_FRIENDSHIP[e.method] ? t(`friendship.${time}.${EVO_FRIENDSHIP[e.method]}`) : null);
     const targets = evos.some(when)
-      ? evos.map((e) => [snap.catalog.species[String(e.target)]?.name ?? `#${e.target}`, when(e)].filter(Boolean).join(" ")).join(", ")
+      ? evos.map((e, i) => [i ? ", " : "", nameLink(snap, e.target), when(e) ? ` ${when(e)}` : ""])
       : null;
     note = f >= FRIENDSHIP_EVOLVES
-      ? t(targets ? "friendship.readyTo" : "friendship.ready", { targets })
-      : t(targets ? "friendship.toGoTo" : "friendship.toGo", { need: FRIENDSHIP_EVOLVES, left: FRIENDSHIP_EVOLVES - f, targets });
+      ? richText(t, targets ? "friendship.readyTo" : "friendship.ready", { targets })
+      : richText(t, targets ? "friendship.toGoTo" : "friendship.toGo", { targets }, { need: FRIENDSHIP_EVOLVES, left: FRIENDSHIP_EVOLVES - f });
   }
   return [el("dt", {}, t("origin.friendship")), el("dd", { class: "growth" }, `${f} / 255`,
     note ? el("span", { class: "muted" }, note) : null)];
@@ -513,6 +513,12 @@ const markColor = (v) => (Math.round(v) >= 99 ? "var(--ideal)" : `hsl(${Math.rou
 export const pctMark = (v, text = `${Math.round(v)}%`) => el("b", { class: "pct", style: `color:${markColor(v)}` }, text);
 // how many of its species a specimen beats (0 to 1): never all of them, never none
 const share = (v) => pctMark(100 * v, v >= 0.995 ? ">99%" : v < 0.005 ? "<1%" : undefined);
+// a nature by its place among the 25 (species.js natureRanks): red the worst, yellow as a neutral one, green, the best "ideal" purple
+export function natureStyle(v) {
+  return v == null ? null : `color:${v > 1 ? "var(--ideal)" : `hsl(${Math.round(v < 0 ? 55 * (1 + v) : 55 + 75 * v)} 72% 60%)`}`;
+}
+// a species' name in a text: a tap opens it in the Atlas (main.js)
+const nameLink = (snap, id) => el("span", { "data-species": id }, snap.catalog.species[String(id)]?.name ?? `#${id}`);
 // a text with elements in its {places}
 export const richText = (t, key, parts, params) => t(key, params).split(/\{(\w+)\}/).map((x, i) => (i % 2 ? parts[x] ?? `{${x}}` : x));
 const bold = (text) => el("b", {}, text);
@@ -529,9 +535,9 @@ function ivLine(j, mon, t) {
 }
 // the front: the grade, what to train, what its nature and its IVs do for the grade
 function quickAnalysis(j, mon, { snap, t }) {
-  const name = (x) => snap.catalog.species[x.final].name, g = j.grade, letter = (x) => el("b", { class: tierClass(x.grade.letter) }, x.grade.letter);
+  const name = (x) => nameLink(snap, x.final), g = j.grade, letter = (x) => el("b", { class: tierClass(x.grade.letter) }, x.grade.letter);
   return el("dl", {}, [
-    ["grade", g ? richText(t, j.others.length ? "qa.gradeBest" : "qa.gradeOf", { letter: letter(j), pct: share(g.beats) }, { name: name(j) }) : t("qa.noGrade")],
+    ["grade", g ? richText(t, j.others.length ? "qa.gradeBest" : "qa.gradeOf", { letter: letter(j), pct: share(g.beats), name: name(j) }) : t("qa.noGrade")],
     ["train", bold(trainText(j))],
     g ? ["nature", natureLine(j, mon, t)] : null, g ? ["ivs", ivLine(j, mon, t)] : null,
     j.others.length && g ? ["others", j.others.map((x, i) => [i ? ", " : "", name(x), " ", letter(x)])] : null,
@@ -554,21 +560,20 @@ function fold(key, title, hint, content) {
   return box;
 }
 function analysisBack(j, mon, { snap, t }) {
-  const name = snap.catalog.species[j.final].name, g = j.grade, p = (v) => `${Math.round(v)}%`;
+  const g = j.grade, p = (v) => `${Math.round(v)}%`;
   const row = (label, cell) => el("tr", {}, el("th", {}, label), STAT_KEYS.map((k) => el("td", { class: "num" + (j.first.includes(k) || j.second === k ? " key" : "") }, cell(k))));
   const meter = (key) => el("div", { class: "fold-meter" }, el("span", { class: "muted" }, t(key === "hit" ? "atlas.hits" : "atlas.resists")),
     el("span", { class: "bar" }, el("i", { class: "then", style: `width:${j.trained[key]}%` }), j.now ? el("i", { style: `width:${j.now[key]}%` }) : null), pctMark(j.trained[key]));
   return [el("h4", { class: "back-title" }, t("back.analysis")),
     g ? fold("grade", t("qa.l.grade"), [el("b", { class: tierClass(g.letter) }, g.letter), " ", share(g.beats)], [
-      el("p", {}, richText(t, "qa.random", { pct: share(g.beats) }, { name })),
+      el("p", {}, richText(t, "qa.random", { pct: share(g.beats), name: nameLink(snap, j.final) })),
       el("table", { class: "fold-table" }, el("tbody", {}, el("tr", {}, el("th", {}), STAT_KEYS.map((k) => el("th", { class: "num" }, STAT_LABELS[k]))),
         row(t("row.iv"), (k) => String(mon.ivs[k])), row(t("qa.weight"), (k) => (j.weights[k] ? `×${+j.weights[k].toFixed(1)}` : "–")),
         row(t("qa.with31"), (k) => (g.with31[k] != null ? share(g.with31[k]) : "–")))),
       el("p", {}, natureLine(j, mon, t))]) : null,
     fold("hits", t("qa.hitsResists"), `${p(j.trained.hit)}, ${p(j.trained.resist)}`, [meter("hit"), meter("resist"),
       el("p", { class: "muted" }, t(j.now ? "qa.bars.own" : "qa.bars.wild", { stats: trainText(j, t("atlas.and")), hits: j.now && p(j.now.hit), resists: j.now && p(j.now.resist) }), " ",
-        t(j.move ? "qa.bars.move" : "qa.bars.against", { n: j.of, move: j.move && snap.catalog.moves[j.move.id].name }))]),
-    el("button", { type: "button", class: "an-header back-link", "data-species": j.final }, el("span", {}, t("qa.atlas", { name })), el("span", { class: "hint", "aria-hidden": "true" }, "›"))];
+        t(j.move ? "qa.bars.move" : "qa.bars.against", { n: j.of, move: j.move && snap.catalog.moves[j.move.id].name }))])];
 }
 
 
@@ -662,7 +667,7 @@ export function monCard(mon, label, ctx) {
   const open = !!ctx.analysisOpen;
   const analysis = result ? el("div", { class: "analysis" + (open ? " open" : ""), "data-group": ctx.analysisGroup ?? null },
     el("button", { type: "button", class: "an-header", "aria-expanded": String(open) },
-      el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, t("qa.title"))),
+      el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, t("qa.title", { name: catalog.species[result.final].name }))),
     el("div", { class: "an-body" }, el("div", { class: "an-inner" }, quickAnalysis(result, mon, ctx))))
     : empty();
   if (result) analysis.children[0].addEventListener("click", () => ctx.onToggleAnalysis?.());
@@ -824,7 +829,7 @@ export function battleTile(mon, ctx, onOpen) {
   "data-flip": flip ? ctx.flipGroup ?? null : null }, el("div", { class: "bt-body" }, el("div", { class: "bt-info" },
     el("div", { class: "bt-head" },
       fieldDot(monIcon(url, markOf(mon, ctx.icons)), ctx),
-      el("div", { class: "name" }, el("strong", {}, name), genderMark(genderOf(mon.pid, sp?.genderRatio)),
+      el("div", { class: "name" }, el("strong", { "data-species": sp ? mon.speciesId : null }, name), genderMark(genderOf(mon.pid, sp?.genderRatio)),
         isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null),
       // (no nature, no IV grade: in a battle the stats already say what they do; the full card has them.
       // Only two wild ones get their overall grade: which one to catch)
@@ -876,7 +881,7 @@ export function boxRow(e, { snap, icons }, onOpen) {
   const b = el("button", { type: "button", class: "box-row" },
     monIcon(url, markOf(mon, icons)),
     el("span", { class: "br-main" },
-      el("span", { class: "name" }, el("strong", {}, e.name),
+      el("span", { class: "name" }, el("strong", { "data-species": sp ? mon.speciesId : null }, e.name),
         genderMark(genderOf(mon.pid, sp?.genderRatio)),
         isShiny(mon.pid, mon.otId) ? el("span", { class: "shiny", title: "Shiny" }, "★") : null),
       e.types.length ? el("span", { class: "types" }, e.types.map((id) => typeBadge(snap.catalog.types[id]))) : null),

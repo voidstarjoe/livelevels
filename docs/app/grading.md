@@ -46,7 +46,9 @@ Under the half it is the same the other way round, from C (25% to 50%) down to E
 ## Quick Analysis, and the card's back
 
 - **Train**: the two stats worth 252 EVs each.
-- **Nature**: what the grade would be with a neutral nature, or with the best one.
+- **Nature**: what the grade would be with a neutral nature, or with the best one. *Suboptimal* is worse
+  than a neutral one, *detrimental* is in the worse half of those. The nature's name at the top of the card
+  has the same measure as a color: red the worst for the species, yellow as a neutral one, green, purple the best.
 - **IVs**: the one that costs it most, and the grade it would have with 31 there.
 
 The back has the rest:
@@ -55,7 +57,8 @@ The back has the rest:
 - **Hits and Resists**: how hard it hits with the best move it can have (known or not), and how much
   damage it stands, against every final form of the game at its best. The full bar is with the EVs it has
   now, the striped one with 252 EVs in its two stats; a wild Pokémon has only the second.
-- a way to its species in the Atlas.
+
+A tap on a species' name, wherever it is written, opens it in the Atlas.
 
 ## The previous grade
 

@@ -82,7 +82,6 @@ body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; 
 .more-row { display: flex; align-items: center; gap: 0.9rem; width: 100%; padding: 0.7rem; border: 0; border-radius: 7px; background: none; text-align: left; }
 .more-row:active { background: rgb(255 255 255 / 0.06); }
 .more-row svg { width: 1.5rem; height: 1.5rem; flex: none; color: var(--muted); }
-.more-row small { display: block; margin-top: 0.15rem; color: var(--muted); font-size: 0.78rem; }
 
 /* Games page: one row per game seen */
 .games { display: grid; gap: 0.6rem; max-width: 40rem; margin: 0 auto; width: 100%; }
@@ -360,6 +359,7 @@ html.anim-normal :is(.card.flipped > .card-back, .bcard.flipped .bc-body > .bc-b
 .back-title { margin: 0.9rem 0 0.35rem; font-size: 0.72rem; font-weight: normal; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--muted); }
 .back-title:first-child { margin-top: 0.4rem; }
+.back-title:has(+ .back-fold) { margin-top: 1.6rem; } /* (the table above it ends with no line) */
 .back-note { margin-left: 0.5em; text-transform: none; letter-spacing: 0; }
 .card-back dl.origin { margin-top: 0.7rem; }
 /* the egg waiting at a Day Care: what a back shows, on its only side (scrolls inside if long) */
@@ -820,14 +820,13 @@ html.anim-normal .analysis.open .an-inner { opacity: 1; transform: none; transit
 @media (prefers-reduced-motion: reduce) { .an-body, .an-inner, .an-header .chev { transition: none !important; } }
 .qa-train { color: var(--accent); }
 /* the card's back: the sections of the whole analysis */
-.back-fold, .back-link { border-top: 1px solid var(--border); }
+.back-fold { border-top: 1px solid var(--border); }
 .back-fold.open .an-body { grid-template-rows: 1fr; }
 .back-fold.open .an-header .chev { transform: rotate(90deg); }
 html.anim-normal .back-fold.open .an-body { transition-delay: 0s; }
 html.anim-normal .back-fold.open .an-inner { opacity: 1; transform: none; transition: opacity 0.2s ease-out, transform 0.2s ease-out; }
 .card .card-back .an-header { min-height: 2.6rem; padding-right: 0; border-radius: 0; }
 .card-back .an-header .chev { margin-left: 0.15rem; }
-.card:not(.bcard) > .card-back .back-link { text-decoration: none; }
 .card-back .an-header .hint { margin-left: auto; color: var(--muted); font-size: 0.78rem; }
 .back-fold .an-inner { font-size: 0.84rem; line-height: 1.45; }
 .back-fold p { margin: 0 0 0.7rem; }
@@ -1070,9 +1069,6 @@ main:has(> #status:not([hidden])) > .screen { display: none; }
 .page-dots { position: fixed; left: 50%; transform: translateX(-50%); z-index: 9;
   /* (bottom + half the height = where the dots always were; a gap above the nav) */
   bottom: calc(4.15rem + env(safe-area-inset-bottom)); display: flex; padding: 0 0.2rem; border-radius: 0.3rem; }
-/* the dark background, blurred at its edges: it blends with what is under it */
-.page-dots::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
-  background: rgb(22 24 29 / 0.7); filter: blur(5px); }
 .page-dots[hidden] { display: none; }
 .page-dots button { width: 1.1rem; height: 1.4rem; min-height: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
 .page-dots button::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: 0.5; }

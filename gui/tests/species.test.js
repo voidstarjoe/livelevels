@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { NATURES } from "../resources/js/lib/mechanics.js";
 import { speciesIndex, rarityGrade, machineName } from "../resources/js/lib/species.js";
+import { judge } from "../resources/js/lib/judge.js";
 
 const DIR = process.env.LIVELEVELS_ATLAS ?? new URL("../../.misc/analisi", import.meta.url).pathname;
 const read = (f) => JSON.parse(readFileSync(`${DIR}/${f}`, "utf8"));
@@ -158,4 +159,23 @@ test("machines by name: the HMs after the TMs", () => {
   const c = { machines: Array(58).fill(1) };
   assert.deepEqual([machineName(0, c, 3), machineName(49, c, 3), machineName(50, c, 3)], ["TM01", "TM50", "HM01"]);
   assert.deepEqual([machineName(94, madeUp(), 5), machineName(95, madeUp(), 5)], ["TM95", "HM01"]);
+});
+
+test("one Pokemon: judged only as the forms it can still become (Wurmple's personality; Gen 5: the gender)", () => {
+  const ivs = { hp: 15, atk: 15, def: 15, spe: 15, spa: 15, spd: 15 };
+  const forms = (evolutions, pid, generation, genderRatio = 127) => {
+    const c = madeUp(); Object.assign(c.species[1], { evolutions, genderRatio });
+    const j = judge({ speciesId: 1, pid, natureId: 0, ivs }, c, { ...GAME, generation });
+    return [j, ...j.others].map((x) => x.final).sort();
+  };
+  const worm = (a) => [{ method: a, param: 7, target: 3 }, { method: a + 1, param: 7, target: 5 }], high = (n) => n * 0x10000 + 0xffff;
+  for (const [generation, a] of [[3, 11], [5, 12]]) {
+    assert.deepEqual([0, 4, 5, 9, 10].map((n) => forms(worm(a), high(n), generation)[0]), [3, 3, 5, 5, 3], "the high half, modulo 10: 0-4 the first");
+    assert.deepEqual(forms(worm(a), undefined, generation), [3, 5], "personality not known: both");
+  }
+  assert.deepEqual(forms(worm(11), 0xffffffff, 3), [5], "65535: unsigned");
+  // item for a male only; the others by level
+  const ralts = [{ method: 4, param: 30, target: 5 }, { method: 17, param: 109, target: 3 }];
+  assert.deepEqual([forms(ralts, 0xff, 5), forms(ralts, 0, 5)], [[3, 5], [5]]);
+  assert.deepEqual(forms([{ method: 24, param: 21, target: 3 }], 0xff, 5), [1], "a male that never evolves: itself");
 });

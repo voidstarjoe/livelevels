@@ -26,7 +26,8 @@ generated at random (any IVs, any nature) are worse.
 
 1. **It is judged as its final form at level 100**, where IVs and nature have their full effect. A
    Pidgey is judged as a Pidgeot. A species with more than one final form (Eevee) is judged as the one it
-   is best as, and the grades of the others are listed.
+   is best as, and the grades of the others are listed. Only the forms it can still become count: whether a
+   Wurmple will be a Beautifly or a Dustox is decided at birth, as is the gender that some evolutions need.
 2. **Each stat has a weight**: how much a point there counts for that species. The two stats to train
    and the weights are the species' own, the same the Atlas shows: see [The Atlas](atlas.md#ivs-and-natures).
 3. **The app adds up its level-100 stats by weight**, with 252 EVs in the two stats to train. Its own

@@ -20,6 +20,8 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
   list orders and filters by it; its Nature filter is now best, helps, doesn't help. The computer's layout
   still shows the previous grade, so the two can disagree.
 - Phones: a tap on a Pokémon's name, wherever it is written, opens its species in the Atlas.
+- Phones: an Eevee, or any species with more than one final form, is judged as the one it is best as, or as the
+  one you choose for it: tap the form's name in Quick Analysis.
 - Phones: a Wurmple is judged as the one it will be, Beautifly or Dustox: it is decided at birth. The same for the
   evolutions that need a gender (Ralts, Snorunt, Burmy).
 - Phones: a nature's name is colored by how much it suits the Pokémon: from red to green, purple the best.

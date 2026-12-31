@@ -826,6 +826,8 @@ html.anim-normal .an-inner { opacity: 0; transform: translateY(6px); transition:
 html.anim-normal .analysis.open .an-inner { opacity: 1; transform: none; transition: opacity 0.2s ease-out, transform 0.2s ease-out; }
 @media (prefers-reduced-motion: reduce) { .an-body, .an-inner, .an-header .chev { transition: none !important; } }
 .qa-train { color: var(--accent); }
+/* the final form it is judged as, where it can be chosen (taller than its line, for the finger) */
+.form-pick { display: inline-block; margin: -0.6rem 0; padding: 0.6rem 0.1rem; text-decoration: underline dotted 1px; text-underline-offset: 0.25em; }
 /* the card's back: the sections of the whole analysis */
 .back-fold { border-top: 1px solid var(--border); }
 .back-fold.open .an-body { grid-template-rows: 1fr; }

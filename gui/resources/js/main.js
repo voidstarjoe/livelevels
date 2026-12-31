@@ -9,7 +9,8 @@
 // on Battle goes back to Party. Anywhere else the screen stays.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
 import { isCompatible, battleSummary, fieldOrder, activeOnField, monOf, opponentNames, opponentTeams, trainerName, speciesName, iconName, hasHiddenAbilities, CONTRACT_VERSION } from "./lib/model.js";
-import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon, chartClasses } from "./view.js";
+import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon, chartClasses, share, trainText } from "./view.js";
+import { judge, setForms, formKey } from "./lib/judge.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
 import { createBridge, isLocalHost } from "./lib/bridge.js";
@@ -856,7 +857,7 @@ let cardKind = "box";
 const cardList = () => (cardKind === "daycare" ? daycareView.list : boxView.list);
 const boxView = { filters: { text: "", types: [], grade: null, natures: [], stats: {}, hpTypes: [], boxes: [], holds: false, hidden: false },
   sort: "position", reverse: false,
-  list: [], index: -1, snap: null, key: null };
+  list: [], index: -1, snap: null, key: null, held: false };
 let iconLoads = 0; // bumps when an icon arrives: the rows show icons too
 
 function renderBox(snap) {
@@ -867,7 +868,7 @@ function renderBox(snap) {
     offlineAt != null, !raw?.boxes, data.boxesLoaded(gameKey(snap), hashes.length)]);
   boxView.snap = snap;
   $("box").hidden = false; // (hidden while a message took its place: back, even with nothing new)
-  if (key === boxView.key) return;
+  if (key === boxView.key || boxView.held) return;
   boxView.key = key;
   const boxes = gameKey(snap) && snap.boxes ? data.boxesNow(gameKey(snap), hashes.length) : [];
   const all = boxEntries(boxes, snap);
@@ -901,6 +902,40 @@ function renderBox(snap) {
       : empty ? [message(t("box.emptyTitle"), t("box.empty"))]
       : [message(t("box.noMatch"), null, anyFilter ? clear() : null)]));
   if (!$("overlay").hidden) renderOverlay();
+}
+// --- the final form a Pokemon is judged as (more than one: Eevee) ---
+// The forms chosen in the game viewed, read once and given to the judge
+let formsOf = null;
+function syncForms(snap) {
+  const key = snap ? gameKey(snap) : null, all = key ? data.formsNow(key) : {};
+  if (all === undefined) { data.loadForms(key).then(() => render(), () => {}); return; }
+  if (all === formsOf) return;
+  formsOf = all;
+  setForms(all);
+  boxView.key = daycareView.key = null;
+}
+function openForms(mon) {
+  const snap = lastSnap, key = gameKey(snap), S = snap.catalog.species, game = snap.game?.romId, j = judge(mon, snap.catalog, snap.game);
+  const row = (x) => {
+    const img = el("img", { class: "icon", alt: "" });
+    icons.load(game, x.final).then((e) => img.setAttribute("src", e.centered), () => {});
+    const b = el("button", { type: "button", class: "evo-row" + (x.final === j.final ? " here" : "") }, img,
+      el("span", {}, S[x.final].name, el("small", {}, trainText(x))),
+      x.grade ? el("span", { class: "form-grade" }, share(x.grade.beats), el("span", { class: tierClass(x.grade.letter) }, x.grade.letter)) : null);
+    b.addEventListener("click", () => {
+      closeSheet();
+      data.saveForms(key, { ...data.formsNow(key), [formKey(mon)]: x.final }).catch(() => {});
+      // (the PC's list stays as it is under an open card, which could move or be filtered out: closeBoxCard draws it again)
+      if (!$("overlay").hidden && cardKind === "box") boxView.held = true;
+      syncForms(snap);
+      render();
+      if (!$("overlay").hidden) fillOverlay(true);
+    });
+    return b;
+  };
+  $("sheet-body").replaceChildren(el("div", { class: "sheet-section" }, el("div", { class: "sheet-label" }, i18n.t("atlas.judgedAs")),
+    el("div", { class: "evo" }, [j, ...j.others].sort((a, b) => (b.grade?.beats ?? 0) - (a.grade?.beats ?? 0)).map(row))));
+  openSheet();
 }
 function refreshBox() { boxView.key = null; if (boxView.snap) renderBox(boxView.snap); }
 
@@ -1248,7 +1283,7 @@ function overlayCard(e) {
   // a Day Care's Pokemon: the steps and the fee (100 + 100 per level gained) under its EXP bar
   const dc = cardKind !== "daycare" ? null : { steps: e.mon.steps ?? 0,
     cost: e.mon.levelLeft != null && e.mon.level != null ? 100 * (1 + e.mon.level - e.mon.levelLeft) : null };
-  const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc, baseStats: settings.baseStats, center: settings.radarCenter, onAbout: popup, category: showCategory(settings, snap.game?.generation),
+  const c = monCard(e.mon, cardKind === "daycare" ? "" : `${e.box + 1}`, { snap, t, own: true, box: true, icons: iconOf, daycare: dc, baseStats: settings.baseStats, center: settings.radarCenter, onAbout: popup, onForm: openForms, category: showCategory(settings, snap.game?.generation),
     radarHidden: radarHidden.overlay, analysisGroup: "pc", analysisOpen: analysisOpen.pc,
     onToggleAnalysis: () => toggleAnalysis("pc"), flipGroup: "pc", flipped: flipShown("pc", flipped.pc), onFlip: () => toggleFlip("pc"), chart: chartCtx("pc") });
   // each card carries its own swipe-down hint (it moves with the card)
@@ -1329,6 +1364,7 @@ function closeBoxCard(animated = true) {
     setPull(0, 1);
     $("overlay-track").replaceChildren();
     updateModal();
+    if (boxView.held) { boxView.held = false; refreshBox(); }
   };
   if (globalThis.history?.state?.livelevelsCard) { overlayClosing = true; globalThis.history.back(); overlayClosing = false; }
   if (!animated || typeof requestAnimationFrame === "undefined") { done(); return; }
@@ -1479,6 +1515,7 @@ function renderPage() {
   $("pair-row").hidden = !(onPC && connState === "open" && pairable);
   renderGames();
   const snap = lastSnap;
+  syncForms(snap);
   const ids = ["party", "rows", "battle", "box", "atlas"];
   if (screen === "games") { // a page of its own: no notices, no game data
     for (const id of ["status", "loading", "connect", "guide", "nodata"]) $(id).hidden = true;
@@ -1560,7 +1597,7 @@ function renderPage() {
       // × columns; for the ones on the bench too: what their moves would do)
       const targets = active.length ? fieldOrder(active, yours ? "opponent" : "player") : null;
       return { snap, t, own, ally, battle: a, onField: !!a, rival, targets, trainer: theirs, pokerusNote, icons: iconFor,
-        baseStats: settings.baseStats, center: settings.radarCenter, onAbout: popup, category: showCategory(settings, snap.game?.generation),
+        baseStats: settings.baseStats, center: settings.radarCenter, onAbout: popup, onForm: openForms, category: showCategory(settings, snap.game?.generation),
         radarHidden: radarHidden[inBattle ? (yours ? "own" : "foe") : "party"],
         ...fold(own ? "own" : "wild"), chart: own ? chartCtx("party") : theirs ? null : chartCtx("wild") };
     };

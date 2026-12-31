@@ -189,3 +189,15 @@ test("dropOldKeys: the keys from before games (one last, boxes per save id)", as
   await data.dropOldKeys();
   assert.deepEqual((await store.keys()).sort(), ["box-fam_x-0", "cat-rom1", "icon-rom1-1", "last-fam_x"]);
 });
+
+test("the final forms chosen for a game's Pokemon: kept in the store, each game its own", async () => {
+  const store = memoryStore(), make = () => createData({ store, fetchJson: async () => null, base: () => "http://x" });
+  const a = make();
+  assert.equal(a.formsNow("g1"), undefined, "not read yet");
+  assert.deepEqual(await a.loadForms("g1"), {});
+  const saving = a.saveForms("g1", { "7-9": 135 });
+  assert.deepEqual(a.formsNow("g1"), { "7-9": 135 }, "at once");
+  await saving;
+  const b = make();
+  assert.deepEqual([await b.loadForms("g1"), await b.loadForms("g2")], [{ "7-9": 135 }, {}], "after a restart");
+});

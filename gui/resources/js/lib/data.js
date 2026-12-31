@@ -38,6 +38,7 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
   const pending = new Map(); // game key -> snapshot waiting to be written
   const knownBoxes = new Map(); // game key -> the latest `boxes` seen
   let lastTimer = null, games = null;
+  const forms = new Map(); // game key -> the final forms chosen for its Pokemon
   const eggSeen = new Map(); // game key -> the personality of the last waiting egg looked at (null: none)
 
   // a kept catalog older than CATALOG_DATA (`stale`: missing fields, names decoded the old way):
@@ -177,6 +178,16 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
       eggSeen.set(key, pid);
       await store.put(`eggseen-${key}`, pid);
     },
+    // The final forms chosen for its Pokemon (judge.js): undefined until read from the store
+    formsNow: (key) => forms.get(key),
+    async loadForms(key) {
+      if (!forms.has(key)) forms.set(key, (await store.get(`forms-${key}`)) ?? {});
+      return forms.get(key);
+    },
+    async saveForms(key, all) {
+      forms.set(key, all);
+      await store.put(`forms-${key}`, all);
+    },
     // Deletes a game: its index entry, last snapshot and boxes; a ROM's
     // catalog and icons go too when no game left uses that ROM.
     async deleteGame(key) {
@@ -190,6 +201,8 @@ export function createData({ store, fetchJson, base, onChange = () => {}, now = 
       await store.del(`last-${key}`);
       await store.del(`eggseen-${key}`);
       eggSeen.delete(key);
+      await store.del(`forms-${key}`);
+      forms.delete(key);
       for (const k of [...boxes.keys()]) if (k.startsWith(`box-${key}-`)) boxes.delete(k);
       const romUsed = list.some((g) => g.romId === gone.romId);
       for (const k of await store.keys()) {

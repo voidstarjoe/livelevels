@@ -1,6 +1,6 @@
 // One Pokemon of yours (or a wild one) through the species analysis (species.js): which final form it
 // is judged as, and what it is worth. A branched species (Eevee) is judged as the form its grade is
-// best in; the others come along. Only the forms it can still become: some are decided at birth.
+// best in, or as the one the user chose for that very Pokemon (setForms); the others come along. Only the forms it can still become: some are decided at birth.
 import { speciesIndex, rarityGrade } from "./species.js";
 import { genderOf } from "./mechanics.js";
 
@@ -24,6 +24,11 @@ function formsOf(mon, catalog, generation, id = mon.speciesId, out = []) {
   return out;
 }
 
+// The final forms chosen by the user: { "<pid>-<otId>": species }, the game's being viewed (main.js)
+let chosen = {};
+export const formKey = (mon) => `${mon.pid}-${mon.otId ?? 0}`;
+export function setForms(forms) { chosen = forms ?? {}; }
+
 const kept = new WeakMap(); // the last ones judged, per catalog: a card is drawn again at every snapshot
 export function judge(mon, catalog, game) {
   if (!mon?.ivs || !catalog?.species?.[mon.speciesId]) return null;
@@ -33,7 +38,13 @@ export function judge(mon, catalog, game) {
     if (done.size > 2000) done.clear(); // (more than a whole PC: its list needs every one)
     done.set(key, make(mon, forms, catalog, game));
   }
-  return done.get(key);
+  const best = done.get(key), id = mon.pid == null ? null : chosen[formKey(mon)], own = id != null && best?.others.find((x) => x.final === id);
+  if (!own) return best;
+  if (!done.has(key + id)) {
+    const { others, tier, of, ...first } = best;
+    done.set(key + id, { ...own, tier: own.grade?.letter ?? null, others: [first, ...others.filter((x) => x !== own)], of });
+  }
+  return done.get(key + id);
 }
 
 function make(mon, possible, catalog, game) {

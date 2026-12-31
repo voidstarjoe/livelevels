@@ -82,10 +82,10 @@ export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false, unkn
     verdict && !unknown ? svg("text", { class: "verdict " + tierClass(verdict), x: 0, y: 0 }, centerLines(center, 2 * R * CENTER_SHARE)) : null);
 }
 // What is in the middle fills a square, this share of the circle's diameter: one line as wide as it (a
-// letter: as if it had its + or -, so B and B+ are as big), or the grade and, small under it, the percentage.
+// letter: as if it had its + or -, so B and B+ are as big; 8% as 80%), or the grade and, small under it, the percentage.
 const CENTER_SHARE = 0.3, CHAR = 0.602; // (the font's characters: that wide, for a size of 1)
 function centerLines(lines, side) {
-  const fit = (line) => side / (CHAR * Math.max(line.length, 2));
+  const fit = (line) => side / (CHAR * Math.max(line.length, line.endsWith("%") ? 3 : 2));
   const line = (text, size, y) => svg("tspan", { x: 0, y: Math.round(10 * y) / 10, style: `font-size:${Math.round(10 * size) / 10}px` }, text);
   return lines.length === 1 ? line(lines[0], fit(lines[0]), 0)
     : [line(lines[0], 0.8 * side, -0.2 * side), line(lines[1], 0.36 * side, 0.36 * side)];
@@ -523,7 +523,7 @@ const markColor = (v) => (Math.round(v) >= 99 ? "var(--ideal)" : `hsl(${Math.rou
 export const pctMark = (v, text = `${Math.round(v)}%`) => el("b", { class: "pct", style: `color:${markColor(v)}` }, text);
 // how many of its species a specimen beats (0 to 1): never all of them, never none
 const shareText = (v) => (v >= 0.995 ? ">99%" : v < 0.005 ? "<1%" : `${Math.round(100 * v)}%`);
-const share = (v) => pctMark(100 * v, shareText(v));
+export const share = (v) => pctMark(100 * v, shareText(v));
 // the overall verdict in short: that percentage, its letter, or both (a setting, ctx.center)
 const verdictLines = (j, ctx) => (!j?.grade ? undefined : ctx.center === "grade" ? [j.tier]
   : ctx.center === "both" ? [j.tier, shareText(j.grade.beats)] : [shareText(j.grade.beats)]);
@@ -537,7 +537,7 @@ const nameLink = (snap, id) => el("span", { "data-species": id }, snap.catalog.s
 // a text with elements in its {places}
 export const richText = (t, key, parts, params) => t(key, params).split(/\{(\w+)\}/).map((x, i) => (i % 2 ? parts[x] ?? `{${x}}` : x));
 const bold = (text) => el("b", {}, text);
-const trainText = (j, and = " + ") => [j.first.map((k) => STAT_LABELS[k]).join("/"), j.second && STAT_LABELS[j.second]].filter(Boolean).join(and);
+export const trainText = (j, and = " + ") => [j.first.map((k) => STAT_LABELS[k]).join("/"), j.second && STAT_LABELS[j.second]].filter(Boolean).join(and);
 
 function natureLine(j, mon, t) {
   const g = j.grade, parts = { nature: bold(NATURES[mon.natureId]), best: bold(NATURES[g.bestNature]), neutral: share(g.neutral), top: share(g.withBest) };
@@ -553,10 +553,9 @@ function ivLine(j, mon, t) {
 function quickAnalysis(j, mon, { snap, t }) {
   const name = (x) => nameLink(snap, x.final), g = j.grade, letter = (x) => el("b", { class: tierClass(x.grade.letter) }, x.grade.letter);
   return el("dl", {}, [
-    ["grade", g ? richText(t, j.others.length ? "qa.gradeBest" : "qa.gradeOf", { letter: letter(j), pct: share(g.beats), name: name(j) }) : t("qa.noGrade")],
+    ["grade", g ? richText(t, "qa.gradeOf", { letter: letter(j), pct: share(g.beats), name: name(j) }) : t("qa.noGrade")],
     ["train", bold(trainText(j))],
     g ? ["nature", natureLine(j, mon, t)] : null, g ? ["ivs", ivLine(j, mon, t)] : null,
-    j.others.length && g ? ["others", j.others.map((x, i) => [i ? ", " : "", name(x), " ", letter(x)])] : null,
   ].filter(Boolean).map(([k, text]) => [el("dt", {}, t("qa.l." + k)), el("dd", { class: k === "train" ? "qa-train" : null }, text)]));
 }
 // the back: the whole of it, in sections closed at first (open or closed for every card alike)
@@ -694,9 +693,19 @@ export function monCard(mon, label, ctx) {
   // collapsible: the header line is the toggle (one shared state for every card of its group, see
   // main.js), the body opens with an animation
   const open = !!ctx.analysisOpen;
+  // (more than one final form: its name opens the choice, ctx.onForm(mon); the rest of the line is the toggle)
+  const finalName = () => {
+    const name = catalog.species[result.final].name;
+    if (!result.others.length || !ctx.onForm) return name;
+    const b = el("span", { class: "form-pick", role: "button", tabindex: 0 }, name, " ▾");
+    const open = (e) => { e?.stopPropagation?.(); e?.preventDefault?.(); ctx.onForm(mon); };
+    b.addEventListener("click", open);
+    b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") open(e); });
+    return b;
+  };
   const analysis = result ? el("div", { class: "analysis" + (open ? " open" : ""), "data-group": ctx.analysisGroup ?? null },
     el("button", { type: "button", class: "an-header", "aria-expanded": String(open) },
-      el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, t("qa.title", { name: catalog.species[result.final].name }))),
+      el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, richText(t, "qa.title", { name: finalName() }))),
     el("div", { class: "an-body" }, el("div", { class: "an-inner" }, quickAnalysis(result, mon, ctx))))
     : empty();
   if (result) analysis.children[0].addEventListener("click", () => ctx.onToggleAnalysis?.());

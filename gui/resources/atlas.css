@@ -112,6 +112,9 @@
 :is(#atlas-card, #sheet) .evo-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 0 0.6rem; align-items: center; padding: 0.35rem 0.6rem; border-radius: 8px;
   background: var(--panel); text-align: left; }
 #sheet .evo-row { background: var(--bg); }
+#sheet .form-grade { text-align: right; }
+#sheet .form-grade .pct { display: block; font-size: 1.05rem; }
+#sheet .form-grade .tier { font-size: 0.8rem; }
 :is(#atlas-card, #sheet) .evo-row .icon { width: 40px; height: 40px; }
 :is(#atlas-card, #sheet) .evo-row.here { border-color: var(--accent); }
 :is(#atlas-card, #sheet) .evo-row small { display: block; color: var(--muted); font-size: 0.75rem; }

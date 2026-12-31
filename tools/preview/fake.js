@@ -27,6 +27,7 @@
       if (q.has("slowbox")) await new Promise((r) => setTimeout(r, 60000));
       const box = (await (await realFetch("/boxes.json")).json())[Number(bx[1])];
       if (q.has("items") && box?.mons?.[0]) box.mons[0].heldItemId = 200;
+      if (q.has("eevee")) for (const m of box?.mons?.slice(0, 2) ?? []) Object.assign(m, { speciesId: 133, abilitySlot: 0 });
       return json(box);
     }
     const m = u.match(/\/icon\/([\w-]+)$/);
@@ -56,6 +57,8 @@
     async go() {
       const snap = await (await realFetch("/snap.json")).json();
       if (q.has("nobattle")) snap.battle = null;
+      // eevee: the party's first Pokemon as an Eevee
+      if (q.has("eevee")) Object.assign(snap.party[0], { speciesId: 133, abilitySlot: 0, nickname: "EEVEE" });
       if (q.has("noemu")) Object.assign(snap, { status: { state: "no-game", message: null, reason: "no-emulator" }, game: {}, save: null, party: [], battle: null, boxes: null });
       // status=<psn|par|slp|brn|frz>: every party Pokemon (and yours on the field) has it
       if (q.has("status")) for (const m of [...snap.party, ...(snap.battle?.active ?? []).filter((a) => a.side === "player")]) m.status = q.get("status");

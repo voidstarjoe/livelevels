@@ -1,4 +1,4 @@
-import { judge, gradeOf } from "../resources/js/lib/judge.js";
+import { judge, gradeOf, setForms, formKey } from "../resources/js/lib/judge.js";
 // Smoke test of the DOM rendering (view.js) with a tiny fake DOM: the cards
 // must contain the facts and the analysis computed by the lib modules.
 import { damageStrip } from "../resources/js/view.js";
@@ -311,12 +311,23 @@ test("Quick Analysis: the grade, the two stats, what its nature and its worst IV
   assert.ok(rows({ ...mon, natureId: worst }).Nature.includes("is detrimental"));
   const best = rows({ ...mon, natureId: j.grade.bestNature, ivs: { hp: 31, atk: 31, def: 31, spe: 31, spa: 31, spd: 31 } });
   assert.deepEqual([best.Grade, best.IVs], ["S, better than >99% of PIDGEOT", "No IV holds it back."]);
-  // more than one final form: the best one by name, the others with theirs
+  // more than one final form: the best one, unless another was chosen for this very Pokemon; its name opens the choice
   const two = { ...snap, catalog: { ...snap.catalog, species: { ...snap.catalog.species, 16: { ...snap.catalog.species[16], evolutions: [{ method: 4, param: 18, target: 18 }, { method: 4, param: 18, target: 20 }] },
     20: { ...snap.catalog.species[18], name: "OTHER", baseStats: { hp: 60, atk: 40, def: 60, spe: 60, spa: 130, spd: 60 }, evolutions: [] } } } };
-  const b = rows(mon, two);
-  assert.ok(b.Grade.endsWith(", its best evolution"), b.Grade);
-  assert.match(b.Others, /^(PIDGEOT|OTHER) [A-ES][+-]?$/);
+  const first = judge(mon, two.catalog, two.game), other = first.others[0], nameOf = (x) => two.catalog.species[x.final].name;
+  assert.ok(first.grade.beats >= other.grade.beats && rows(mon, two).Grade.endsWith(`of ${nameOf(first)}`));
+  const asked = [], pick = (ctx) => monCard(mon, "#1", { snap: two, t, own: true, icons: () => null, ...ctx }).findAll((e) => e.className === "form-pick")[0];
+  assert.equal(pick({ onForm: (m) => asked.push(m) }).textContent, `${nameOf(first)} ▾`);
+  pick({ onForm: (m) => asked.push(m) }).listeners.click[0]({ stopPropagation() {}, preventDefault() {} });
+  assert.deepEqual(asked, [mon]);
+  setForms({ [formKey(mon)]: other.final });
+  const now = judge(mon, two.catalog, two.game);
+  assert.deepEqual([now.final, now.tier, now.others.map((x) => x.final)], [other.final, other.grade.letter, [first.final]]);
+  assert.ok(rows(mon, two).Grade.endsWith(`of ${nameOf(other)}`));
+  assert.equal(judge({ ...mon, pid: mon.pid + 1 }, two.catalog, two.game).final, first.final, "another one of the species: its own best");
+  setForms({ [formKey(mon)]: 999 });
+  assert.equal(judge(mon, two.catalog, two.game).final, first.final, "not one of its forms any more: the best");
+  setForms(null);
 });
 
 test("the middle of the IV radar: 30% of its circle, whatever is written there", () => {
@@ -325,6 +336,8 @@ test("the middle of the IV radar: 30% of its circle, whatever is written there",
     .map((e) => [e.textContent, parseFloat(e.attrs.style.match(/font-size:([\d.]+)px/)[1])]);
   assert.deepEqual([lines("percent"), lines("grade"), lines("both")].map((x) => x.map((y) => y[0])), [[pct], [j.tier], [j.tier, pct]]);
   assert.ok(Math.abs(lines("percent")[0][1] * 0.602 * pct.length - 48) < 0.5, "as wide as 30% of 160");
+  const low = ivRadar(mon.ivs, { verdict: "D+", center: ["8%"] }).findAll((e) => e.tag === "tspan" && e.textContent === "8%")[0];
+  assert.match(low.attrs.style, /font-size:26\.6px/, "one digit: as big as two");
   assert.ok(lines("both").every(([text, size]) => size * 0.602 * text.length <= 48.5));
 });
 

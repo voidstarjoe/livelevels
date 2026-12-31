@@ -30,6 +30,7 @@ its text goes into the GitHub release. Backends have their own notes (e.g.
 
 ### Fixed
 - Android 17: the app could not connect to the computer and stayed on "connecting".
+- Phones, Battle screen: the party bars did not mark the Pokémon shown.
 - Phones, double battles: the held item was above the EXP bar; on a card's back, all four moves fit without
   scrolling.
 

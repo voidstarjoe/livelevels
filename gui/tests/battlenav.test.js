@@ -225,6 +225,7 @@ test("Battle screen bars: the opposing trainer's name, the Pokemon with level an
   assert.equal(list.children.length, foes.length, "the opponent's whole party");
   assert.equal(list.children[0].children[1].textContent, `Lv.${foes[0].level}`);
   assert.ok(list.children[0].children[2], "its EV yield");
+  assert.equal(list.children.filter((b) => b.className.includes("current")).length, 1, "the one shown is marked");
   tab.listeners.click[0]();
   assert.equal(bar(0).className, "drawer open");
   // both bars open together: a tap on the other's tab doesn't close this one; a tap outside closes both
@@ -254,6 +255,9 @@ test("Battle screen bars: the opposing trainer's name, the Pokemon with level an
   const foeTrack = halves()[0].children[0];
   assert.equal(shown(), "battle", "still the Battle screen");
   assert.equal(bar(0).className, "drawer", "the pick closes the bar");
+  const marked = () => list.children.map((b) => b.className.includes("current"));
+  halves()[0].children[0].listeners.scroll[0]();
+  assert.deepEqual(marked(), foes.map((_, i) => i === 2), "the bar marks the one the half shows");
   assert.equal(foeTrack.scrollLeft, 2 * foeTrack.clientWidth, "the opponent's half, on its 3rd Pokemon");
   foeTrack.children[2].listeners.click[0]();
   assert.equal(shown(), "party", "its card opens the Party screen");

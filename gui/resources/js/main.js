@@ -527,7 +527,7 @@ function setDrawer(d, open) {
 }
 // the border: on the card shown (the nearest one while swiping, so it moves
 // as soon as the next card is past the middle), or on the icon just tapped
-// while the cards scroll there (d.target); none without cards (Battle screen)
+// while the cards scroll there (d.target); the Battle screen's bars: markHalves
 function markCurrent(d, i = d.track ? slideIndex(d.track) : -1) {
   [...d.list.children].forEach((b, k) => b.classList?.toggle("current", k === i - d.offset));
 }
@@ -573,7 +573,7 @@ function fillDrawer(key, host, track, { title, items, onPick = null, offset = 0,
   d.root.classList.toggle("right", side === "right");
   d.title.replaceChildren(...[title].flat());
   d.list.replaceChildren(...items.map((it, i) => {
-    const b = el("button", { type: "button", "aria-label": it.label,
+    const b = el("button", { type: "button", "aria-label": it.label, "data-pid": it.pid == null ? null : String(it.pid),
       class: "drawer-mon" + (it.invalid ? " invalid" : "") + (it.fainted ? " fainted" : "") + (it.onField ? " on-field" : "") },
     el("span", { class: "drawer-icon" }, monIcon(it.url, it.mark)),
     el("span", { class: "drawer-lvl" }, it.level != null ? `Lv.${it.level}` : ""),
@@ -768,7 +768,7 @@ function battleHalves() {
   // Pokemon on the field, then a tap brings both halves back to them
   const vs = el("button", { type: "button", class: "bdivider", tabindex: -1 }, el("span", {}, "VS"));
   vs.addEventListener("click", () => { for (const h of [foe, own]) toField(h.children[0], true); });
-  for (const h of [foe, own]) h.children[0].addEventListener("scroll", updateVs, { passive: true });
+  for (const h of [foe, own]) h.children[0].addEventListener("scroll", () => { updateVs(); markHalves(); }, { passive: true });
   $("battle").replaceChildren(foe, vs, own);
   battleView.halves = { foe, own, vs };
   return battleView.halves;
@@ -783,6 +783,15 @@ function toField(track, smooth = false) {
 function toCard(track, pid) {
   const i = [...track.children].findIndex((c) => c.getAttribute?.("data-pid") === String(pid));
   if (i >= 0) track.scrollTo?.({ left: i * cardStride(track), behavior: "smooth" });
+}
+// The bars' mark on what each half shows: a Pokemon, in doubles the two of the page
+function markHalves() {
+  const h = battleView.halves;
+  for (const [key, half] of h ? [["bfoe", h.foe], ["bown", h.own]] : []) {
+    const track = half.children[0], i = trackIndex(track), seen = track.className.includes("double") ? 2 : 1;
+    const shown = [...track.children].slice(i, i + seen).map((c) => c.getAttribute?.("data-pid"));
+    for (const k of [key, key + "2"]) for (const b of drawers.get(k)?.list.children ?? []) b.classList.toggle("current", shown.includes(b.getAttribute("data-pid")));
+  }
 }
 // Does every half show all its Pokemon on the field? If not, the VS turns red (a reset button).
 function updateVs() {
@@ -1560,7 +1569,7 @@ function renderPage() {
     const drawerItems = (list, side) => list.map((m) => {
       const a = activeOf(side, m.slot), hp = a?.hp ?? m.hp;
       const y = side === "opponent" && !m.invalid && !m.isEgg ? snap.catalog.species[String(m.speciesId)]?.evYield : null;
-      return { url: icons.get(game, m.invalid ? 0 : iconName(m), true), mark: heldMark(game, m),
+      return { pid: m.pid, url: icons.get(game, m.invalid ? 0 : iconName(m), true), mark: heldMark(game, m),
         invalid: !!m.invalid, label: m.invalid ? t("mon.invalid") : m.nickname || speciesName(snap, m.speciesId),
         level: m.invalid || m.isEgg ? null : m.level, yields: y ? STAT_KEYS.filter((k) => y[k] > 0).map((k) => `+${y[k]} ${STAT_LABELS[k]}`) : null,
         fainted: !m.isEgg && hp?.current === 0, onField: !!a };
@@ -1658,6 +1667,7 @@ function renderPage() {
       for (const [key, row, half] of [["bfoe", "foe", foeHalf], ["bown", "own", ownHalf]]) {
         bars(key, row, half, null, (x) => ({ onPick: (i) => toCard(half.children[0], x.mons[i].pid) }));
       }
+      markHalves();
     } else {
       cardSection("party", t("section.party"), party.map((m) => monCard(m, "#" + m.slot, ctxFor(m, "player"))));
       // an empty party (a new game, before the starter): a message in place of the Party screen

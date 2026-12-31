@@ -82,13 +82,13 @@ export function ivRadar(ivs, { ivMax = 31, verdict = null, compact = false, unkn
     verdict && !unknown ? svg("text", { class: "verdict " + tierClass(verdict), x: 0, y: 0 }, centerLines(center, 2 * R * CENTER_SHARE)) : null);
 }
 // What is in the middle fills a square, this share of the circle's diameter: one line as wide as it (a
-// letter: as if it had its + or -, so B and B+ are as big), or the grade over the percentage.
+// letter: as if it had its + or -, so B and B+ are as big), or the grade and, small under it, the percentage.
 const CENTER_SHARE = 0.3, CHAR = 0.602; // (the font's characters: that wide, for a size of 1)
 function centerLines(lines, side) {
   const fit = (line) => side / (CHAR * Math.max(line.length, 2));
   const line = (text, size, y) => svg("tspan", { x: 0, y: Math.round(10 * y) / 10, style: `font-size:${Math.round(10 * size) / 10}px` }, text);
   return lines.length === 1 ? line(lines[0], fit(lines[0]), 0)
-    : [line(lines[0], 0.68 * side, -0.25 * side), line(lines[1], Math.min(0.5 * side, fit(lines[1])), 0.31 * side)];
+    : [line(lines[0], 0.8 * side, -0.2 * side), line(lines[1], 0.36 * side, 0.36 * side)];
 }
 // the IV radar's and the EV histogram's box (the same: one takes the other's place)
 const CHART_BOX = { compact: "-124 -126 248 252", normal: "-140 -134 280 268" };

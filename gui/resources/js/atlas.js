@@ -104,10 +104,12 @@ function fillList() {
   $("atlas-list").replaceChildren(...list.map((id) => {
     if (!rows.has(id)) rows.set(id, makeRow(id));
     const { row, value } = rows.get(id), v = valueOf(id, shown);
-    value.replaceChildren(el("small", {}, sortName(shown)), shown === "hit" || shown === "resist" ? pct(v) : String(v));
+    value.replaceChildren(shown === "hit" || shown === "resist" ? pct(v) : String(v));
     return row;
   }));
   $("atlas-none").hidden = !!list.length;
+  $("atlas-head").hidden = !list.length;
+  $("atlas-col").textContent = sortName(shown); // (the value on the rows' right)
   $("atlas-sort").textContent = `${view.reverse ? "↑" : "↓"} ${sortName(view.sort)}`;
   $("atlas-search-clear").hidden = !view.text;
   const chip = (content, off) => button("filter-chip", [content, " ×"], () => { off(); fillList(); }, { "aria-label": t("box.removeFilter") });

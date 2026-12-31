@@ -7,11 +7,13 @@
 #atlas-search::-webkit-search-cancel-button { display: none; }
 #atlas-sort { white-space: nowrap; }
 .atlas-none { text-align: center; padding: 4rem 1rem; }
-.atlas-row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 0 0.6rem; content-visibility: auto; contain-intrinsic-size: auto 60px; }
+.atlas-row, .atlas-head { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 0 0.6rem; }
+.atlas-head[hidden] { display: none; }
+.atlas-head { margin-bottom: -0.3rem; }
+.atlas-row { content-visibility: auto; contain-intrinsic-size: auto 60px; }
 .atlas-row .no { margin-left: 0.45rem; color: var(--muted); font-size: 0.75rem; }
 .atlas-row .side { display: grid; gap: 0.3rem; text-align: right; font-size: 0.85rem; }
 .atlas-row .val { font-variant-numeric: tabular-nums; }
-.atlas-row .val small { margin-right: 0.35rem; color: var(--muted); font-size: 0.72rem; }
 .atlas-row .to { color: var(--muted); font-size: 0.78rem; }
 :is(#screen-atlas, #atlas-card, #atlas-pop, #sheet) .pair { font-weight: 700; white-space: nowrap; }
 :is(#screen-atlas, #atlas-card, #atlas-pop, #sheet) .pair i { font-style: normal; font-weight: 400; color: var(--muted); }

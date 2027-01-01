@@ -59,3 +59,9 @@ test("the Atlas' styles touch only the Atlas: every rule names one of its elemen
     }
   }
 });
+
+test("no content-visibility: on Android a tap on a text field reads the text around it, waking the skipped parts one by one (seconds)", () => {
+  for (const f of ["styles.css", "atlas.css", "desk.css"]) {
+    assert.doesNotMatch(readFileSync(new URL(`../resources/${f}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""), /content-visibility/, f);
+  }
+});

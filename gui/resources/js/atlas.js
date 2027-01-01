@@ -97,17 +97,42 @@ function makeRow(id) {
       : el("span", { class: "to" }, "→ " + (all.length > 1 ? t("atlas.forms", { n: all.length }) : nameOf(all[0]))))], () => openSpecies(id));
   return { row, value };
 }
-// (the rows are made once and moved around: a choice in the sheet redraws none of them)
-function fillList() {
-  const dir = (view.sort === "dex" ? 1 : -1) * (view.reverse ? -1 : 1);
-  list = index.ids.filter(matches).sort((a, b) => dir * (valueOf(a) - valueOf(b)) || isFinal(b) - isFinal(a) || S(a).nationalDex - S(b).nationalDex);
-  const shown = view.sort === "dex" ? "bst" : view.sort;
-  $("atlas-list").replaceChildren(...list.map((id) => {
+// A phone takes long to lay out hundreds of rows: those in sight at once, the others a few at each
+// frame (never content-visibility: a tap on a text field makes Android read the text around it, and the
+// browser then wakes the sleeping rows one at a time, for seconds).
+const AT_ONCE = 40, ROW_MIN = 48; // (px: no row is lower)
+let filled = 0, growing = 0;
+const inChunks = () => !env.isDesk() && typeof requestAnimationFrame !== "undefined";
+const inSight = (y) => Math.ceil((y + 2 * (globalThis.innerHeight ?? 0)) / ROW_MIN);
+function addRows(upTo) {
+  const shown = view.sort === "dex" ? "bst" : view.sort, next = list.slice(filled, upTo);
+  $("atlas-list").append(...next.map((id) => {
     if (!rows.has(id)) { rows.set(id, makeRow(id)); markRow(id); }
     const { row, value } = rows.get(id), v = valueOf(id, shown);
     value.replaceChildren(shown === "hit" || shown === "resist" ? pct(v) : String(v));
     return row;
   }));
+  filled += next.length;
+}
+function growList() {
+  if (growing || filled >= list.length) return;
+  growing = requestAnimationFrame(() => {
+    growing = 0;
+    if (!env.onScreen()) return; // (atlasEnter goes on)
+    addRows(filled + AT_ONCE);
+    growList();
+  });
+}
+// (the rows are made once and moved around: a choice in the sheet redraws none of them)
+function fillList() {
+  const dir = (view.sort === "dex" ? 1 : -1) * (view.reverse ? -1 : 1);
+  list = index.ids.filter(matches).sort((a, b) => dir * (valueOf(a) - valueOf(b)) || isFinal(b) - isFinal(a) || S(a).nationalDex - S(b).nationalDex);
+  const shown = view.sort === "dex" ? "bst" : view.sort;
+  const y = env.onScreen() ? globalThis.scrollY ?? 0 : scrollY;
+  filled = 0;
+  $("atlas-list").replaceChildren();
+  addRows(inChunks() ? inSight(y) : list.length);
+  if (inChunks()) growList();
   $("atlas-none").hidden = !!list.length;
   $("atlas-head").hidden = !list.length;
   $("atlas-col").textContent = sortName(shown); // (the value on the rows' right)
@@ -129,7 +154,8 @@ export function renderAtlas(snap) {
   const other = snap.catalog !== catalog || env.lang() !== lang;
   if (other) readGame(snap);
   if (!env.isDesk()) return;
-  if (trail.length) { picked = trail.at(-1); closeSpecies(false); } // (the window became wide: no card any more)
+  addRows(list.length); // (the window became wide: the rows a phone was still adding)
+  if (trail.length) { picked = trail.at(-1); closeSpecies(false); } // (no card any more)
   if (other || !$("atlas-detail").children.length) pick(index.has(picked) ? picked : list[0] ?? index.ids[0]);
 }
 function readGame(snap) {
@@ -142,8 +168,20 @@ function readGame(snap) {
   if (trail.length) { if (index.has(trail.at(-1))) refresh(); else closeSpecies(false); }
 }
 // (the page's scroll is shared by the screens: the list's is put back)
-export function atlasLeave() { scrollY = env.isDesk() ? 0 : globalThis.scrollY ?? 0; closeSpecies(false); }
-export function atlasEnter() { if (env.isDesk()) toRow(); else globalThis.scrollTo?.(0, scrollY); }
+export function atlasLeave() {
+  scrollY = env.isDesk() ? 0 : globalThis.scrollY ?? 0;
+  closeSpecies(false);
+  if (!inChunks()) return;
+  // (the next time it opens with the rows in sight, and adds the others again)
+  const box = $("atlas-list"), keep = Math.min(filled, inSight(scrollY));
+  box.replaceChildren(...[...box.children].slice(0, keep));
+  filled = keep;
+}
+export function atlasEnter() {
+  if (env.isDesk()) { addRows(list.length); toRow(); return; } // (the window could have been narrow before)
+  globalThis.scrollTo?.(0, scrollY);
+  if (inChunks()) growList();
+}
 
 function openSort() {
   const body = el("div", { class: "sheet-section" });

@@ -266,34 +266,41 @@ function createIndex(catalog, rules, generation) {
   // (the EVs of the two stats to train are in: a nature takes its tenth of them too)
   const statsOf = (final, ivs, nature, evs) => calcStats(S[final].baseStats, ivs, evs, 100, nature, rules);
   const score = (w, stats) => Object.keys(w).reduce((n, k) => n + w[k] * stats[k], 0);
-  // where a specimen is between its species' worst (0) and best (1), from the side it hits harder with
-  const sides = new Map();
-  function sidesOf(final, ability) {
-    const key = `${final}/${ability}`;
-    if (!sides.has(key)) {
-      const e = strongest(final, ability), one = (k) => {
-        const { weights: w, evs } = rulesFor(final, e, ability, k), lows = [], highs = [];
-        for (let n = 0; n < NATURES.length; n++) { lows.push(score(w, statsOf(final, same(0), n, evs))); highs.push(score(w, statsOf(final, same(31), n, evs))); }
-        return { w, evs, low: Math.min(...lows), high: Math.max(...highs) };
-      };
-      const atk = one("atk"), spa = one("spa");
-      // (each attacking stat with the EVs it would have, to tell which hits harder)
-      sides.set(key, { e, atk, spa, evs: { ...NO_EVS, atk: atk.evs.atk, spa: spa.evs.spa } });
-    }
-    return sides.get(key);
+  // What a specimen is measured with, the same for all of its species: the weights, the EVs of the two
+  // stats to train, and its attack, that counts for how hard the stronger of the two hits (stat ×
+  // move), written as the stat the species attacks with. No side to choose: one that attacks from the
+  // other side is on the same scale, and a better IV never makes the grade worse.
+  // e: the moves' strength, when it is the specimen's own (Unown's Hidden Power)
+  const scales = new Map();
+  function scaleOf(final, ability, e = null) {
+    const key = e ? null : `${final}/${ability}`;
+    if (key && scales.has(key)) return scales.get(key);
+    e ??= strongest(final, ability);
+    const side = sideOf(final, e, ability), { weights: w, evs: its, first, second } = rulesFor(final, e, ability, side);
+    const evs = { ...its, atk: its[side], spa: its[side] }, rest = Object.keys(w).filter((k) => !isAttack(k));
+    const hit = (atk, spa) => (w[side] ? (w[side] * Math.max(e.atk * atk, e.spa * spa)) / (e[side] || 1) : 0);
+    const total = (stats) => rest.reduce((n, k) => n + w[k] * stats[k], hit(stats.atk, stats.spa));
+    const ends = (v) => NATURES.map((_, n) => total(statsOf(final, same(v), n, evs)));
+    // the plan as it is for who attacks from side k: the same stats to train, what a point of its attack counts
+    const as = (k) => ({ first: first.map((x) => (x === side ? k : x)), second: second === side ? k : second, evs: { ...evs, [OTHER[k]]: 0 },
+      weights: Object.fromEntries(Object.entries(w).map(([x, v]) => (x === side ? [k, (v * e[k]) / (e[side] || 1)] : [x, v]))) });
+    const out = { e, w, evs, rest, hit, total, as, low: Math.min(...ends(0)), high: Math.max(...ends(31)) };
+    if (key) scales.set(key, out);
+    return out;
   }
+  // where a specimen is between its species' worst (0) and best (1)
   function position(final, ability, ivs, nature) {
-    const x = sidesOf(final, ability), hits = statsOf(final, ivs, nature, x.evs), side = x.e.atk * hits.atk >= x.e.spa * hits.spa ? x.atk : x.spa;
-    return (score(side.w, statsOf(final, ivs, nature, side.evs)) - side.low) / (side.high - side.low);
+    const x = scaleOf(final, ability);
+    return (x.total(statsOf(final, ivs, nature, x.evs)) - x.low) / (x.high - x.low);
   }
   // The positions of every possible specimen (six IVs, 25 natures, all equally likely), as shares of
-  // BINS steps: exact but for the step. For each nature, the stats other than the two attacking ones
-  // add up one at a time; the attacking ones are taken together, because they choose the side.
-  const BINS = 256, spreads = new Map();
+  // BINS steps: exact but for the step. For each nature, the two attacking IVs together (the stronger
+  // attack counts), then the other stats one at a time.
+  const BINS = 256, ONE = Float64Array.of(1), spreads = new Map();
   function spread(final, ability) {
     const key = `${final}/${ability}`;
     if (spreads.has(key)) return spreads.get(key);
-    const x = sidesOf(final, ability), total = new Float64Array(BINS + 1), byIv = Array.from({ length: 32 }, (_, v) => same(v));
+    const x = scaleOf(final, ability), total = new Float64Array(BINS + 1), byIv = Array.from({ length: 32 }, (_, v) => same(v)), unit = BINS / (x.high - x.low);
     const add = (to, from, by, share) => { // moves `from` up by `by` steps (a part of one splits in two)
       const lo = Math.floor(by), up = by - lo;
       for (let i = 0; i < from.length; i++) {
@@ -305,27 +312,16 @@ function createIndex(catalog, rules, generation) {
     for (let n = 0; n < NATURES.length; n++) {
       if (n && !natureEffect(n)) continue; // (the five neutral ones are the same: counted at the first)
       const times = natureEffect(n) ? 1 : 5;
-      const hits = byIv.map((ivs) => statsOf(final, ivs, n, x.evs)); // each stat for its 32 IVs
-      const pairs = { atk: new Map(), spa: new Map() }; // the attacking IVs, by the side they choose: { IV of that side: how many }
-      for (let a = 0; a < 32; a++) for (let c = 0; c < 32; c++) {
-        const k = x.e.atk * hits[a].atk >= x.e.spa * hits[c].spa ? "atk" : "spa", iv = k === "atk" ? a : c;
-        pairs[k].set(iv, (pairs[k].get(iv) ?? 0) + 1);
+      const at = byIv.map((ivs) => statsOf(final, ivs, n, x.evs)); // each stat for its 32 IVs
+      const start = x.rest.reduce((v, k) => v + x.w[k] * at[0][k], 0) - x.low;
+      let sum = new Float64Array(BINS + 1);
+      for (let a = 0; a < 32; a++) for (let c = 0; c < 32; c++) add(sum, ONE, Math.max(0, (start + x.hit(at[a].atk, at[c].spa)) * unit), 1 / 1024);
+      for (const k of x.rest) {
+        const next = new Float64Array(BINS + 1);
+        for (let v = 0; v < 32; v++) add(next, sum, x.w[k] * (at[v][k] - at[0][k]) * unit, 1 / 32);
+        sum = next;
       }
-      for (const k of ["atk", "spa"]) {
-        if (!pairs[k].size) continue;
-        const { w, evs, low, high } = x[k], unit = BINS / (high - low), at = byIv.map((ivs) => statsOf(final, ivs, n, evs));
-        // from each stat's lowest value up; what is left between the sum of those and `low` goes first
-        const rest = Object.keys(w).filter((s) => !isAttack(s));
-        let sum = new Float64Array(BINS + 1);
-        const start = (rest.reduce((v, s) => v + w[s] * at[0][s], 0) + (w[k] ?? 0) * at[0][k] - low) * unit;
-        add(sum, Float64Array.of(1), Math.max(0, start), 1);
-        for (const s of rest) {
-          const next = new Float64Array(BINS + 1);
-          for (let v = 0; v < 32; v++) add(next, sum, w[s] * (at[v][s] - at[0][s]) * unit, 1 / 32);
-          sum = next;
-        }
-        for (const [iv, count] of pairs[k]) add(total, sum, (w[k] ?? 0) * (at[iv][k] - at[0][k]) * unit, (times * count) / 1024 / NATURES.length);
-      }
+      for (let i = 0; i <= BINS; i++) total[i] += (sum[i] * times) / NATURES.length;
     }
     let run = 0;
     const below = total.map((v) => { const here = run + v / 2; run += v; return here; }); // (its own step counts half)
@@ -346,6 +342,11 @@ function createIndex(catalog, rules, generation) {
     return natureLists.get(key);
   }
 
+  // the best nature for that very specimen (among as good ones, the species')
+  function bestNature(final, ability, ivs) {
+    const of = natures(final, ability), at = NATURES.map((_, n) => position(final, ability, ivs, n)), top = Math.max(...at) - 1e-9;
+    return of.reduce((b, v, n) => (at[n] >= top && (b < 0 || v > of[b]) ? n : b), -1);
+  }
   // Where each nature stands for a specimen (ivs; left out: the average one): -1 the worst, 0 as a
   // neutral one, 1 the best (2: it, or one as good). By stats, not by percentile: that one flattens for
   // the specimens better, or worse, than nearly all. null: no order among them.
@@ -353,7 +354,7 @@ function createIndex(catalog, rules, generation) {
     const of = natures(final, ability);
     if (!of) return null;
     const at = NATURES.map((_, n) => (ivs ? position(final, ability, ivs, n) : (position(final, ability, same(15), n) + position(final, ability, same(16), n)) / 2));
-    const best = of.indexOf(Math.max(...of)), none = at[0], top = Math.max(...at), low = Math.min(...at);
+    const best = ivs ? bestNature(final, ability, ivs) : of.indexOf(Math.max(...of)), none = at[0], top = Math.max(...at), low = Math.min(...at);
     return at.map((v, n) => { const r = v >= none ? (v - none) / (top - none || 1) : (v - none) / (none - low || 1); return n === best || r > 0.99 ? 2 : r; });
   }
 
@@ -367,16 +368,16 @@ function createIndex(catalog, rules, generation) {
     const secret = M[HIDDEN_POWER] && { ...M[HIDDEN_POWER], type: own.typeId }, secretOn = secret && isSpecialMove(secret, rules) ? "spa" : "atk";
     const secretForce = own.power * (types.includes(own.typeId) ? 1.5 : 1) * (secretOn === "atk" ? (ATK_ABILITIES[ability] ?? 1) * (ability === HUSTLE ? 0.8 : 1) : 1);
     const p = profile(final, ability), only = p.oddity === "hiddenPower", e = only ? { atk: 0, spa: 0, [secretOn]: secretForce } : strongest(final, ability);
-    const plan = { atk: rulesFor(final, e, ability, "atk"), spa: rulesFor(final, e, ability, "spa") }, attacks = Math.max(e.atk, e.spa) > 0;
-    // how it does with some EVs (each side with its own, when it is the plan)
-    const read = (evsOf) => {
-      const by = { atk: statsOf(final, ivs, nature, evsOf("atk")), spa: statsOf(final, ivs, nature, evsOf("spa")) };
-      const side = e.atk * by.atk.atk >= e.spa * by.spa.spa ? "atk" : "spa", s = by[side];
-      return { attack: attacks ? side : null, stats: s, ...placeOf({ hits: e[side] * s[side], stands: { def: s.hp * s.def, spd: s.hp * s.spd } }) };
+    const x = scaleOf(final, ability, only ? e : null), attacks = Math.max(e.atk, e.spa) > 0;
+    // how it does with some EVs
+    const read = (evs) => {
+      const s = statsOf(final, ivs, nature, evs), side = e.atk * s.atk >= e.spa * s.spa ? "atk" : "spa";
+      return { side, attack: attacks ? side : null, stats: s, ...placeOf({ hits: e[side] * s[side], stands: { def: s.hp * s.def, spd: s.hp * s.spd } }) };
     };
-    const trained = read((k) => plan[k].evs), now = evs && read(() => evs), side = trained.attack ?? "atk", { first, second, weights } = plan[side];
+    const { side, ...strong } = read(x.evs), { first, second, weights, evs: its } = x.as(side);
+    const trained = { ...strong, stats: statsOf(final, ivs, nature, its) }, now = evs && read(evs);
     const beats = (v, n) => rarity(final, ability, position(final, ability, v, n));
-    const of = natures(final, ability), top = of && of.indexOf(Math.max(...of));
+    const top = only ? null : bestNature(final, ability, ivs);
     const grade = only ? null : { beats: beats(ivs, nature), letter: rarityGrade(beats(ivs, nature)), neutral: beats(ivs, 0), bestNature: top, withBest: beats(ivs, top),
       with31: Object.fromEntries(Object.keys(weights).filter((k) => ivs[k] < 31).map((k) => [k, beats({ ...ivs, [k]: 31 }, nature)])) };
     return { final, ability, first, second, weights, move: only || !attacks ? null : p.best[side], trained, now, grade,

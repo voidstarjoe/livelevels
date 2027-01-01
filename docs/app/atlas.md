@@ -75,12 +75,13 @@ Hustle count in the Atk; other Abilities only give a warning (Truant, Wonder Gua
 ## IVs and natures
 
 - **How much a point counts**: from 1 (its lowest base stat) to 2 (its highest), twice that for the first
-  stat to train. The attacking stat it doesn't use is left out. For a species that trains to resist, HP,
+  stat to train. Of the two attacking stats only the one it attacks with counts. For a species that trains to resist, HP,
   Def and SpD go from 1 to 2 by how much a point there makes it resist, not by the base stat.
 - **The EVs are in**: every specimen is taken with 252 EVs in each of the two stats to train, because a
   nature adds or takes a tenth of those points too.
 - **The attacking side** is the specimen's own: Atk or SpA, whichever hits harder with its IVs and nature
-  (and with the EVs, if attack is one of the two stats).
+  (and with the EVs, if attack is one of the two stats). What counts is the strength of that hit (stat × best move),
+  on the same scale for every specimen of the species, whichever side it comes from.
 - **Natures**: for each one, how many specimens of the species it beats with average IVs, among all the
   possible ones (every IV from 0 to 31, 25 natures, all equally likely).
 

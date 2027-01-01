@@ -37,7 +37,10 @@ Where it is:
 2. **Each stat has a weight**: how much a point there counts for that species. The weights, and the two stats
    to train, are the species' own, the same the Atlas shows ([how they are chosen](atlas.md#ivs-and-natures)).
 3. **Its level-100 stats are added up by weight**, with 252 EVs in the two stats to train. The EVs it has now
-   don't change the grade: only its IVs and its nature do.
+   don't change the grade: only its IVs and its nature do. Its attack counts for how hard the stronger of the two
+   hits, Atk or SpA with the best move of each, on one scale: a special Dragonite and a physical one are compared by
+   the strength of the hit, not by the stat. So a nature that raises Atk does little for a species that hits as
+   hard with SpA anyway.
 4. **That sum is compared with the one of every possible specimen** of the species.
 
 ### More than one final form

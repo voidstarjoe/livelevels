@@ -127,6 +127,38 @@ test("one Pokemon: trained and as it is now, its grade and what changes it", () 
   assert.ok(poor.grade.with31.spa > poor.grade.with31.def, "SpA is what it misses most");
 });
 
+test("one Pokemon: a better IV never makes the grade worse, and its best nature is never worse than its own", () => {
+  const c = madeUp(); // the Grown hits as hard from both sides: Earthquake 100 with Atk 110, Beam 155 with SpA 60
+  c.moves[95] = move("Beam", 0, 155, 100, "special"); c.species[2].learnset = [[1, 95]];
+  const games = [[c, GAME, 400]];
+  for (const [name, generation, physicalSpecial] of GAMES) if (existsSync(`${DIR}/catalog-${name}.json`)) games.push([read(`catalog-${name}.json`), { generation, rules: { physicalSpecial } }, 12]);
+  let seed = 5;
+  const random = (n) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return Math.floor(((seed >>> 8) / 16777216) * n); };
+  for (const [catalog, game, times] of games) {
+    const x = speciesIndex(catalog, game), sides = new Set();
+    for (const f of x.finals) for (let i = 0; i < times; i++) {
+      const ivs = Object.fromEntries(["hp", "atk", "def", "spe", "spa", "spd"].map((k) => [k, random(32)])), nature = random(25), k = Object.keys(ivs)[random(6)];
+      const a = x.specimen(f, { ivs, nature }), b = x.specimen(f, { ivs: { ...ivs, [k]: Math.min(31, ivs[k] + 1 + random(8)) }, nature });
+      if (f === 2 && game === GAME) sides.add(a.trained.attack);
+      if (!a.grade) continue;
+      const who = `${catalog.species[f].name} ${NATURES[nature]} ${JSON.stringify(ivs)} ${k}`;
+      assert.ok(b.grade.beats >= a.grade.beats - 1e-9, `${who}: ${a.grade.beats} -> ${b.grade.beats}`);
+      assert.ok(a.grade.withBest >= a.grade.beats - 1e-9, `${who}: best ${NATURES[a.grade.bestNature]} ${a.grade.withBest} < ${a.grade.beats}`);
+    }
+    if (game === GAME) assert.equal(sides.size, 2, "both sides were tried");
+  }
+});
+
+test("one Pokemon: from either side, what counts is how hard it hits", () => {
+  const c = madeUp();
+  c.species[2].baseStats.spa = 110; c.moves[95] = move("Beam", 0, 100, 100, "special"); c.species[2].learnset = [[1, 95]]; // (the two sides alike)
+  const x = speciesIndex(c, GAME), ivs = (atk, spa) => ({ hp: 15, atk, def: 15, spe: 15, spa, spd: 15 });
+  const a = x.specimen(2, { ivs: ivs(30, 3), nature: 0 }), b = x.specimen(2, { ivs: ivs(3, 30), nature: 0 });
+  assert.deepEqual([a.trained.attack, b.trained.attack, a.first, b.first], ["atk", "spa", ["atk"], ["spa"]]);
+  assert.equal(a.grade.beats, b.grade.beats);
+  assert.deepEqual([NATURES[a.grade.bestNature], NATURES[b.grade.bestNature]], ["Adamant", "Modest"], "each its own best nature");
+});
+
 test("one Pokemon: Hidden Power is its own, and who has nothing else gets no grade", () => {
   const c = madeUp(), ivs = { hp: 31, atk: 31, def: 31, spe: 31, spa: 31, spd: 31 }; // Dark 70
   c.moves[237] = move("Hidden Power", 0, 1, 100, "special");

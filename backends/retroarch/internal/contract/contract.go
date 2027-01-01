@@ -119,6 +119,17 @@ type Battle struct {
 	Trainer *Trainer `json:"trainer"`
 	Second  *Second  `json:"second,omitempty"`
 	Ally    *Ally    `json:"ally,omitempty"`
+	Safari  *Safari  `json:"safari,omitempty"`
+}
+
+// Safari: a battle of the Safari Zone; null what the backend doesn't read in this game.
+type Safari struct {
+	Balls     *int `json:"balls"`
+	Catch     *int `json:"catch"`
+	CatchBase *int `json:"catchBase"`
+	Flee      *int `json:"flee"`
+	Angry     *int `json:"angry"`
+	Eating    *int `json:"eating"`
 }
 
 // Second: another opponent beside the first; their Pokemon follow the first one's in the list.

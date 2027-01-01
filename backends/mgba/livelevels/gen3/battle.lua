@@ -9,7 +9,8 @@ local BATTLE_MON_SIZE = 0x58 -- struct BattlePokemon
 
 function B.inBattle() return (ctx.r8(ctx.addr.gMainInBattle) & 2) ~= 0 end
 
--- { kind = "wild"|"trainer", double = bool, player = {slot -> battler}, opponent = {...} }
+-- { kind = "wild"|"trainer", double = bool, nobody = bool (no Pokemon of the player's on the
+-- field: the Safari Zone…), player = {slot -> battler}, opponent = {...} }
 -- Slots are 1-based party positions; battlers 0/2 are the player's, 1/3 the opponent's.
 function B.state()
   local a = ctx.addr
@@ -17,12 +18,24 @@ function B.state()
   local n = ctx.r8(a.battlersCount)
   if n ~= 2 and n ~= 4 then n = 2 end
   local s = { kind = (flags & 8) ~= 0 and "trainer" or "wild", double = (flags & 1) ~= 0,
-    player = {}, opponent = {} }
+    nobody = (flags & ctx.profile.nobodyFlags) ~= 0, player = {}, opponent = {} }
   for b = 0, n - 1 do
     local slot = ctx.r16(a.battlerPartyIdx + b * 2) + 1
-    if b % 2 == 0 then s.player[slot] = b else s.opponent[slot] = b end
+    if b % 2 == 0 then if not s.nobody then s.player[slot] = b end else s.opponent[slot] = b end
   end
   return s
+end
+
+-- A battle of the Safari Zone (bit 7): { balls, catch, catchBase, flee, angry, eating } (docs/dev/
+-- README.md); empty where the profile doesn't say where they are. nil: another battle.
+function B.safari(foeSpecies)
+  local a, p = ctx.addr, ctx.profile
+  if ctx.r32(a.battleTypeFlags) & 0x80 == 0 then return nil end
+  local s = a.battleStructPtr and ctx.r32(a.battleStructPtr) or 0
+  if s < 0x02000000 or s >= 0x02040000 - 0x200 then return {} end
+  s = s + p.safariBytes
+  return { balls = ctx.r8(a.safariBalls), angry = ctx.r8(s), eating = ctx.r8(s + 1), flee = ctx.r8(s + 2),
+    catch = ctx.r8(s + 3), catchBase = ctx.r8(a.baseStats + foeSpecies * 28 + 8) * 100 // 1275 }
 end
 
 -- Battle copy of a Pokemon on the field. Stats/stages arrays are in the order

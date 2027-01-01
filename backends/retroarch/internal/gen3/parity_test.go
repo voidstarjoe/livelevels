@@ -198,7 +198,85 @@ func moments(p *Profile) (out []ram) {
 		add(func(r ram) { r.at(q)[0] = 0 })
 	}
 	add(func(r ram) { r.at(p.Addr.PlayerPartyCount)[0] = 9 })
+	for _, flags := range []uint32{0x84, 0x204} {
+		out = append(out, alone(rd, p, flags)...)
+	}
 	return append(out, make(ram, 0x48000))
+}
+
+// alone: a wild battle with these gBattleTypeFlags as it goes in the Safari Zone: the last
+// battle's data still there for both sides, the opponent's in place, the player's zeroed.
+func alone(rd *rand.Rand, p *Profile, flags uint32) []ram {
+	a := &p.Addr
+	r := makeRAM(rd, p, true, false, false)
+	r.u32(a.BattleTypeFlags, flags)
+	on := func(battler, party uint32) {
+		makeMon(rd, r.at(party)[:100], species(rd))
+		m := decode(r.at(party)[:100])
+		r.u16(a.BattleMons+battler*battleMonSize, m.species())
+		r.u32(a.BattleMons+battler*battleMonSize+0x48, m.pid())
+	}
+	on(0, a.PlayerParty)
+	on(1, a.EnemyParty)
+	if p.Addr.BattleStructPtr != 0 {
+		r.u32(a.BattleStructPtr, 0x02000010)
+		copy(r.at(0x02000010 + p.SafariBytes)[:4], []byte{6, 0, 5, 18})
+		r.at(a.SafariBalls)[0] = 29
+	}
+	stale, zeroed := slices.Clone(r), slices.Clone(r)
+	stale.at(a.BattleMons + battleMonSize + 0x48)[0] ^= 1
+	clear(zeroed.at(a.BattleMons)[:battleMonSize])
+	lost := slices.Clone(r) // (the game's block not there)
+	if a.BattleStructPtr != 0 {
+		lost.u32(a.BattleStructPtr, 0)
+	}
+	return []ram{stale, r, zeroed, lost}
+}
+
+// The Safari Zone, and FRLG's catching lesson: nobody of the player's on the field. Only the
+// opponent is waited for; the player's data left from the last battle are not theirs.
+func TestNobodyOnTheField(t *testing.T) {
+	for _, p := range Profiles {
+		for flags, nobody := range map[uint32]bool{0x84: true, 0x204: p.ID == "frlgplus", 4: false} {
+			rom, err := newROM(p, fakeROM(p), 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			l := NewLive(rom)
+			got := ""
+			for _, r := range alone(rand.New(rand.NewSource(5)), p, flags) {
+				_, _, live, err := l.Refresh(r, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got += fmt.Sprint(live.Battle.Pending)
+				for _, x := range live.Battle.Active {
+					got += " " + x.Side
+				}
+				if s := live.Battle.Safari; s != nil {
+					got += " safari"
+					if s.Balls != nil {
+						got += fmt.Sprint(" ", *s.Balls, *s.Angry, *s.Eating, *s.Flee, *s.Catch)
+					}
+				}
+				got += "; "
+			}
+			want := "true player; false player opponent; true opponent; false player opponent; "
+			if nobody {
+				safari, lost := "", ""
+				if flags == 0x84 {
+					safari, lost = " safari", " safari"
+					if p.ID == "frlgplus" {
+						safari += " 29 6 0 5 18"
+					}
+				}
+				want = "true; false opponent" + safari + "; false opponent" + safari + "; false opponent" + lost + "; "
+			}
+			if got != want {
+				t.Errorf("%s, flags %#x: %s", p.ID, flags, got)
+			}
+		}
+	}
 }
 
 // fakeROM: random bytes, with what the game's tables need to make sense.

@@ -1,6 +1,7 @@
 // DOM rendering of the data: one card per Pokemon (header with icon, types,
 // names and nature; IV radar chart; stats table, EXP bar, Hidden Power,
 // ability, analysis, EV yield). Mobile first: see styles.css.
+import { safariOdds } from "./lib/safari.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, battleStat,
   expProgress, hpBar, HP_BAR_PIXELS, hitChance, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState } from "./lib/mechanics.js";
 import { judge, ranksOf, natureEffectOn } from "./lib/judge.js";
@@ -196,6 +197,33 @@ export function stageChart(b, t, rival = null, statusEl = null, abilityId = null
       row(t("eva"), eva, `${hitChance(rAcc, eva)}%`)),
     el("div", { class: "stage-row status-row" }, el("span"), el("span", { class: "status-slot" }, statusEl), el("span")));
 }
+
+// A wild Pokemon of the Safari Zone: what each throw does (lib/safari.js), its state and the Balls
+// left; in place of the stages, which nothing changes there. null: another battle, or not known.
+export function safariPanel({ snap, t, onAbout }) {
+  const s = snap.battle?.safari, odds = safariOdds(s);
+  if (!odds) return null;
+  const pct = (x) => Math.round(x * 100), best = Math.max(...Object.values(odds).map((o) => pct(o.all)));
+  // an underlined text: a tap tells what it is (and only that: the card under it has its own)
+  const about = (content, title, lines) => {
+    const b = el("button", { type: "button", class: "about" }, el("span", { class: "tapme" }, content));
+    b.addEventListener("click", (e) => { e.stopPropagation(); onAbout?.(title, lines); });
+    return b;
+  };
+  const head = (key) => el("th", {}, about(t("safari." + key), t("safari." + key), [t(`safari.${key}.about`), t(key === "all" ? "safari.all.best" : "safari.throws.about")]));
+  const [state, turns] = s.angry ? ["angry", s.angry] : s.eating ? ["eating", s.eating] : ["watching", 0];
+  return el("div", { class: "stages safari" },
+    el("div", { class: "safari-top" }, el("span", {}, t("safari.zone")), el("span", {}, el("b", {}, String(s.balls)), " ", t(s.balls === 1 ? "safari.ball" : "safari.balls"))),
+    el("table", {}, el("tbody", {}, el("tr", {}, el("th", {}), ["catch", "flee", "all"].map(head)),
+      ["ball", "rock", "bait"].map((k) => el("tr", { class: pct(odds[k].all) === best ? "best" : null }, el("th", {}, t("safari." + k)),
+        ["catch", "flee", "all"].map((c) => el("td", {}, `${pct(odds[k][c])}%`)))))),
+    el("div", { class: "safari-state" }, about(turns ? [el("b", {}, t("safari." + state)), " ", t(turns === 1 ? "safari.turn" : "safari.turns", { n: turns })] : t("safari.watching"),
+      t("safari." + state), [t(`safari.${state}.about`), turns ? t("safari.turns.about") : null])));
+}
+// Nobody of yours on the field (the Safari Zone, the old man's lesson): your name in their place,
+// and what the two halves are divided by
+export const nobody = (snap) => el("div", { class: "nobody" }, el("span", { class: snap.save?.playerFemale ? "ot-f" : "ot-m" }, snap.save?.playerName ?? ""));
+export const dividerText = (snap, t) => (snap.battle?.safari ? t("safari.zone").toUpperCase() : "VS");
 
 // The room of an EXP bar where there is none (an ally's Pokemon beside yours)
 export const expPlace = () => el("div", { class: "gbar exp no-exp", "aria-hidden": "true" });
@@ -648,7 +676,7 @@ export function monCard(mon, label, ctx) {
   const radar = foeOfTrainer ? matchupWrap(sp, catalog, t, !!ctx.battle) : chartWrap(mon, ctx,
     ivRadar(mon.ivs, { ivMax, verdict: result?.tier ?? null, center: verdictLines(result, ctx), compact: !!ctx.battle, unknown }), unknown);
   const stages = ctx.battle
-    ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null;
+    ? (!ctx.own && !ctx.ally && safariPanel(ctx)) || stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null;
   // (a trainer's Pokemon on the field: the damage radar above the stage chart, not beside it; an
   // ally's beside it, as on your cards: they share the row's heights)
   const viz = radar || stages
@@ -816,7 +844,7 @@ export function battleCard(mon, ctx, onOpen) {
     ivRadar(mon.ivs, { ivMax: snap.game?.rules?.ivMax ?? 31, verdict, center: verdictLines(result, ctx), compact: true, unknown: foeOfTrainer }), foeOfTrainer);
   const fallback = verdict ? el("div", { class: "iv-fallback" }, el("span", { class: "muted" }, "IV"),
     el("span", { class: tierClass(verdict) }, verdictText(result, ctx))) : null;
-  const stages = withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null, mon, ctx);
+  const stages = (ctx.onField && !ctx.own && !ctx.ally && safariPanel(ctx)) || withEvs(ctx.battle ? stageChart(ctx.battle, t, ctx.rival ?? null, statusBadge(ctx.battle.status, ctx.battle.hp), abilityOf(snap.catalog, mon)?.id) : null, mon, ctx);
   const viz = el("div", { class: "viz" + (stages ? " battle" : "") }, radar, fallback, stages);
   // the back (ctx.onFlip: the Battle screen's own state): the moves only, behind the charts
   const flip = !!ctx.onFlip;

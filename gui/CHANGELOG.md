@@ -33,6 +33,8 @@ taught by people in the game are counted.
   some evolutions need.
 - **Natures in color**, by how much they suit the Pokémon: from red to green, purple the best.
 - **A tap on a Pokémon's name** opens its species in the Atlas.
+- **Safari Zone** (FRLG+): in battle and on the wild Pokémon's card, the chance to catch it and that it flees, now and after a
+  Rock or a Bait, which throw is the best, and how long it stays angry or eating. It needs the mGBA script 0.4.0, if you use that one.
 
 ### Changed
 - The grades are not the ones of before: the scale is another. The PC's list orders and filters by the new
@@ -44,8 +46,11 @@ taught by people in the game are counted.
 - Computer: a Pokémon's page is laid out alike for yours, the wild ones and the trainers': nothing moves from one
   to the next.
 - Computer: *Games* is at the bottom of the sidebar; the list on the left shows the gender.
+- Computer, in battle: *VS* is only in the list on the left, no longer between the two halves too.
 
 ### Fixed
+- Safari Zone: the Battle screen kept loading. With none of your Pokémon on the field it shows the wild one and
+  your name.
 - Android 17: the app could not connect to the computer and stayed on "connecting".
 - Phones: the party bars on the Battle screen did not mark the Pokémon shown.
 - Phones, double battles: the held item was above the EXP bar; on a card's back, all four moves fit without

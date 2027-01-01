@@ -8,10 +8,14 @@ the app's version and its text goes into the app's GitHub release.
 
 ### New
 - The game's data include the moves taught by people (move tutors), for the Atlas and the grades.
+- FRLG+, Safari Zone: the Balls left, how likely the wild Pokémon is to be caught and to flee, its anger and its
+  eating: app 0.5.0 shows what each throw is worth.
 
 ### Fixed
 - Pokémon White: at the end of a battle the party could show for a moment the HP and EXP from before
   it, so the bars moved again on the Party screen.
+- FRLG+, Emerald: in the Safari Zone the battle never started for the app, which kept loading. The old man's
+  catching lesson (FRLG+) no longer shows your first Pokémon as if it were fighting.
 
 ## 0.4.0 (2026-12-28)
 

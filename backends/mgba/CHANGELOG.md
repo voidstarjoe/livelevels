@@ -11,6 +11,12 @@ Works with app 0.1.0 and later (contract v2).
 ### New
 - The game's data include the moves taught by people (move tutors): app 0.5.0 counts them in the Atlas and in the
   grades.
+- FRLG+, Safari Zone: the Balls left, how likely the wild Pokémon is to be caught and to flee, its anger and its
+  eating: app 0.5.0 shows what each throw is worth.
+
+### Fixed
+- Safari Zone: the battle never started for the app, which kept loading. The old man's catching lesson (FRLG+)
+  no longer shows your first Pokémon as if it were fighting.
 
 ## 0.3.1 (2026-12-28)
 

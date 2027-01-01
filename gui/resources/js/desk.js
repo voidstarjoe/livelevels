@@ -4,7 +4,7 @@
 // chart at once (no taps to cycle), sized to the room; picking VS shows the field: one pane
 // per Pokemon on the field with what changes turn by turn. Its CSS is desk.css.
 import { el, monIcon, hpBlock, expBlock, expPlace, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, GROWTH, GROWTH_KEY, stageChart, evStrip, ivStrip, damageStrip, hiddenTag,
-  analysisPieces, finalName, natureLine, natureStyle, ivLine, shareText, trainText, richText } from "./view.js";
+  safariPanel, nobody, dividerText, analysisPieces, finalName, natureLine, natureStyle, ivLine, shareText, trainText, richText } from "./view.js";
 import { judge, ranksOf, rarityGrade } from "./lib/judge.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, slowedByParalysis,
   hpBar, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress, HP_BAR_PIXELS } from "./lib/mechanics.js";
@@ -23,7 +23,7 @@ const FACTOR_TIERS = { 0: "E-", 0.25: "E+", 0.375: "D-", 0.5: "D+", 0.75: "C-", 
 
 // what is picked: the party view's key (o<slot> yours, e<slot> the opponent's, "vs" the field);
 // the PC / Day Care pick is main.js's (an index in its list)
-const state = { sel: null, lastShown: null, wasBattle: false, ownField: null, chartPick: {} };
+const state = { sel: null, lastShown: null, wasBattle: false, ownField: null, before: null, chartPick: {} };
 
 // ---------------------------------------------------------------- charts
 // Drawn at their real pixel size into the room they get (text stays the same size), then cut to
@@ -312,6 +312,17 @@ function fitList() {
 }
 // draws what the detail shows; animate = the entrance (a new Pokemon picked), not on a snapshot or a resize
 export function deskDraw(animate = false) {
+  drawDetail(animate);
+  placeSafari();
+}
+// the Safari Zone's numbers: in the room of the EVs' chart (a wild one has none), as it came out
+function placeSafari() {
+  const panel = $("dwrap")?.querySelector?.(".cols .safari"), room = panel?.closest(".col")?.querySelector(".draw");
+  if (!room) return;
+  if (panel.parentElement !== room.parentElement) room.after(panel);
+  Object.assign(panel.style, { top: `${room.offsetTop}px`, left: `${room.offsetLeft}px`, width: `${room.offsetWidth}px`, height: `${room.offsetHeight}px` });
+}
+function drawDetail(animate) {
   const det = $("ddetail");
   if ($("dlist")) fitList();
   if (!det || det.hidden || !det.clientWidth) return;
@@ -392,7 +403,7 @@ function whoBlock(mon, ctx) {
 }
 // the stage chart, the phone's (view.js stageChart): a row per stat, a bar from the zero line left or
 // right, the stat as the turn uses it at the end. No status under it: it is on the icon.
-const stagesBlock = (b, ctx, abilityId) => el("div", { class: "stg" }, stageChart(b, ctx.t, ctx.rival ?? null, null, abilityId));
+const stagesBlock = (b, ctx, abilityId) => el("div", { class: "stg" }, (b.side === "opponent" && safariPanel(ctx)) || stageChart(b, ctx.t, ctx.rival ?? null, null, abilityId));
 // the moves: type (3 letters), name, Cat, Pow, Acc, PP; on the field a × column per Pokemon of the
 // other side (STAB × type chart, headed by its icon)
 // (atLeast: with fewer moves, empty rows keep the room of that many)
@@ -556,6 +567,8 @@ function monPage(mon, ctx) {
           line(t("fact.hiddenPower"), !!hp, hp ? `${catalog.types[hp.typeId] ?? "#" + hp.typeId} ${hp.power}` : "\u00a0"))),
       col(t("desk.training"), known ? drawEl("ev", evHist(mon.evs ?? {}), `${sum(mon.evs)} / ${rules?.evCapTotal ?? 510} EVs`) : drawEl("ev", evHist(null), t("desk.evsUnknown")),
         statsTable(mon, ctx),
+        // (a Safari Zone one: over the EVs' room, see placeSafari)
+        ctx.battle && !ctx.own && !ctx.ally ? safariPanel(ctx) : null,
         x ? el("div", { class: "strength" + (j ? "" : " room"), "aria-hidden": j ? null : "true" }, x.strength()) : null,
         el("dl", { class: "an" }, shape ? line(t("qa.l.train"), !!j, el("b", { class: "key" }, trainText(shape))) : null,
           GROWTH[g] ? line(t("origin.growth"), true, growthTexts(catalog, t)[g], growthTexts(catalog, t)) : null)),
@@ -578,7 +591,7 @@ function eggDetail(mon, ctx) {
       el("div", { class: "panel" }, el("h2", {}, t("back.details")), dl),
       el("div", { class: "panel" }, el("h2", {}, t("back.moves"), " ", el("span", { class: "muted note" }, `(${t("back.ifCollectedNow")})`)), movesTable(mon, ctx))));
 }
-// the field: the opponent's half above, VS, yours below; a pane per Pokemon on the field
+// the field: the opponent's half above, a line, yours below; a pane per Pokemon on the field
 function fieldView(env) {
   const { snap, t } = env, rules = snap.game?.rules, dbl = !!snap.battle.double;
   wrapEl().className = "dwrap field" + (dbl ? " dbl" : "");
@@ -638,11 +651,13 @@ function fieldView(env) {
           own || ctx.ally || !sp ? null : el("div", { class: "r" }, el("span", { class: "fl" }, t("battle.yield")), el("b", {}, evYieldText(sp.evYield, t))))));
     return p;
   };
-  const half = (side) => el("div", { class: "half" }, env.fieldOrder(env.active, side).map((a) => {
+  const ownField = env.fieldOrder(env.active, "player");
+  const half = (side) => el("div", { class: "half" }, side === "player" && !ownField.length ? nobody(snap) : env.fieldOrder(env.active, side).map((a) => {
     const m = monOf(snap, a);
     return m ? pane(m, a) : null;
   }));
-  wrapEl().replaceChildren(half("opponent"), el("div", { class: "vsdiv" }, el("b", {}, "VS")), half("player"));
+  wrapEl().replaceChildren(half("opponent"), // (a plain line: VS, or SAFARI ZONE, is in the list)
+    el("div", { class: "vsdiv" }), half("player"));
 }
 
 // the party list: your team (and an ally's, under their name); in a battle VS (= the field) and the opponent's team at the bottom
@@ -680,7 +695,7 @@ function renderList(env) {
     env.ally.length ? [team(snap.battle.ally?.trainer?.name || t("view.ally")), env.ally.map((m) => row(m, "ally"))] : null),
     // (redrawn at every snapshot: the delay keeps the 2 s glow going from where it was)
     el("button", { type: "button", class: "dvs" + (state.sel === "vs" ? " on" : ""), "data-key": "vs" },
-      el("b", { style: `animation-delay:-${Math.round(performance.now() % 2000)}ms` }, "VS")),
+      el("b", { style: `animation-delay:-${Math.round(performance.now() % 2000)}ms` }, dividerText(snap, t))),
     // the opponent's, under whose they are
     el("div", { class: "team foe-team" }, opponentTeams(snap).map((x) => [
       team(!env.trainer ? t("desk.wild") : trainerName(x.trainer) || t("view.opponent")), x.mons.map((m) => row(m, "opponent"))])));
@@ -699,8 +714,9 @@ const SIDE = { o: "player", a: "ally", e: "opponent" };
 export function deskParty(env) {
   const keys = [...env.party.map((m) => "o" + m.slot), ...(env.inBattle ? [...env.ally.map((m) => "a" + m.slot), "vs", ...env.foes.map((m) => "e" + m.slot)] : [])];
   const fieldOwn = env.active.filter((a) => a.side === "player").map((a) => "o" + a.slot);
-  if (env.inBattle && !state.wasBattle) state.sel = "vs"; // a battle starts: the field
-  if (!env.inBattle && state.wasBattle && (state.sel === "vs" || /^[ae]/.test(state.sel ?? ""))) state.sel = state.ownField ?? keys[0] ?? null;
+  // a battle starts: the field (when it ends: yours that was there; none was: the one looked at before)
+  if (env.inBattle && !state.wasBattle) { state.before = state.sel; state.ownField = null; state.sel = "vs"; }
+  if (!env.inBattle && state.wasBattle && (state.sel === "vs" || /^[ae]/.test(state.sel ?? ""))) state.sel = state.ownField ?? state.before ?? keys[0] ?? null;
   if (env.inBattle && fieldOwn.length) state.ownField = fieldOwn[0];
   if (!env.inBattle) state.chartPick = {};
   state.wasBattle = env.inBattle;

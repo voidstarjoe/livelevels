@@ -305,11 +305,12 @@ no other field (corrupted data, or wrong addresses for this ROM).
 |---|---|
 | `kind` | `"wild"` or `"trainer"` |
 | `double` | bool |
-| `pending` | true while the battle is starting and the Pokémon on the field are not decided yet (`active` may be empty) |
+| `pending` | true while the battle is starting and the Pokémon on the field are not decided yet (`active` may be empty). Once it is false, `active` has the opponent's side; the player's too, except where nobody of theirs fights (Gen 3: the Safari Zone, the old man's catching lesson in FRLG) |
 | `active` | array of `{ "side": "player"\|"opponent", "position": 0–3, "slot": int, "hp": {"current","max"}, "stats": stats (atk..spd, before stages), "stages": stats + `acc`, `eva` (−6..+6), "status", "sleepTurns", "moves" (as in Mon, from the battle copy: more current during a battle; its moves can also differ from the party's, e.g. after Transform or Mimic) }` |
 | `trainer` | object or null | trainer battles: `id`, `classId`, `className` (e.g. "LEADER"), `name` (e.g. "BROCK"; rivals: the name the player chose); null in wild battles |
 | `second` | object or null | another opponent beside the first (optional): `trainer` (as above), `firstSlot` (their Pokémon follow the first one's in `opponent.party`, from this slot) |
 | `ally` | object or null | who fights beside the player with Pokémon of their own (optional): `trainer` (as above), `party` (Mon[]), `active` (as above, `side` `"player"`, `slot` into this `party`). `battle.active` holds the player's own Pokémon and the opponents' only |
+| `safari` | object, optional | only in a battle of the Safari Zone (Gen 3), once it is not pending: `balls` (Safari Balls left), `catch` and `flee` (the game's factors of the moment, 0–20: the Ball's catch rate is `catch` × 1275 / 100, the chance to flee 5% × `flee` before anger or eating), `catchBase` (the species' own `catch`), `angry` and `eating` (turns left, 0 = not). FRLG's rules: a rock doubles `catch` (20 at most) until the anger ends, a bait halves it for good (3 at least); `flee` counts double when angry, a quarter when eating. Each is null where the backend doesn't read it (Emerald: all of them) |
 
 `slot` points into `party` (player side) or `opponent.party`. Stat stages are battle-only and
 reset when a Pokémon leaves the field.

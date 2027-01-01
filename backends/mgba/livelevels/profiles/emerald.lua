@@ -20,6 +20,9 @@ return {
     { addr = 0x0831B6DB + 1 * 13, text = "STENCH" },    -- gAbilityNames[1]
   },
   -- (the rivals, Brendan and May, have fixed names in the ROM: nothing to read from the save)
+  -- gBattleTypeFlags of the battles where no Pokemon of the player's is on the field: bit 7, the
+  -- Safari Zone (bit 9 is Wally's lesson here: he sends out a Zigzagoon, put in the party meanwhile)
+  nobodyFlags = 0x80,
   -- the Day Care (Route 117), in SaveBlock1: DaycareMon = BoxPokemon 80B, mail 56B, u32 steps
   -- @0x88; then offspringPersonality @0x118, stepCounter @0x11C (pokeemerald global.h)
   daycare = {

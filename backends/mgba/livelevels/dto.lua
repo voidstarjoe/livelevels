@@ -183,12 +183,13 @@ end
 -- also tells a stale gBattleMons apart: at the start of a battle the field
 -- indexes are set a moment before gBattleMons, which still holds the last
 -- battle's Pokemon (same species = a rematch); that side then isn't found
--- and the battle stays pending.
+-- and the battle stays pending. Where the player has nobody on the field (the
+-- Safari Zone…) only the opponent's side is waited for.
 local function readBattle(partyRaw, enemyRaw)
   if not battle.inBattle() then return json.null end
   local s = battle.state()
   local active = json.array()
-  local sides = 0
+  local sides = s.nobody and 1 or 0
   for _, side in ipairs({ { "player", s.player, partyRaw }, { "opponent", s.opponent, enemyRaw } }) do
     local found = false
     for _, b in pairs(side[2]) do
@@ -211,7 +212,11 @@ local function readBattle(partyRaw, enemyRaw)
     if found then sides = sides + 1 end
   end
   table.sort(active, function(a, b) return a.position < b.position end)
-  return { kind = s.kind, double = s.double, pending = sides < 2, active = active,
+  local safari = sides == 2 and battle.safari(ctx.r16(ctx.addr.battleMons + 0x58)) or nil
+  if safari then
+    for _, k in ipairs({ "balls", "catch", "catchBase", "flee", "angry", "eating" }) do safari[k] = safari[k] or json.null end
+  end
+  return { kind = s.kind, double = s.double, pending = sides < 2, active = active, safari = safari,
     trainer = s.kind == "trainer" and battle.trainer() or json.null }
 end
 

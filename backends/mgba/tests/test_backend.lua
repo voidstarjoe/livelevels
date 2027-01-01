@@ -380,6 +380,49 @@ do
 end
 
 ------------------------------------------------------------------------
+-- Nobody of the player's on the field: the Safari Zone (bit 7; the game zeroes
+-- gBattleMons[0]) and the old man's lesson (bit 9; it holds the player's first
+-- one, never sent out). Only the opponent's side is waited for
+------------------------------------------------------------------------
+do
+  local a = ctx.addr
+  local r16, r32 = emu.read16, emu.read32
+  local flags, zeroed, stale
+  emu.read16 = function(s, x) if zeroed and x == a.battleMons then return 0 end return r16(s, x) end
+  emu.read32 = function(s, x)
+    if x == a.battleTypeFlags then return flags end
+    if x == a.battleStructPtr then return 0x02000010 end
+    if zeroed and x == a.battleMons + 0x48 then return 0 end
+    if stale and x == a.battleMons + 0x58 + 0x48 then return r32(s, x) ~ 1 end
+    return r32(s, x)
+  end
+  local r8, bytes = emu.read8, { 6, 0, 5, 18 } -- rock, bait, escape, catch
+  emu.read8 = function(s, x)
+    if x == a.safariBalls then return 29 end
+    return bytes[x - 0x02000010 - ctx.profile.safariBytes + 1] or r8(s, x)
+  end
+  local function battleOf() return D.decode(json.encode(dto.build({ backend = {}, gameCode = "AGB-BPRE", state = "ok" }))).battle end
+  for _, c in ipairs({ { 0x84, true }, { 0x84, false }, { 0x204, false } }) do
+    flags, zeroed, stale = c[1], c[2], false
+    local b = battleOf()
+    assert(b.kind == "wild" and not b.double and b.pending == false and #b.active == 1 and b.active[1].side == "opponent",
+      ("flags 0x%x: the opponent alone on the field"):format(flags))
+    local sf = b.safari
+    if flags == 0x84 then
+      assert(sf.balls == 29 and sf.angry == 6 and sf.eating == 0 and sf.flee == 5 and sf.catch == 18
+        and sf.catchBase == r8(emu, a.baseStats + r16(emu, a.battleMons + 0x58) * 28 + 8) * 100 // 1275, "the Safari Zone's numbers")
+    else assert(sf == nil, "not the Safari Zone") end
+    stale = true
+    b = battleOf()
+    assert(b.pending == true and #b.active == 0, "the last battle's opponent: still pending")
+  end
+  flags, zeroed, stale = 4, true, false
+  assert(battleOf().pending == true, "any other battle waits for the player's too")
+  emu.read8, emu.read16, emu.read32 = r8, r16, r32
+  print("OK: nobody of the player's on the field")
+end
+
+------------------------------------------------------------------------
 -- The in-battle party menu reorders gPlayerParty while it is open (the
 -- active Pokemon first): the field is still found (by personality) and the
 -- party keeps its order; a read halfway through the swap is ignored

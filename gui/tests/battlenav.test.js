@@ -304,3 +304,31 @@ test("a battle starting and ending while on Box: no screen change, only the butt
   assert.equal(shown(), "box");
   assert.equal(main().className, "");
 });
+
+test("nobody of yours on the field (the Safari Zone): your name in your half, SAFARI ZONE between; then the card you were on", () => {
+  send();
+  click("main");
+  if (shown() !== "party") click("main");
+  partyTrack().scrollLeft = 200; // looking at your 3rd Pokemon
+  const safari = { balls: 29, catch: 9, catchBase: 9, flee: 5, angry: 0, eating: 0 };
+  const wild = { kind: "wild", trainer: null, double: false, pending: false, active: [field("opponent", 1)] };
+  const has = (e, cls) => e.findAll((x) => (x.className ?? "").split?.(" ").includes(cls)).length > 0;
+  send({ battle: { ...wild, pending: true, active: [] } });
+  assert.ok(has(btrack(1), "spinner"), "starting: the spinner, as ever");
+  send({ battle: { ...wild, safari } });
+  assert.equal(shown(), "battle");
+  assert.ok(!has(dom.battle, "spinner"), "nothing to wait for");
+  assert.ok(fieldTile(0), "the wild one on the field");
+  assert.equal(btrack(1).children[0].className, "nobody");
+  assert.equal(btrack(1).textContent, ex.save.playerName);
+  assert.deepEqual(halves().map((h) => h.children.length), [2, 1], "no party bar in the empty half");
+  assert.equal(dom.battle.children[1].textContent, "SAFARI ZONE");
+  assert.deepEqual(tracks().map((t) => has(t, "safari")), [false, true], "the odds on the wild one's card only");
+  assert.ok(has(fieldTile(0), "safari") && !has(fieldTile(0), "stage-row"), "and on its Battle card, in place of the stages");
+  send({ battle: wild }); // (the old man's lesson)
+  assert.equal(dom.battle.children[1].textContent, "VS");
+  assert.ok(has(btrack(1), "nobody") && !has(tracks()[1], "safari"));
+  send();
+  assert.equal(shown(), "party");
+  assert.equal(partyTrack().scrollLeft, 200, "the card you were on before the battle");
+});

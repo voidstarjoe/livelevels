@@ -9,7 +9,7 @@
 // on Battle goes back to Party. Anywhere else the screen stays.
 import { createI18n, translatePage, LANGUAGES } from "./lib/i18n.js";
 import { isCompatible, battleSummary, fieldOrder, activeOnField, monOf, opponentNames, opponentTeams, trainerName, speciesName, iconName, hasHiddenAbilities, CONTRACT_VERSION } from "./lib/model.js";
-import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon, chartClasses, share, trainText } from "./view.js";
+import { el, monCard, battleCard, battleTile, boxRow, typeBadge, spinner, tierClass, monIcon, chartClasses, share, trainText, nobody, dividerText } from "./view.js";
 import { judge, setForms, formKey } from "./lib/judge.js";
 import { boxEntries, filterEntries, sortEntries, SORTS, GRADES, GRADE_OPS, NATURE_FITS, HP_TYPES, STAT_KEYS } from "./lib/boxlist.js";
 import { STAT_LABELS } from "./lib/mechanics.js";
@@ -844,7 +844,8 @@ function fillHalf(half, cards, double, started) {
 
 // At the end of a battle the party carousel shows the card you were on in
 // your row, or your Pokemon that was on the field (opponent's row, Battle screen).
-const battleNav = { ownOnField: [] };
+// None of yours was (the Safari Zone): the card shown before the battle.
+const battleNav = { ownOnField: [], before: null };
 
 // --- Box screen -----------------------------------------------------------
 // Every PC Pokemon in one list (lib/boxlist.js) with filters and sorting; a
@@ -1584,7 +1585,7 @@ function renderPage() {
     if (started) { battleFlipped.clear(); stripPick.clear(); } // a new battle: the cards' fronts
     // where you were when the battle ended (read before the rows get hidden)
     const endIndex = !ended ? null : screen === "party" && currentRow() === "own" ? slideIndex(rowsView.own)
-      : battleNav.ownOnField[0] ?? 0;
+      : battleNav.ownOnField[0] ?? battleNav.before ?? 0;
     const startIndex = started ? slideIndex(carousels.party?.track) : null; // read before the carousel gets hidden
     if (ended && screen === "battle") showScreen("party");
     updateMainButton(); // lit during a battle
@@ -1653,6 +1654,7 @@ function renderPage() {
         $("rows").scrollTo?.({ top: rowTop("own", $("rows")), behavior: "auto" });
         showSlide(rowsView.own, startIndex, false);
         battleNav.ownOnField = [];
+        battleNav.before = startIndex;
         showBattleChartFirst(); // every battle starts on the default charts
         if (screen === "party") showScreen("battle");
       }
@@ -1697,12 +1699,16 @@ function renderPage() {
           return c;
         });
       };
-      const { foe: foeHalf, own: ownHalf } = battleHalves();
+      const { foe: foeHalf, own: ownHalf, vs } = battleHalves();
+      // nobody of yours on the field: your name in their half, without the party's bar
+      const alone = active.length > 0 && !fieldOrder(active, "player").length;
+      vs.children[0].textContent = dividerText(snap, t);
       $("battle").hidden = false; // (shown before it is filled: hidden, it can't scroll to the field)
       fillHalf(foeHalf, tiles("opponent"), snap.battle.double, started);
-      fillHalf(ownHalf, tiles("player"), snap.battle.double, started);
+      if (alone) { ownHalf.children[0].className = "btrack"; ownHalf.children[0].replaceChildren(nobody(snap)); dropDrawer("bown"); }
+      else fillHalf(ownHalf, tiles("player"), snap.battle.double, started);
       // each half: its teams' bars (a tap swipes the half to that Pokemon; its card opens the Party screen)
-      for (const [key, row, half] of [["bfoe", "foe", foeHalf], ["bown", "own", ownHalf]]) {
+      for (const [key, row, half] of [["bfoe", "foe", foeHalf], ...(alone ? [] : [["bown", "own", ownHalf]])]) {
         bars(key, row, half, null, (x) => ({ onPick: (i) => toCard(half.children[0], x.mons[i].pid) }));
       }
       markHalves();

@@ -31,6 +31,8 @@ type Profile struct {
 	}
 	RivalClasses    []int
 	RivalNameOffset uint32
+	NobodyFlags     uint32 // the kinds of battle with no Pokemon of the player's on the field
+	SafariBytes     uint32 // in gBattleStruct
 	Daycare         struct {
 		MonSize, Steps uint32
 		Places         []Place
@@ -48,6 +50,7 @@ type Profile struct {
 		GMainInBattle, BattleTypeFlags, BattlersCount   uint32
 		BattlerPartyIdx, BattleMons, TrainerOpponentA   uint32
 		QuestLogState                                   uint32 // 0: the game has none
+		BattleStructPtr, SafariBalls                    uint32 // 0: not known
 		// ROM
 		BaseStats, AbilityNames, AbilityDescs, SpeciesNames uint32
 		Evolutions, ExpTables, Trainers, TrainerClassNames  uint32

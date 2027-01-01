@@ -26,6 +26,14 @@ return {
   -- trainer classes whose name is the rival's (the player's choice, in the save)
   rivalClasses = { [81] = true, [89] = true, [90] = true }, -- RIVAL, RIVAL, CHAMPION
   rivalNameOffset = 0x3A4C, -- in SaveBlock1
+  -- gBattleTypeFlags of the battles where no Pokemon of the player's is on the field: bit 7, the
+  -- Safari Zone (the game zeroes gBattleMons[0]; seen in the game 2027-01-01: flags 0x84); bit 9,
+  -- the old man's catching lesson (gBattleMons[0] holds the player's first one, never sent out)
+  nobodyFlags = 0x280,
+  -- the Safari Zone's battles: gBattleStruct's bytes safariRockThrowCounter, safariBaitThrowCounter,
+  -- safariEscapeFactor, safariCatchFactor, in this order (seen in the game: 6 0 5 18 for a Rhyhorn
+  -- after a rock)
+  safariBytes = 0x79,
   -- the Day Cares, in SaveBlock1 (FRLG+ include/global.h; offsets checked by the ROM's literals
   -- and, Route 5, in the game 2026-12-16). DaycareMon = BoxPokemon 80B, mail 56B, u32 steps @0x88.
   daycare = {
@@ -70,6 +78,8 @@ return {
     pokemonStoragePtr = 0x03005014, -- ptr to PokemonStorage (vanilla 0x03005010; in FRLG+
                                     -- 0x03005010 is gSaveBlock2Ptr, whose +0 is the player name)
     gMainInBattle     = 0x03003529, -- gMain+0x439, bit 1 = inBattle (same as vanilla)
+    battleStructPtr   = 0x02023F68, -- gBattleStruct (275; vanilla 0x02023FE8)
+    safariBalls       = 0x0203977C, -- u8 gNumSafariBalls, 30 at the entrance; the steps left (u16, 600) follow
     battleTypeFlags   = 0x02022ACC, -- u32; bit 0 = double, bit 3 = trainer (vanilla 0x02022B4C)
     questLogState     = 0x0203ABEA, -- u8 gQuestLogState: 2/3 = replaying the recap at the start of
                                     -- a session, when the game swaps fake party/PC data into RAM

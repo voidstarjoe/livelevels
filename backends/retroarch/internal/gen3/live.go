@@ -20,6 +20,8 @@ const (
 	storageBlock       = 0x4000
 
 	battleMonSize = 0x58
+
+	safariBattle = 1 << 7 // gBattleTypeFlags
 )
 
 // Live follows the running game.
@@ -29,6 +31,8 @@ type Live struct {
 	// The save's blocks (SaveBlock1, SaveBlock2, the PC): the game moves them around, e.g. when
 	// a battle starts. Read together with what they hold: if they moved, it is read again.
 	blocks [3]uint32
+	// gBattleStruct, in a battle of the Safari Zone only (0: not needed, or not there)
+	battleStruct uint32
 
 	storage []byte // the PC, as last read
 	hashes  []string
@@ -70,6 +74,9 @@ func (l *Live) read(mem Memory, boxes bool) (m memory, sb1, sb2 func(off uint32)
 	if a.QuestLogState != 0 {
 		fixed = append(fixed, rng{Addr: a.QuestLogState, Len: 1})
 	}
+	if a.BattleStructPtr != 0 {
+		fixed = append(fixed, rng{Addr: a.BattleStructPtr, Len: 4}, rng{Addr: a.SafariBalls, Len: 1})
+	}
 	for _, p := range pointers {
 		fixed = append(fixed, rng{Addr: p, Len: 4})
 	}
@@ -98,6 +105,9 @@ func (l *Live) read(mem Memory, boxes bool) (m memory, sb1, sb2 func(off uint32)
 			ok1 = in(l.blocks[0], r) && ok1
 		}
 		ok2 := in(l.blocks[1], rng{Len: 14})
+		if l.battleStruct != 0 {
+			in(l.battleStruct, rng{Addr: l.p.SafariBytes, Len: 4})
+		}
 		storageAt := len(ranges)
 		for at := 0; boxes && at < storageSize; at += storageBlock {
 			in(l.blocks[2], rng{Addr: uint32(at), Len: min(storageBlock, storageSize-at)})
@@ -114,6 +124,18 @@ func (l *Live) read(mem Memory, boxes bool) (m memory, sb1, sb2 func(off uint32)
 		for i, p := range pointers {
 			if v := le.Uint32(m[p]); v != l.blocks[i] {
 				l.blocks[i], moved = v, true
+			}
+		}
+		// (the battle's own block: only the Safari Zone's battles need it)
+		if a.BattleStructPtr != 0 {
+			at := uint32(0)
+			if m.u8(a.GMainInBattle)&2 != 0 && le.Uint32(m[a.BattleTypeFlags])&safariBattle != 0 {
+				if at = le.Uint32(m[a.BattleStructPtr]); at < ramBase || at >= ramEnd-0x200 {
+					at = 0
+				}
+			}
+			if at != l.battleStruct {
+				l.battleStruct, moved = at, moved || at != 0
 			}
 		}
 		if moved {
@@ -244,6 +266,7 @@ func readSave(sb2 func(uint32) []byte) *contract.Save {
 // battle: the Pokemon on the field are found by personality, not by their place in the party
 // (see battleParty). The personality also tells the last battle's leftovers apart: when a battle
 // starts the places are set a moment before the field's data; meanwhile it is pending.
+// Where the player has nobody on the field (the Safari Zone…) only the opponent's side is waited for.
 func (l *Live) battle(m memory, sb1 func(uint32) []byte, party, foes []*mon) *contract.Battle {
 	a := &l.p.Addr
 	flags := le.Uint32(m[a.BattleTypeFlags])
@@ -261,8 +284,12 @@ func (l *Live) battle(m memory, sb1 func(uint32) []byte, party, foes []*mon) *co
 		n = 2
 	}
 	place := func(i int) uint16 { return le.Uint16(m[a.BattlerPartyIdx][2*i:]) }
-	found := [2]bool{}
+	nobody := flags&l.p.NobodyFlags != 0
+	found := [2]bool{nobody}
 	for i := 0; i < n; i++ {
+		if nobody && i&1 == 0 {
+			continue
+		}
 		if i+2 < n && place(i) == place(i+2) { // (two of a side can't share a place)
 			continue
 		}
@@ -289,7 +316,24 @@ func (l *Live) battle(m memory, sb1 func(uint32) []byte, party, foes []*mon) *co
 		found[i&1] = true
 	}
 	bt.Pending = !found[0] || !found[1]
+	if flags&safariBattle != 0 && !bt.Pending {
+		bt.Safari = l.safari(m)
+	}
 	return bt
+}
+
+// safari: the throws' counters and the two factors of a Safari Zone battle (rock, bait, escape,
+// catch: one byte each), the Balls left and the species' own catch factor.
+func (l *Live) safari(m memory) *contract.Safari {
+	a, s := &l.p.Addr, &contract.Safari{}
+	b := m[l.battleStruct+l.p.SafariBytes]
+	if l.battleStruct == 0 || b == nil {
+		return s
+	}
+	n := func(v int) *int { return &v }
+	s.CatchBase = n(int(l.base(int(le.Uint16(m[a.BattleMons][battleMonSize:])))[8]) * 100 / 1275)
+	s.Balls, s.Angry, s.Eating, s.Flee, s.Catch = n(m.u8(a.SafariBalls)), n(int(b[0])), n(int(b[1])), n(int(b[2])), n(int(b[3]))
+	return s
 }
 
 // daycare: the game keeps a Pokemon as it was left and adds its steps to its EXP (up to

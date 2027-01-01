@@ -12,7 +12,7 @@ How one Pokémon of yours is judged within its species: [grading.md](grading.md)
 - Everything is compared with **every final form of the same game** (214 in FRLG+ and Emerald, 346 in
   Pokémon White), at Lv.100. The same species can be judged differently in two games.
 - A species that still evolves shows its own base stats, but is judged as its **final form**. With more
-  than one (Eevee), tap the form's name to choose which.
+  than one (Eevee), *change* beside the form's name chooses which.
 - A percentage says how many of those final forms it is above. In the bars, the line in the middle is 50%.
 - Everyone is compared **at its best**: IVs of 31, 252 EVs in each of its two stats to train, and the
   nature that suits them (the one with the best grade among those that raise one of the two and don't

@@ -612,17 +612,19 @@ function analysisBack(j, mon, ctx) {
         row([t("row.iv"), (k) => String(mon.ivs[k])]), row(x.weights), row(x.with31)))]) : null,
     fold("hits", t("qa.strength"), null, x.strength())];
 }
-// the final form it is judged as: where there are several its name opens the choice (ctx.onForm(mon))
-export function finalName(j, mon, ctx) {
-  const name = ctx.snap.catalog.species[j.final].name;
-  if (!j.others.length || !ctx.onForm) return null;
-  const b = el("span", { class: "form-pick", role: "button", tabindex: 0 }, name, " ▾");
-  const open = (e) => { e?.stopPropagation?.(); e?.preventDefault?.(); ctx.onForm(mon, b); };
+// the final form it is judged as: its name opens it in the Atlas; where there are several, a button beside it
+// opens the choice (ctx.onForm(mon)). short: the button without its word, where there is little room
+export function finalName(j, mon, ctx, short = false) {
+  const name = nameLink(ctx.snap, j.final);
+  return !j.others.length || !ctx.onForm ? name : [name, formButton(ctx.t, (b) => ctx.onForm(mon, b), short)];
+}
+export function formButton(t, onPick, short = false) {
+  const b = el("span", { class: "form-pick", role: "button", tabindex: 0, "aria-label": t("form.change"), title: t("form.change") }, short ? "▾" : `${t("form.change")} ▾`);
+  const open = (e) => { e?.stopPropagation?.(); e?.preventDefault?.(); onPick(b); };
   b.addEventListener("click", open);
   b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") open(e); });
   return b;
 }
-
 
 export function monCard(mon, label, ctx) {
   const { snap, t } = ctx;
@@ -714,7 +716,7 @@ export function monCard(mon, label, ctx) {
   const open = !!ctx.analysisOpen;
   const analysis = result ? el("div", { class: "analysis" + (open ? " open" : ""), "data-group": ctx.analysisGroup ?? null },
     el("button", { type: "button", class: "an-header", "aria-expanded": String(open) },
-      el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, richText(t, "qa.title", { name: finalName(result, mon, ctx) ?? catalog.species[result.final].name }))),
+      el("span", { class: "chev", "aria-hidden": "true" }, "▸"), el("span", {}, richText(t, "qa.title", { name: finalName(result, mon, ctx, true) }))),
     el("div", { class: "an-body" }, el("div", { class: "an-inner" }, quickAnalysis(result, mon, ctx))))
     : empty();
   if (result) analysis.children[0].addEventListener("click", () => ctx.onToggleAnalysis?.());

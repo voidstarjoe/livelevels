@@ -322,6 +322,7 @@
   "atlas.toTrain": "to train",
   "atlas.finalForm": "Final form:",
   "atlas.judgedAs": "Final form",
+  "form.change": "change",
   "atlas.hits": "Hits",
   "atlas.resists": "Resists",
   "atlas.baseStats": "Base stats",

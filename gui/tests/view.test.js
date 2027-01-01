@@ -311,13 +311,15 @@ test("Quick Analysis: the grade, the two stats, what its nature and its worst IV
   assert.ok(rows({ ...mon, natureId: worst }).Nature.includes("is detrimental"));
   const best = rows({ ...mon, natureId: j.grade.bestNature, ivs: { hp: 31, atk: 31, def: 31, spe: 31, spa: 31, spd: 31 } });
   assert.deepEqual([best.Grade, best.IVs], ["S, better than >99% of PIDGEOT", "No IV holds it back."]);
-  // more than one final form: the best one, unless another was chosen for this very Pokemon; its name opens the choice
+  // more than one final form: the best one, unless another was chosen for this very Pokemon (the button beside its name)
   const two = { ...snap, catalog: { ...snap.catalog, species: { ...snap.catalog.species, 16: { ...snap.catalog.species[16], evolutions: [{ method: 4, param: 18, target: 18 }, { method: 4, param: 18, target: 20 }] },
     20: { ...snap.catalog.species[18], name: "OTHER", baseStats: { hp: 60, atk: 40, def: 60, spe: 60, spa: 130, spd: 60 }, evolutions: [] } } } };
   const first = judge(mon, two.catalog, two.game), other = first.others[0], nameOf = (x) => two.catalog.species[x.final].name;
   assert.ok(first.grade.beats >= other.grade.beats && rows(mon, two).Grade.endsWith(`of ${nameOf(first)}`));
   const asked = [], pick = (ctx) => monCard(mon, "#1", { snap: two, t, own: true, icons: () => null, ...ctx }).findAll((e) => e.className === "form-pick")[0];
-  assert.equal(pick({ onForm: (m) => asked.push(m) }).textContent, `${nameOf(first)} ▾`);
+  assert.equal(pick({ onForm: (m) => asked.push(m) }).textContent, "▾");
+  const title = monCard(mon, "#1", { snap: two, t, own: true, icons: () => null, onForm() {} }).findAll((e) => e.className === "an-header")[0];
+  assert.deepEqual(title.findAll((e) => e.attrs?.["data-species"] != null).map((e) => [e.textContent, e.attrs["data-species"]]), [[nameOf(first), first.final]], "the name itself: to the Atlas");
   pick({ onForm: (m) => asked.push(m) }).listeners.click[0]({ stopPropagation() {}, preventDefault() {} });
   assert.deepEqual(asked, [mon]);
   setForms({ [formKey(mon)]: other.final });

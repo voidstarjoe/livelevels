@@ -4,7 +4,7 @@
 // chart at once (no taps to cycle), sized to the room; picking VS shows the field: one pane
 // per Pokemon on the field with what changes turn by turn. Its CSS is desk.css.
 import { el, monIcon, hpBlock, expBlock, expPlace, hatchBlock, statusBadge, tierClass, DAMAGE_TIERS, originList, GROWTH, GROWTH_KEY, stageChart, evStrip, ivStrip, damageStrip, hiddenTag,
-  analysisPieces, finalName, nameLink, natureLine, natureStyle, ivLine, shareText, trainText, richText } from "./view.js";
+  analysisPieces, finalName, natureLine, natureStyle, ivLine, shareText, trainText, richText } from "./view.js";
 import { judge, ranksOf, rarityGrade } from "./lib/judge.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, calcStats, hiddenPower, ivTier, slowedByParalysis,
   hpBar, isShiny, genderOf, isSpecialMove, isHiddenPowerSpecial, typeFactor, ppState, expProgress, HP_BAR_PIXELS } from "./lib/mechanics.js";
@@ -464,7 +464,7 @@ function gradeBlock(j, mon, ctx, cls = "verdict") {
   return el("div", { class: cls },
     el("span", { class: "v-label" }, t("desk.betterThan")),
     el("span", { class: "v-grade " + tierClass(g.letter) }, shareText(g.beats), el("small", {}, g.letter)),
-    el("span", { class: "v-why" }, richText(t, "desk.ofAll", { name: finalName(j, mon, ctx) ?? nameLink(snap, j.final) })),
+    el("span", { class: "v-why" }, richText(t, "desk.ofAll", { name: finalName(j, mon, ctx, !!ctx.pane) })),
     ctx.pane ? el("span", { class: "v-nat" }, el("span", { class: "muted" }, t("qa.l.nature") + ": "), el("b", { style: natureStyle(j.ranks?.[mon.natureId]) }, NATURES[mon.natureId]),
       eff ? el("span", { class: "nat-tip", role: "tooltip" }, `+${STAT_LABELS[eff.up]} -${STAT_LABELS[eff.down]}`) : null) : null);
 }

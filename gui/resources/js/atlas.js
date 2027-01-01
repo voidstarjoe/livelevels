@@ -3,7 +3,7 @@
 // bottom, sideways to the next one, down to close (from its bar, or from anywhere when it is at its top).
 // On the desktop a page: the list, and beside it the species picked in it (no card, nothing to close).
 // main.js owns the screens, the bottom sheets and the back button: atlasSetup() gets what it needs of them.
-import { el, svg, typeBadge, typeRadar, tierClass, hiddenTag, DAMAGE_TIERS, factorText, pctMark, natureStyle, richText, GROWTH, GROWTH_KEY } from "./view.js";
+import { el, svg, typeBadge, typeRadar, tierClass, hiddenTag, DAMAGE_TIERS, factorText, pctMark, natureStyle, formButton, richText, GROWTH, GROWTH_KEY } from "./view.js";
 import { STAT_KEYS, STAT_LABELS, NATURES, natureEffect, typeFactor } from "./lib/mechanics.js";
 import { speciesIndex, machineName, ABILITY_WARNINGS } from "./lib/species.js";
 
@@ -254,7 +254,7 @@ function speciesParts(id) {
       el("div", { class: "icon-col" }, picture(id), el("span", { class: "dex" }, dexNo(id))),
       el("div", {}, el("div", { class: "name" }, nameOf(id)), badges(id),
         f === id ? null : el("div", { class: "final-form" }, t("atlas.finalForm") + " ",
-          all.length > 1 ? button("link", nameOf(f) + " ▾", (e) => pickForm(id, f, e.currentTarget)) : link(f))),
+          link(f), all.length > 1 ? formButton(env.t(), (b) => pickForm(id, f, b)) : null)),
       button("bst", [tap("BST"), " ", el("b", {}, String(index.bst(id))), el("div", {}, pctMark(index.bstPct(id)))], () => popup(...aboutBst(id, f)))),
     profile: el("div", { class: "profile" }, button("big", [pair(p), el("small", {}, tap(t("atlas.toTrain")))], () => popup(...aboutPair(id, f))),
       meter("atlas.hits", p.hit, attacks, aboutHits), meter("atlas.resists", p.resist, !attacks, aboutResists)),

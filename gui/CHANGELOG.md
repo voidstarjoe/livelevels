@@ -28,8 +28,8 @@ taught by people in the game are counted.
 - **A new analysis**: which two stats to train, what its nature does for the grade, which IV holds it back the
   most, how much each IV counts, how hard it hits and how much it resists, now and once trained.
   - Phones: the short one in *Quick Analysis*, the rest on the card's back.
-- **Eevee and the like** are judged as the form they are best as, or as the one you choose for each of them: tap
-  the form's name. A Wurmple is judged as the one it will be, Beautifly or Dustox, decided at birth like the gender
+- **Eevee and the like** are judged as the form they are best as, or as the one you choose for each of them, with the
+  `▾` beside the form's name. A Wurmple is judged as the one it will be, Beautifly or Dustox, decided at birth like the gender
   some evolutions need.
 - **Natures in color**, by how much they suit the Pokémon: from red to green, purple the best.
 - **A tap on a Pokémon's name** opens its species in the Atlas.

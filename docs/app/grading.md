@@ -42,9 +42,9 @@ Where it is:
 
 ### More than one final form
 
-An Eevee is judged as the form it is best as, until you choose another: the form's name, in the title of Quick
-Analysis on a phone and under the percentage on a computer, opens the list with its grade as each one. The
-choice is for that Pokémon only, and is kept on the device.
+An Eevee is judged as the form it is best as, until you choose another: the `▾` beside the form's name, in the title
+of Quick Analysis on a phone and under the percentage on a computer, opens the list with its grade as each one.
+The choice is for that Pokémon only, and is kept on the device.
 
 Only the forms it can still become count: whether a Wurmple will be a Beautifly or a Dustox is decided at
 birth, and so is the gender that some evolutions need.

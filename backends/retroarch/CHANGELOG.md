@@ -4,7 +4,7 @@ What changed in the RetroArch backend, which is released inside the desktop app 
 The notes for the next release collect under "Unreleased"; at release time that heading becomes
 the app's version and its text goes into the app's GitHub release.
 
-## Unreleased
+## 0.5.0 (2027-01-01)
 
 ### New
 - The game's data include the moves taught by people (move tutors), for the Atlas and the grades.

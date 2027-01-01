@@ -36,8 +36,7 @@ same app.
 | [RetroArch](docs/backends/retroarch/README.md), started by the desktop app (recommended) | Pokémon FRLG+, Pokémon Emerald (USA, Europe), Pokémon White (USA, Europe) |
 | [mGBA](docs/backends/mgba/README.md) 0.10.5, a script to load | Pokémon Emerald (USA, Europe), Pokémon FRLG+ ([exact ROMs](docs/backends/mgba/README.md)) |
 
-The app runs on Android 8.0 or newer, Linux, Windows (not tested), or in a browser (from the
-source).
+The app runs on Android 8.0 or newer, Linux, Windows, or in a browser (from the source).
 
 ## Get started
 

@@ -5,7 +5,7 @@ next release collect under "Unreleased"; at release time that heading becomes th
 its text goes into the GitHub release. Backends have their own notes (e.g.
 `backends/mgba/CHANGELOG.md`).
 
-## Unreleased
+## 0.5.0 (2027-01-01)
 
 **The Atlas, and a new grade**: every species of your game, how to train it and why; and for each of your
 Pokémon, how many of its species it is better than.

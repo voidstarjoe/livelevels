@@ -4,7 +4,7 @@ What changed in each release of the mGBA backend (`livelevels-mgba-<version>.zip
 the next release collect under "Unreleased"; at release time that heading becomes the version and
 its text goes into the GitHub release, with the app versions it works with.
 
-## Unreleased
+## 0.4.0 (2027-01-01)
 
 Works with app 0.1.0 and later (contract v2).
 

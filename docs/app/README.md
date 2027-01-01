@@ -44,8 +44,6 @@ to prevent it, start the app with `LIVELEVELS_NO_MENU=1`.
 beside it. The app is not signed: if SmartScreen stops it, choose *More info*, then *Run
 anyway*.
 
-**Not tested on Windows yet**: reports are welcome.
-
 On Linux and Windows, to update by hand replace the old files: your data is kept in your
 user folder.
 

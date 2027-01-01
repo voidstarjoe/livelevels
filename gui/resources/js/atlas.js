@@ -228,7 +228,7 @@ let shown = []; // the carousel's species: the list's, or a species alone when i
 let closing = null;
 const chosen = {}; // for the species with several final forms: the one it is judged as
 const opened = new Set(); // the sections open, the same for every species
-const openedWide = new Set(["training", "moves", "damage", "evolutions", "abilities", "details"]); // (the desktop's, in columns)
+const openedDesk = new Set(["training", "moves", "damage", "evolutions", "abilities", "details"]); // (the desktop's: all, at first)
 const formOf = (id) => { const all = finalsOf(id); return all.includes(chosen[id]) ? chosen[id] : all[0]; };
 let picked = null; // the desktop's: the species beside the list
 const now = () => (env.isDesk() ? picked : trail.at(-1));
@@ -278,8 +278,8 @@ function speciesCard(id) {
   dragToClose(grab, body);
   return el("div", { class: x.cls }, grab, body);
 }
-// The desktop's page. Narrow: one column, as the card. Wider: two or three, about as high as each other, with
-// every section open (they still close).
+// The desktop's page, with every section open at first. Narrow: one column, as the card. Wider: two or three,
+// about as high as each other.
 const COLUMNS = { 1: [[]], 2: [["moves", "damage"], ["training", "evolutions", "abilities", "details"]],
   3: [["evolutions", "abilities", "details"], ["training"], ["moves", "damage"]] };
 let columns = 1; // (as the room allows: pageColumns)
@@ -293,8 +293,6 @@ function speciesPage(id) {
 function markRow(id) { rows.get(id)?.row.classList.toggle("on", env.isDesk() && id === picked); }
 const toRow = () => rows.get(picked)?.row.scrollIntoView?.({ block: "nearest" });
 function pick(id) {
-  if (!pagesDrawn) opened.add("training"); // (the first time: there is the room)
-  pagesDrawn = true;
   const before = picked;
   picked = id;
   markRow(before);
@@ -304,7 +302,6 @@ function pick(id) {
   $("atlas-detail").replaceChildren(page);
   $("atlas-detail").scrollTop = 0;
 }
-let pagesDrawn = false;
 // the desktop's ↑ ↓: the previous / next of the list
 export function atlasMove(d) {
   if (!list.length) return;
@@ -314,7 +311,7 @@ export function atlasMove(d) {
 }
 // a section: its content is made when it opens
 function section(key, hint, content) {
-  const open = env.isDesk() && columns > 1 ? openedWide : opened;
+  const open = env.isDesk() ? openedDesk : opened;
   const inner = el("div", { class: "an-inner" });
   const box = el("div", { class: "analysis" + (open.has(key) ? " open" : ""), "data-section": key });
   if (open.has(key)) inner.append(...[content()].flat(Infinity).filter(Boolean));

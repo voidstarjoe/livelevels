@@ -7,6 +7,16 @@
 
 <p align="center">Live IVs, EVs and stat analysis for Pokémon games, on your phone or computer while you play.</p>
 
+<p align="center">
+  <a href="https://github.com/voidstarjoe/livelevels/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/voidstarjoe/livelevels?filter=v*&label=release&color=9d3bce"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-2f7fe0"></a>
+  <a href="docs/app/README.md#install"><img alt="Runs on Android, Linux and Windows" src="https://img.shields.io/badge/runs_on-Android%2C_Linux%2C_Windows-444c56"></a>
+</p>
+
+https://github.com/user-attachments/assets/47581662-92f4-4443-af1b-f8ae4396c701
+
+<p align="center"><sub>Music: Accumula Town, lofi arrangement by <a href="https://youtu.be/-B-BltVcDJE?t=1176">@CinderyLofi</a></sub></p>
+
 ---
 
 livelevels follows the Pokémon game you are playing and shows, as you play:
